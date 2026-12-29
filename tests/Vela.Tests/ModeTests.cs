@@ -42,6 +42,14 @@ public class ModeTests
         Assert.Equal(OperatingMode.Desktop, m.Mode); Assert.True(_shell.Desktop); Assert.Single(_shell.Notices);
     }
 
+    [Fact] public async Task Broken_launcher_and_desktop_hand_over_to_the_watchdog()
+    {
+        _shell.LauncherBroken = _shell.DesktopBroken = true;
+        var m = Manager(); var handed = false; m.NothingWorks += () => handed = true;
+        await m.StartAsync(OperatingMode.Gaming);
+        Assert.True(handed);
+    }
+
     [Fact] public async Task Repeated_crashes_lead_to_the_desktop_and_a_retry_works()
     {
         var m = Manager();

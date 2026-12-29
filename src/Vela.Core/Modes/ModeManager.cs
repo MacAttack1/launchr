@@ -25,6 +25,8 @@ public sealed class ModeManager(IShellPlatform platform, CrashPolicy crashes, Ac
 
     public OperatingMode Mode { get; private set; } = OperatingMode.Gaming;
     public event Action<OperatingMode>? ModeChanged;
+    /// <summary>Neither the launcher nor the desktop works. The host must exit so that the watchdog service takes over.</summary>
+    public event Action? NothingWorks;
 
     public Task StartAsync(OperatingMode initial, CancellationToken ct = default) => ApplyAsync(initial, force: true, ct);
     public Task SwitchAsync(OperatingMode mode, CancellationToken ct = default) => ApplyAsync(mode, force: false, ct);
@@ -98,10 +100,13 @@ public sealed class ModeManager(IShellPlatform platform, CrashPolicy crashes, Ac
 
     async Task FallBackAsync(string message, CancellationToken ct)
     {
+        log("Falling back to the desktop");
         _launcherExpected = false;
         platform.StopLauncher();
         if (!platform.IsDesktopShellRunning) await platform.StartDesktopShellAsync(ct);
         SetMode(OperatingMode.Desktop);
+        log(platform.IsDesktopShellRunning ? "The desktop is running" : "The desktop did not appear in time");
+        if (!platform.IsDesktopShellRunning) { NothingWorks?.Invoke(); return; }
         platform.NotifyUser(message);
     }
 

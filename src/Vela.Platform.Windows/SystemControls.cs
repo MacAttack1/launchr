@@ -60,7 +60,7 @@ public sealed class SystemControls : ISystemControls
                 using var search = new ManagementObjectSearcher(@"root\wmi", "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active = TRUE");
                 foreach (var o in search.Get()) using (o) { _hasBrightness = true; return (byte)o["CurrentBrightness"]; }
             }
-            catch (Exception e) when (e is ManagementException or COMException) { }
+            catch (Exception e) { _log($"Brightness: {e.Message}"); } // some drivers throw instead of returning nothing
             _hasBrightness = false;
             return null;
         }

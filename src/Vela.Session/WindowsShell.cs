@@ -9,6 +9,7 @@ sealed class WindowsShell(ExplorerShell explorer, string launcherPath, Action<st
     readonly Lock _gate = new();
     Process? _launcher;
     bool _stopping;
+    int _crashes;
 
     /// <summary>Raised when the launcher ends without being told to.</summary>
     public event Action? LauncherExited;
@@ -25,13 +26,17 @@ sealed class WindowsShell(ExplorerShell explorer, string launcherPath, Action<st
         {
             if (_launcher is { HasExited: false }) return;
             _stopping = false;
-            var process = new Process { StartInfo = new(launcherPath) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(launcherPath) }, EnableRaisingEvents = true };
+            // Two crashes in a row can mean a broken graphics driver, so the next try draws without the GPU.
+            if (_crashes >= 2) log("Starting the launcher without GPU drawing");
+            var process = new Process { StartInfo = new(launcherPath, _crashes >= 2 ? "--software" : "") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(launcherPath) }, EnableRaisingEvents = true };
             process.Exited += (_, _) =>
             {
                 bool expected;
                 lock (_gate) expected = _stopping || process != _launcher;
                 log($"Launcher ended with code {process.ExitCode}");
-                if (!expected) LauncherExited?.Invoke();
+                if (expected) return;
+                Interlocked.Increment(ref _crashes);
+                LauncherExited?.Invoke();
             };
             _launcher = process;
             process.Start();
@@ -43,6 +48,7 @@ sealed class WindowsShell(ExplorerShell explorer, string launcherPath, Action<st
         lock (_gate)
         {
             _stopping = true;
+            _crashes = 0;
             if (_launcher is { HasExited: false } p) try { p.Kill(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         }
     }

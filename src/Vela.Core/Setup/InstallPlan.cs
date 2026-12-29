@@ -25,6 +25,7 @@ public static class InstallPlan
             changes.Add(new($@"HKLM\{WinlogonPath}", "DefaultUserName", new(ValueKind.Text, name), "Account to sign in automatically"));
             changes.Add(new($@"HKLM\{WinlogonPath}", "DefaultDomainName", new(ValueKind.Text, o.AutoSignInDomain ?? "."), "Account to sign in automatically"));
             changes.Add(new($@"HKLM\{WinlogonPath}", "DefaultPassword", new(ValueKind.Text, ""), "The account has no password, so none is stored"));
+            changes.Add(new($@"HKLM\{WinlogonPath}", "AutoLogonCount", null, "Remove the installer's sign-in limit, which would turn automatic sign-in off again"));
             changes.Add(new($@"HKLM\{WinlogonPath}", "AutoAdminLogon", new(ValueKind.Text, "1"), "Start without the sign-in screen"));
         }
         // Last on purpose: until this is written, the machine still starts to the normal desktop.

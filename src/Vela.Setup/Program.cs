@@ -62,6 +62,12 @@ void ShowPlan(InstallOptions o)
 int Install()
 {
     if (Environment.OSVersion.Version.Build < 22000) throw new PlatformNotSupportedException("Vela needs Windows 11.");
+    // Vela is not code-signed yet, and Smart App Control blocks unsigned programs. As the shell, that would be a black screen.
+    switch (Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\CI\Policy", "VerifiedAndReputablePolicyState", 0))
+    {
+        case 1: throw new InvalidOperationException("Smart App Control is on and would block Vela, which is not code-signed. Nothing was changed.");
+        case 2: Console.WriteLine("Note: Smart App Control is in evaluation. If Windows later turns it on, it will block this unsigned version of Vela.\n"); log.Info("Smart App Control is in evaluation"); break;
+    }
     var options = Options();
     ShowPlan(options);
     if (!quiet)
@@ -74,10 +80,12 @@ int Install()
         if (!File.Exists(Path.Combine(AppContext.BaseDirectory, needed))) throw new FileNotFoundException($"{needed} is missing next to the setup program.");
 
     RemoveService(); // releases files during an upgrade
+    StopVela();
     CopyFiles(AppContext.BaseDirectory, target);
     AddService();
     Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "Gaming Mode.lnk"), Path.Combine(target, "Vela.Session.exe"), "--gaming");
     foreach (var c in InstallPlan.Build(options)) { log.Info($@"Set {c.Key}\{c.Name}: {c.Reason}"); ledger.Apply(c); }
+    if (options.AutoSignInUser is { } account) KeepBlankPassword(account);
     log.Info("Installed");
     Console.WriteLine("\nVela is installed. Restart to begin in Gaming Mode.");
     return 0;
@@ -87,11 +95,12 @@ int Uninstall()
 {
     if (!quiet)
     {
-        Console.Write("Remove Vela and restore the previous settings? Your games and saved library stay. Type yes: ");
+        Console.Write("Remove Vela and restore the previous settings? Your games and saved library stay.\nIf you use a performance profile, first set Performance to Windows default in Vela, which puts your power settings back.\nType yes: ");
         if (Console.ReadLine()?.Trim().ToLowerInvariant() != "yes") { Console.WriteLine("Nothing was changed."); return 1; }
     }
     foreach (var note in ledger.RevertAll()) { Console.WriteLine(note); log.Info(note); }
     RemoveService();
+    StopVela();
     File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "Gaming Mode.lnk"));
     // Files in use, this program included, go at the next restart.
     if (Directory.Exists(target))
@@ -100,7 +109,7 @@ int Uninstall()
         foreach (var d in Directory.EnumerateDirectories(target, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Append(target)) try { Directory.Delete(d); } catch (IOException) { MoveFileEx(d, null, 4); }
     }
     log.Info("Uninstalled");
-    Console.WriteLine("Vela is removed. Restart to return to the normal Windows desktop.\nIf you used a performance profile, choose Restore Windows power settings in Vela before removing it, or reset the plan in Windows.");
+    Console.WriteLine("Vela is removed. Restart to return to the normal Windows desktop.\nIf you used a performance profile, reset it with: powercfg /restoredefaultschemes (this also removes custom power plans).");
     return 0;
 }
 
@@ -131,6 +140,19 @@ void AddService()
     Sc("description", Service, "Opens the Windows desktop if Gaming Mode and its own recovery have both failed.");
     Sc("failure", Service, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/30000");
     Sc("start", Service);
+}
+
+static void StopVela()
+{
+    foreach (var name in new[] { "Vela.Session", "Vela.Launcher" })
+        foreach (var p in Process.GetProcessesByName(name)) using (p) { p.Kill(); p.WaitForExit(5000); }
+}
+
+// Windows expires local passwords after 42 days by default, and the prompt would interrupt automatic sign-in.
+void KeepBlankPassword(string name)
+{
+    using var search = new ManagementObjectSearcher($"SELECT * FROM Win32_UserAccount WHERE LocalAccount = TRUE AND Name = '{name.Replace("\\", "\\\\").Replace("'", "\\'")}'");
+    foreach (ManagementObject user in search.Get()) using (user) { user["PasswordExpires"] = false; user.Put(); log.Info($"Password expiry turned off for {name}"); }
 }
 
 static void RemoveService()

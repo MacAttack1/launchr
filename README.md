@@ -1,0 +1,54 @@
+# Vela
+
+A console-style gaming system built on Windows 11. The device starts straight into a controller-first launcher, a
+button opens a quick menu over games, and a full Windows desktop is one press away without a restart.
+"Vela" is a working name. No trademark search has been done.
+
+**Status: 0.1, first build. It has not run on real Windows 11 yet.** Use a virtual machine or a spare device.
+See [Known limits](docs/KNOWN-LIMITS.md) before installing.
+
+## Make the installer ISO
+
+You need a Windows 11 PC with about 20 GB free, and a Windows 11 ISO from
+[Microsoft](https://www.microsoft.com/software-download/windows11).
+
+1. Unzip the release.
+2. Open PowerShell **as administrator** in that folder.
+3. Run:
+
+       powershell -ExecutionPolicy Bypass -File .\Build-VelaIso.ps1 -WindowsIso C:\path\Win11.iso -OutputIso C:\path\Vela.iso
+
+4. Try `Vela.iso` in a virtual machine first (Hyper-V, generation 2, TPM on).
+5. For a real device, write it to a USB stick with Rufus. If Rufus offers to customise the installation, clear every
+   box, because its answers would replace Vela's.
+
+For handhelds, add `-DriverFolder` with the maker's unpacked drivers, one subfolder per device. Wi-Fi drivers matter most.
+Other options: `-UserName`, `-Region`, `-Keyboard`, `-TimeZone`.
+
+Setup still asks for the edition and the disk. **Installing Windows on a disk erases what you delete there, so back up first.**
+
+## Add it to an existing Windows 11 instead
+
+In an administrator terminal: `app\Vela.Setup.exe plan` lists every change, `install` makes them after you confirm,
+and `uninstall` puts the old values back.
+
+## Getting out
+
+| Situation | Do this |
+|---|---|
+| Go to the desktop | Quick menu, Switch to Desktop Mode. Or hold the guide button. Or Ctrl+Alt+Shift+D |
+| Start on the desktop once | Hold Shift while Windows signs in |
+| Launcher keeps failing | Vela opens the desktop by itself after repeated crashes or two failed starts |
+| Black screen | Wait 30 seconds for the recovery service. Or Ctrl+Alt+Del, Task Manager, Run new task, `explorer` |
+| Remove Vela | `"C:\Program Files\Vela\Vela.Setup.exe" uninstall` as administrator |
+
+Logs: `%LOCALAPPDATA%\Vela\logs` and `C:\ProgramData\Vela\logs`.
+
+## Build from source
+
+    deploy/publish.sh                 # needs the .NET 10 SDK; works on Linux, macOS and Windows
+    dotnet test tests/Vela.Tests      # core logic
+    dotnet test tests/Vela.UI.Tests   # interface, driven by simulated controller input
+    pwsh tests/Test-Deploy.ps1        # ISO builder logic
+
+[Architecture](docs/ARCHITECTURE.md) | [TODO](docs/TODO.md) | [Known limits](docs/KNOWN-LIMITS.md) | [First Windows test](docs/TEST-PLAN.md) | [Development log](docs/DEVLOG.md)

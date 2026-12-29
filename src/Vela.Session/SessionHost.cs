@@ -41,6 +41,7 @@ sealed class SessionHost
         _input = new(router, log.Info);
         router.Triggered += a => Run(() => OnActionAsync(a));
         _shell.LauncherExited += () => Run(async () => { ResetReady(); await _modes.OnLauncherExitedAsync(_stop.Token); if (_modes.Mode == OperatingMode.Gaming) WatchLauncherStart(); });
+        _modes.NothingWorks += () => { log.Error("Neither the launcher nor the desktop works; leaving it to the watchdog"); Environment.Exit(3); };
         _modes.ModeChanged += m => Run(() => BroadcastAsync(new ModeChanged(m)));
     }
 
