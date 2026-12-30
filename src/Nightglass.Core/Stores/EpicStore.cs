@@ -15,7 +15,30 @@ public sealed class EpicStore : IStoreProvider
          .. h.DriveRoots.Select(d => Path.Combine(d, "Program Files (x86)", "Epic Games", "Launcher", "Portal", "Binaries", "Win64", "EpicGamesLauncher.exe"))]);
 
     public bool IsPresent(IStoreHost host) => Directory.Exists(Data(host)) || Program(host) is not null;
-    public LaunchSpec? OpenClient(IStoreHost host) => StoreHelpers.Client(Program(host)) ?? (IsPresent(host) ? new(LaunchKind.Uri, "com.epicgames.launcher://store/library") : null);
+    public LaunchSpec? OpenClient(IStoreHost host) => StoreHelpers.Client(Program(host), root: ClientFolder(Program(host))) ?? (IsPresent(host) ? new(LaunchKind.Uri, "com.epicgames.launcher://store/library") : null);
+
+    // ...\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe: its helpers are elsewhere below Launcher.
+    static string? ClientFolder(string? exe) { for (var d = Path.GetDirectoryName(exe); d is not null; d = Path.GetDirectoryName(d)) if (Path.GetFileName(d) == "Launcher") return d; return null; }
+
+    public bool ListsOwnedGames => true;
+    public IEnumerable<StoreGame> FindOwnedGames(IStoreHost host)
+    {
+        foreach (var (item, entry) in ReadCatalog(host))
+            if (host.Try("Epic catalogue entry " + item, () => ReadOwned(item, entry)) is { } game) yield return game;
+    }
+
+    StoreGame? ReadOwned(string item, JsonElement e)
+    {
+        string? S(JsonElement j, string name) => j.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        // Add-ons name their main game, and engine content has other categories.
+        if (e.TryGetProperty("mainGameItem", out var main) && main.ValueKind == JsonValueKind.Object) return null;
+        if (!e.TryGetProperty("categories", out var cats) || cats.ValueKind != JsonValueKind.Array || !cats.EnumerateArray().Any(c => c.ValueKind == JsonValueKind.Object && S(c, "path") == "games")) return null;
+        if (!e.TryGetProperty("releaseInfo", out var releases) || releases.ValueKind != JsonValueKind.Array) return null;
+        var app = releases.EnumerateArray().Select(r => S(r, "appId")).FirstOrDefault(a => a is { Length: > 0 });
+        if (app is null || S(e, "title") is not { Length: > 0 } title || S(e, "namespace") is not { Length: > 0 } ns) return null;
+        return new(Id, app, title, new(LaunchKind.Uri, $"com.epicgames.launcher://apps/{Uri.EscapeDataString(ns)}%3A{Uri.EscapeDataString(item)}%3A{Uri.EscapeDataString(app)}?action=install"))
+        { State = InstallState.NotInstalled, Description = S(e, "description"), CoverUrl = Image(e, "DieselGameBoxTall"), BackgroundUrl = Image(e, "DieselGameBox") };
+    }
 
     public IEnumerable<StoreGame> FindInstalledGames(IStoreHost host)
     {

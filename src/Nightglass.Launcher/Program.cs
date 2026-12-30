@@ -44,7 +44,7 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         var link = new SessionLink(log);
         // Program Files is writable by administrators only, which is what makes loading plugins from it safe.
         var stores = StoreRegistry.Load(Path.Combine(AppContext.BaseDirectory, "plugins"), log.Info).Providers;
-        var services = new LauncherServices(new GameLibrary(paths.Library), stores, new WindowsStoreHost(log.Info), new SystemControls(paths, log.Info), link, new WindowPlatform(), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), log.Info);
+        var services = new LauncherServices(new GameLibrary(paths.Library), stores, new WindowsStoreHost(log.Info), new SystemControls(paths, log.Info), link, new WindowPlatform(), new StoreWindowPlatform(log), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), log.Info);
         Speaker.Connect();
         var window = new MainWindow(services, still: software);
         window.Opened += async (_, _) =>
@@ -82,11 +82,15 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         var pads = new XInput();
         var repeat = new NavRepeater(window.Navigate);
         var timer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(16) };
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         timer.Tick += (_, _) =>
         {
-            var active = window.IsActive || window.Quick.IsActive;
-            timer.Interval = TimeSpan.FromMilliseconds(active ? 16 : 250); // almost no work while a game is in front
-            pads.Poll(b => { if (active) repeat.Press(b); }, repeat.Release, repeat.Reset);
+            var pointing = window.Pointing; // the controller works as a mouse in a store's window
+            var active = !pointing && (window.IsActive || window.Quick.IsActive || window.Keyboard.IsVisible);
+            timer.Interval = TimeSpan.FromMilliseconds(active || pointing ? 16 : 250); // almost no work while a game is in front
+            pads.Poll(b => { if (pointing) window.PointerDown(b); else if (active) repeat.Press(b); }, b => { window.PointerUp(b); repeat.Release(b); }, () => { window.PointerUp("pad:a"); window.PointerUp("pad:x"); repeat.Reset(); });
+            window.PointerTick(pointing, pads.LeftStick, pads.RightStick, clock.Elapsed.TotalSeconds);
+            clock.Restart();
             if (active) repeat.Tick(pads.LeftStick.X, pads.LeftStick.Y, DateTimeOffset.UtcNow); else repeat.Reset();
         };
         timer.Start();
@@ -144,6 +148,40 @@ static class Speaker
         var ready = Enum.GetValues<Cue>().ToDictionary(c => c, c => { var w = Sounds.Wave(c); var p = Marshal.AllocHGlobal(w.Length); Marshal.Copy(w, 0, p, w.Length); return p; });
         Sounds.Output = c => PlaySound(ready[c], 0, 0x1 | 0x2 | 0x4); // asynchronous, no default sound, from memory
     }
+}
+
+sealed class StoreWindowPlatform(Log log) : IStoreWindows
+{
+    [DllImport("user32", EntryPoint = "GetWindowLongPtrW")] static extern nint GetWindowLong(nint h, int i);
+    [DllImport("user32", EntryPoint = "SetWindowLongPtrW")] static extern nint SetWindowLong(nint h, int i, nint v);
+    readonly StoreWindows _windows = new(log.Info);
+    public void Begin(string? folder) => _windows.Begin(folder);
+    public int Arrange(Nightglass.Core.Windows.Box? area, bool mayRaise) => _windows.Arrange(area, mayRaise);
+    public void End(bool minimise) => _windows.End(minimise);
+    public bool OtherInFront(string? except) => _windows.OtherInFront(except);
+    public bool AnyRunning(string folder) => _windows.AnyRunning(folder);
+    public void Start(LaunchSpec launch) => _windows.Start(launch);
+    public (int X, int Y) Pointer => _windows.Pointer;
+    public void MovePointer(int x, int y) => _windows.MovePointer(x, y);
+    public void Wheel(int amount) => _windows.Wheel(amount);
+    public void Button(bool left, bool down) => _windows.Button(left, down);
+    public void Type(string text) => _windows.Type(text);
+    public void Press(PadKey key)
+    {
+        switch (key)
+        {
+            case PadKey.Enter: _windows.Press(0x0D); break;
+            case PadKey.Delete: _windows.Press(0x08); break;
+            case PadKey.Tab: _windows.Press(0x09); break;
+            case PadKey.BackTab: _windows.Press(0x09, shift: true); break;
+            case PadKey.Escape: _windows.Press(0x1B); break;
+            case PadKey.Left: _windows.Press(0x25, extended: true); break;
+            case PadKey.Up: _windows.Press(0x26, extended: true); break;
+            case PadKey.Right: _windows.Press(0x27, extended: true); break;
+            case PadKey.Down: _windows.Press(0x28, extended: true); break;
+        }
+    }
+    public void NeverActivate(nint window) => SetWindowLong(window, -20, GetWindowLong(window, -20) | 0x08000000 | 0x80);
 }
 
 sealed class WindowPlatform : IWindowPlatform

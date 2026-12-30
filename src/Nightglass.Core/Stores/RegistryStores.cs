@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Xml.Linq;
 using Nightglass.Contracts;
 namespace Nightglass.Core.Stores;
@@ -12,6 +13,38 @@ public sealed class GogStore : IStoreProvider
 
     public bool IsPresent(IStoreHost host) => Galaxy(host) is not null || host.RegistrySubKeys(Games).Count > 0;
     public LaunchSpec? OpenClient(IStoreHost host) => StoreHelpers.Client(Galaxy(host));
+
+    public bool ListsOwnedGames => true;
+    /// <summary>Galaxy's own database. It also holds games of other stores that the user linked, which are left out here.</summary>
+    public IEnumerable<StoreGame> FindOwnedGames(IStoreHost host)
+    {
+        var file = Path.Combine(host.ProgramData, "GOG.com", "Galaxy", "storage", "galaxy-2.0.db");
+        if (Galaxy(host) is null || !File.Exists(file)) yield break;
+        var rows = host.Try("GOG Galaxy database", () => ReadOnlyDb.Query(file,
+            """
+            SELECT DISTINCT p.gameReleaseKey, t.type, g.value FROM ProductPurchaseDates p
+            JOIN GamePieces g ON g.releaseKey = p.gameReleaseKey JOIN GamePieceTypes t ON t.id = g.gamePieceTypeId
+            WHERE t.type IN ('title', 'dlcs', 'originalImages') AND p.gameReleaseKey LIKE 'gog\_%' ESCAPE '\'
+            """, r => (Key: r.GetString(0), Kind: r.GetString(1), Value: r.Text(2)))) ?? [];
+        var (titles, pictures, extras) = (new Dictionary<string, string>(), new Dictionary<string, (string? Cover, string? Back)>(), new HashSet<string>());
+        foreach (var (key, kind, value) in rows)
+            host.Try("GOG entry " + key, () =>
+            {
+                using var json = JsonDocument.Parse(value ?? "{}");
+                string? S(string name) => json.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                if (kind == "title" && S("title") is { Length: > 0 } t) titles[key] = t;
+                else if (kind == "originalImages") pictures[key] = (S("verticalCover"), S("background"));
+                else if (kind == "dlcs" && json.RootElement.TryGetProperty("dlcs", out var list) && list.ValueKind == JsonValueKind.Array)
+                    foreach (var d in list.EnumerateArray()) if (d.ValueKind == JsonValueKind.String) extras.Add(d.GetString()!);
+                return key;
+            });
+        foreach (var (key, title) in titles.Where(t => !extras.Contains(t.Key)))
+        {
+            var (cover, back) = pictures.GetValueOrDefault(key);
+            static string? Web(string? url) => url?.StartsWith("https://", StringComparison.Ordinal) == true ? url : null;
+            yield return new(Id, key[4..], title, new(LaunchKind.Uri, "goggalaxy://openGameView/" + key[4..])) { State = InstallState.NotInstalled, CoverUrl = Web(cover), BackgroundUrl = Web(back) };
+        }
+    }
 
     public IEnumerable<StoreGame> FindInstalledGames(IStoreHost host)
     {
@@ -98,7 +131,7 @@ public sealed class RockstarStore : IStoreProvider
     static string? Launcher(IStoreHost h) => h.RegistryValue(Root + @"\Launcher", "InstallFolder") is { } d ? StoreHelpers.FirstFile(Path.Combine(d, "Launcher.exe")) : null;
 
     public bool IsPresent(IStoreHost host) => Launcher(host) is not null;
-    public LaunchSpec? OpenClient(IStoreHost host) => StoreHelpers.Client(Launcher(host));
+    public LaunchSpec? OpenClient(IStoreHost host) => StoreHelpers.Client(Launcher(host), root: Path.GetDirectoryName(Path.GetDirectoryName(Launcher(host)))); // Social Club, which signs in, sits beside it
 
     public IEnumerable<StoreGame> FindInstalledGames(IStoreHost host)
     {

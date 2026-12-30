@@ -46,8 +46,43 @@ public sealed class LauncherState(LauncherServices services)
     public void OpenStore(IStoreProvider store)
     {
         if (store.OpenClient(services.StoreHost) is not { } launch) { Tell(T("{0} could not be opened.", store.DisplayName)); return; }
-        services.Windows.AllowNextForeground();
-        Send(new LaunchGameRequest("store:" + store.Id, store.DisplayName, launch));
+        StoreWanted?.Invoke(store, launch);
+    }
+
+    /// <summary>Asks the store that owns the game to install it. The store shows its own questions, such as the drive.</summary>
+    public void Install(Game game)
+    {
+        if (services.Stores.FirstOrDefault(s => s.Id == game.Preferred.StoreId) is not { } store) return;
+        StoreWanted?.Invoke(store, game.Preferred.Launch with { ProcessRoot = store.OpenClient(services.StoreHost)?.ProcessRoot });
+    }
+    public void PlayOrOpen(Game game, ScreenHost host) { if (game.Installed) Play(game); else host.Push(new GameScreen(this, game)); }
+
+    /// <summary>A store's window is wanted inside the launcher.</summary>
+    public event Action<IStoreProvider, LaunchSpec>? StoreWanted;
+    public Action BringForward { get; set; } = () => { };
+    /// <summary>False while the quick menu is open, which must stay in front.</summary>
+    public bool MayRaise { get; set; } = true;
+
+    readonly HashSet<string> _listWritten = [];
+    /// <summary>
+    /// Looks for games after a store was used. Steam writes down what the account owns when it closes, so after the first
+    /// sign-in it is closed once in the background and started again without a window.
+    /// </summary>
+    public async Task ReadLibraryAsync(IStoreProvider store, string? folder)
+    {
+        await RefreshAsync();
+        if (Running is not null || folder is null || _listWritten.Contains(store.Id)) return;
+        if (await Task.Run(() => store.WriteList(services.StoreHost)) is not { } list) return;
+        _listWritten.Add(store.Id); // once is enough, also for an account without games
+        services.Log($"{store.DisplayName} is restarted once so that it writes its list of games");
+        await Task.Run(async () =>
+        {
+            services.StoreWindows.Start(list.Quit);
+            for (var i = 0; i < 60 && services.StoreWindows.AnyRunning(folder); i++) await Task.Delay(500);
+            if (services.StoreWindows.AnyRunning(folder)) services.Log($"{store.DisplayName} did not close in time");
+        });
+        await RefreshAsync();
+        services.StoreWindows.Start(list.Restart);
     }
 
     public async void Send(SessionMessage message)
@@ -66,7 +101,7 @@ public sealed class LauncherState(LauncherServices services)
                 if (Running is { } r && g.Seconds == 0) Tell(T("{0} did not start. Its store may need attention in Desktop Mode.", r.Title));
                 Running = null;
                 EndOverride();
-                if (g.Seconds > 0 && !g.GameKey.StartsWith("store:", StringComparison.Ordinal)) services.Library.RecordSession(g.GameKey, g.Seconds, DateTimeOffset.Now);
+                if (g.Seconds > 0) services.Library.RecordSession(g.GameKey, g.Seconds, DateTimeOffset.Now);
                 _ = RefreshAsync(); // a store may have installed or updated something
                 break;
             case ModeChanged m: Mode = m.Mode; break;
@@ -84,6 +119,8 @@ public sealed class LauncherState(LauncherServices services)
     }
 
     public async Task RefreshAsync() { await Task.Run(() => services.Library.Refresh(services.Stores, services.StoreHost)); Raise(); }
+    /// <summary>For regular looks: the screens are only drawn again when something changed.</summary>
+    public async Task RefreshQuietlyAsync() { if (await Task.Run(() => services.Library.Refresh(services.Stores, services.StoreHost))) Raise(); }
 
     public void ToggleFavorite(Game g) { services.Library.Update(g.Key, r => r.Favorite = !r.Favorite); Tell(g.Record.Favorite ? T("{0} added to favourites", g.Title) : T("{0} removed from favourites", g.Title)); Raise(); }
     public string StoreName(string id) => id == "manual" ? T("Added by you") : services.Stores.FirstOrDefault(s => s.Id == id)?.DisplayName ?? id;
@@ -100,7 +137,7 @@ public sealed class LauncherState(LauncherServices services)
     }
     public static string State(Game g) => g.Preferred switch
     {
-        { State: InstallState.Downloading, DownloadProgress: { } p } => T("Downloading, {0:P0}", p), { State: InstallState.Downloading } => T("Downloading"), { State: InstallState.UpdateRequired } => T("Update needed"), _ => ""
+        { State: InstallState.Downloading, DownloadProgress: { } p } => T("Downloading, {0:P0}", p), { State: InstallState.Downloading } => T("Downloading"), { State: InstallState.UpdateRequired } => T("Update needed"), { State: InstallState.NotInstalled } => T("Not installed"), _ => ""
     };
 }
 

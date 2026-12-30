@@ -23,7 +23,7 @@ public sealed class HomeScreen : Screen
     Game? _current;
 
     public override IReadOnlyList<(string, string)> Hints => _current is null ? [("A", T("Select"))] :
-        [("A", T("Play")), ("▼", T("More")), ("Y", _current.Record.Favorite ? T("Remove favourite") : T("Add favourite")), ("Menu", T("Quick menu"))];
+        [("A", _current.Installed ? T("Play") : T("Details")), ("▼", T("More")), ("Y", _current.Record.Favorite ? T("Remove favourite") : T("Add favourite")), ("Menu", T("Quick menu"))];
 
     public HomeScreen(LauncherState state, Action selected)
     {
@@ -44,7 +44,7 @@ public sealed class HomeScreen : Screen
         if (games.Count == 0) { _current = null; _covers = new(); _body.Children.Add(Empty()); return; }
 
         // What was played last comes first, then favourites, then what still waits to be started.
-        var row = games.OrderByDescending(g => g.LastPlayed ?? DateTimeOffset.MinValue).ThenByDescending(g => g.Record.Favorite).ThenBy(g => g.Title).Take(20).ToList();
+        var row = games.OrderByDescending(g => g.Installed).ThenByDescending(g => g.LastPlayed ?? DateTimeOffset.MinValue).ThenByDescending(g => g.Record.Favorite).ThenBy(g => g.Title).Take(20).ToList();
         (_title.Parent as Panel)?.Children.Clear();
         (_stats.Parent as Panel)?.Children.Remove(_stats);
         var head = Ui.Stack(6, _title, _line); head.Margin = new(60, 0, 56, 0); head.VerticalAlignment = VerticalAlignment.Bottom;
@@ -52,7 +52,7 @@ public sealed class HomeScreen : Screen
         _covers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Gap, Margin = new(60, 54, 60, 28) };
         foreach (var g in row)
         {
-            var b = CoverButton(_state, g, CoverWidth, CoverHeight, () => _state.Play(g));
+            var b = CoverButton(_state, g, CoverWidth, CoverHeight, () => _state.PlayOrOpen(g, Host));
             b.Classes.Add("large");
             b.Tag = g;
             b.GotFocus += (_, _) => Focused(b, g);
@@ -140,7 +140,12 @@ public sealed class HomeScreen : Screen
         halo.Classes.Add("halo");
         var panel = new Panel { Width = w, Children = { halo, new Cover(g, state.Art, w, h) { CornerRadius = new(radius) } } };
         if (g.Record.Favorite) panel.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new(16), Background = new SolidColorBrush(Color.Parse("#B3000008")), Margin = new(10), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = new Icon("star", 17) { Foreground = Ui.Brush("Signal"), HorizontalAlignment = HorizontalAlignment.Center } });
-        if (LauncherState.State(g) is { Length: > 0 } s)
+        if (!g.Installed)
+        {
+            panel.Children[1].Opacity = .62;
+            panel.Children.Add(new Border { Width = 36, Height = 36, CornerRadius = new(18), Background = new SolidColorBrush(Color.Parse("#CC000008")), Margin = new(10), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new Icon("download", 19) { HorizontalAlignment = HorizontalAlignment.Center } });
+        }
+        else if (LauncherState.State(g) is { Length: > 0 } s)
         {
             var progress = g.Preferred.DownloadProgress is { } p ? new Border { Height = 5, CornerRadius = new(3), Background = new SolidColorBrush(Color.Parse("#40FFFFFF")), Child = new Border { Background = Ui.Brush("Signal"), CornerRadius = new(3), HorizontalAlignment = HorizontalAlignment.Left, Width = (w - 32) * p } } : null;
             panel.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#CC000008")), CornerRadius = new(radius - 4), Margin = new(6), Padding = new(10, 7), VerticalAlignment = VerticalAlignment.Top, Child = Ui.Stack(6, Ui.Text(progress is null || w > 180 ? s : T("Downloading"), "small"), progress), MaxWidth = w - 12 });

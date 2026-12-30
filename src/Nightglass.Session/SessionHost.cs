@@ -156,6 +156,8 @@ sealed class SessionHost
                     break;
                 case SwitchModeRequest s: await _modes.SwitchAsync(s.Mode, _stop.Token); break;
                 case LaunchGameRequest l: await LaunchAsync(l); break;
+                case OpenStoreRequest o: await OpenStoreAsync(o); break;
+                case StoreDoneRequest: if (_storeNeedsExplorer) { _storeNeedsExplorer = false; if (_modes.Mode == OperatingMode.Gaming) await _shell.StopDesktopShellAsync(_stop.Token); } break;
                 case StopGameRequest s: if (_game is { } running) GameProcesses.Stop(running.Processes, s.Force); break;
                 case PowerRequest p: _log.Info($"Power: {p.Action}"); Power.Do(p.Action); break;
                 case ReloadBindingsRequest: _input.Watch(LoadBindings()); break;
@@ -179,21 +181,31 @@ sealed class SessionHost
     {
         if (_game is { } current) throw new InvalidOperationException($"{current.Title} is still running. Close it first.");
         _log.Info($"Launching {request.Title}: {request.Launch.Kind} {request.Launch.Target}");
-        int? pid;
-        var hiddenExplorer = false;
-        try { pid = GameProcesses.Start(request.Launch); }
-        catch (Exception e) when (request.Launch.Kind == LaunchKind.PackagedApp && !_shell.IsDesktopShellRunning)
-        {
-            // Some packaged games need parts of the desktop that only Explorer provides.
-            _log.Info($"Packaged app refused to start ({e.Message}); retrying with Explorer in the background");
-            hiddenExplorer = await _shell.StartHiddenExplorerAsync(_stop.Token);
-            pid = GameProcesses.Start(request.Launch);
-        }
+        var (pid, hiddenExplorer) = await StartAsync(request.Launch);
         // Without a folder or a process there is nothing to watch, so the game is started but not tracked.
         if (request.Launch.ProcessRoot is null && pid is null) return;
         _game = new(request.GameKey, request.Title, request.Launch.ProcessRoot, pid);
         await BroadcastAsync(new GameStarted(request.GameKey, request.Title));
         Run(() => TrackAsync(_game, hiddenExplorer));
+    }
+
+    async Task<(int? ProcessId, bool HiddenExplorer)> StartAsync(LaunchSpec launch)
+    {
+        try { return (GameProcesses.Start(launch), false); }
+        catch (Exception e) when (launch.Kind == LaunchKind.PackagedApp && !_shell.IsDesktopShellRunning)
+        {
+            // Some packaged apps need parts of the desktop that only Explorer provides.
+            _log.Info($"Packaged app refused to start ({e.Message}); retrying with Explorer in the background");
+            var hidden = await _shell.StartHiddenExplorerAsync(_stop.Token);
+            return (GameProcesses.Start(launch), hidden);
+        }
+    }
+
+    bool _storeNeedsExplorer;
+    async Task OpenStoreAsync(OpenStoreRequest request)
+    {
+        _log.Info($"Opening {request.Name}: {request.Launch.Target} {request.Launch.Arguments}");
+        _storeNeedsExplorer |= (await StartAsync(request.Launch)).HiddenExplorer;
     }
 
     async Task TrackAsync(RunningGame game, bool hiddenExplorer)

@@ -54,10 +54,30 @@ sealed class FakeLink : ISessionLink
     public void Push(SessionMessage m) { Received?.Invoke(m); Dispatcher.UIThread.RunJobs(); }
 }
 sealed class FakeWindows : IWindowPlatform { public void AllowNextForeground() { } public void Activate(nint w) { } public nint Foreground => 0; public void MakeClickThrough(nint w) { } }
+sealed class FakeDesk : IStoreWindows
+{
+    public int Showing; public List<string> Log = []; public Nightglass.Core.Windows.Box? Area; public bool Other; public string Typed = "";
+    public void Begin(string? folder) => Log.Add("begin " + folder);
+    public int Arrange(Nightglass.Core.Windows.Box? area, bool mayRaise) { Area = area; return Showing; }
+    public void End(bool minimise) => Log.Add("end " + minimise);
+    public bool OtherInFront(string? except) => Other;
+    public bool AnyRunning(string folder) => false;
+    public void Start(LaunchSpec l) => Log.Add("start " + l.Arguments);
+    public (int X, int Y) Pointer { get; set; } = (600, 400);
+    public void MovePointer(int x, int y) => Pointer = (Pointer.X + x, Pointer.Y + y);
+    public void Wheel(int amount) => Log.Add("wheel");
+    public void Button(bool left, bool down) => Log.Add($"{(left ? "left" : "right")} {(down ? "down" : "up")}");
+    public void Type(string text) => Typed += text;
+    public void Press(PadKey key) => Log.Add(key.ToString());
+    public void NeverActivate(nint window) { }
+}
 sealed class FakeStore(params StoreGame[] games) : IStoreProvider
 {
+    public List<StoreGame> Owned = []; public Action? OnList; public bool ListsOwnedGames => true;
+    public IEnumerable<StoreGame> FindOwnedGames(IStoreHost h) => Owned.ToList();
+    public (LaunchSpec Quit, LaunchSpec Restart)? WriteList(IStoreHost h) { if (OnList is not { } f) return null; f(); return (new(LaunchKind.Executable, "s", "-shutdown"), new(LaunchKind.Executable, "s", "-silent")); }
     public string Id => "steam"; public string DisplayName => "Steam"; public bool IsPresent(IStoreHost h) => true;
-    public IEnumerable<StoreGame> FindInstalledGames(IStoreHost h) => games; public LaunchSpec? OpenClient(IStoreHost h) => new(LaunchKind.Uri, "steam://open");
+    public IEnumerable<StoreGame> FindInstalledGames(IStoreHost h) => games; public LaunchSpec? OpenClient(IStoreHost h) => new(LaunchKind.Uri, "steam://open", ProcessRoot: "/steam");
 }
 sealed class OtherStore(string id, string name, bool present) : IStoreProvider
 {
@@ -107,6 +127,8 @@ public class UiTests
     readonly string _dir = Directory.CreateTempSubdirectory("nightglassui").FullName;
 
     readonly FakeInstaller _installer = new();
+    readonly FakeDesk _desk = new();
+    FakeStore _store = null!;
     readonly FakeSteam _steam = new();
     readonly OtherStore _epic = new("epic", "Epic Games", false);
     UpdateFiles Updates => new(Path.Combine(_dir, "shared"), Path.Combine(_dir, "protected"));
@@ -120,8 +142,9 @@ public class UiTests
             Playtime = TimeSpan.FromHours(i * 7), LastPlayed = i is > 0 and < 5 ? DateTimeOffset.Now.AddDays(-i) : null, Description = "Sail a sinking archipelago, trade what you salvage and keep the lighthouse lit through the winter.",
             State = i == 3 ? InstallState.Downloading : InstallState.Installed, DownloadProgress = i == 3 ? .42 : null, Achievements = i % 3 == 2 ? null : new(3 + i, 24)
         }).ToArray();
+        _store = new FakeStore(empty ? [] : games);
         var lib = new GameLibrary(Path.Combine(_dir, "lib.json"));
-        var window = new MainWindow(new(lib, [new FakeStore(empty ? [] : games), _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, new FakeWindows(), new AppPaths(_dir), new AppSettings { ReduceMotion = true, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), _ => { }));
+        var window = new MainWindow(new(lib, [_store, _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, new FakeWindows(), _desk, new AppPaths(_dir), new AppSettings { ReduceMotion = true, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), _ => { }));
         window.Width = w; window.Height = h;
         window.WindowState = WindowState.Normal;
         window.Show();
@@ -239,7 +262,8 @@ public class UiTests
         await Until(() => Shows(w, "Done. Open each store once")); // the library is read again in the background first
         Assert.Equal(["epic"], _installer.Asked); Shot(w, "setup-4-installed");
         FocusOn(w, "epic"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); // now it opens, to sign in
-        Assert.Equal("store:epic", Assert.IsType<LaunchGameRequest>(_link.Sent.Last()).GameKey);
+        Assert.Equal("Epic Games", Assert.IsType<OpenStoreRequest>(_link.Sent.Last()).Name); Assert.IsType<StoreScreen>(w.Host.Top);
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); await Until(() => w.Host.Top is SetupScreen); await Until(() => Focused(w)?.Contains("Epic") == true || SpatialFocus.Targets(w).Any(b => b.IsFocused));
         ToContinue(w); Shot(w, "setup-5-button"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<LearnButtonRequest>(_link.Sent.Last());
         _link.Push(new ButtonLearned("pad:a", "A")); Assert.False(File.Exists(Path.Combine(_dir, "bindings.json"))); // a game button is refused
         Nav(w, Nightglass.Launcher.UI.Nav.Accept); _link.Push(new ButtonLearned("hid:0B05:1ABE", "Device button")); Settle();
@@ -248,6 +272,48 @@ public class UiTests
         ToContinue(w); Shot(w, "setup-7-done"); Assert.False(w.State.S.Settings.SetupDone);
         Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.True(w.State.S.Settings.SetupDone); Assert.IsType<Frame>(w.Host.Top); Assert.Equal("Kiln", Focused(w));
     }
+    [AvaloniaFact] public async Task Signing_in_to_a_store_happens_inside_the_launcher()
+    {
+        var w = await OpenAsync(empty: true);
+        _store.OnList = () => _store.Owned = [.. Enumerable.Range(0, 9).Select(i => new StoreGame("steam", "9" + i, ((string[])["Copper Tide", "Nightjar", "Snowline", "Harrow", "Lark & Lantern", "Deep Orchard", "Velvet Static", "Marrowgate", "Halcyon Rail"])[i], new(LaunchKind.Executable, "steam.exe", "steam://install/9" + i)) { State = InstallState.NotInstalled })];
+        Nav(w, Nightglass.Launcher.UI.Nav.PreviousTab, Nightglass.Launcher.UI.Nav.PreviousTab); FocusOn(w, "steam"); Nav(w, Nightglass.Launcher.UI.Nav.Accept);
+        var page = Assert.IsType<StoreScreen>(w.Host.Top); Assert.Equal("Steam", Assert.IsType<OpenStoreRequest>(_link.Sent.Last()).Name); Assert.Contains("begin /steam", _desk.Log); Shot(w, "store-opening");
+        Assert.True(w.Pointing);
+        _desk.Showing = 1; await Until(() => _desk.Area is not null && !Shows(w, "Opening Steam"));
+        var area = _desk.Area!.Value; Assert.InRange(area.Y, 50, 90); Assert.InRange(area.Bottom, 700, 780); Assert.InRange(area.Width, 1200, 1280); Shot(w, "store-frame");
+        w.PointerTick(true, (1, 0), (0, 0), .05); Assert.True(_desk.Pointer.X > 600);
+        w.PointerDown("pad:a"); w.PointerUp("pad:a"); Assert.Equal(["left down", "left up"], _desk.Log.TakeLast(2));
+        w.PointerDown("pad:y"); Settle(); Assert.True(w.Keyboard.IsVisible); Assert.False(w.Pointing); Shot(w.Keyboard, "store-keyboard");
+        await Until(() => _desk.Area!.Value.Bottom < area.Bottom); // the store makes room for the keys
+        Assert.Equal("q", w.Keyboard.Chosen);
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Left); Assert.Equal("Shift", w.Keyboard.Chosen);
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Up, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Accept);
+        Assert.Matches("^qa@[A-Z][a-z]$", _desk.Typed); // Shift counts for one letter
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.Menu); Assert.Equal(["Tab", "Enter"], _desk.Log.TakeLast(2));
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.False(w.Keyboard.IsVisible); Assert.Same(page, w.Host.Top);
+        w.PointerDown("pad:b"); await Until(() => w.Host.Top is Frame);
+        Assert.Equal(["end True", "start -shutdown", "start -silent"], _desk.Log.TakeLast(3)); // Steam writes its list when it closes
+        Assert.Equal(9, w.State.S.Library.Games.Count); Assert.True(Shows(w, "9 games"));
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); await Until(() => Focused(w) == "Copper Tide"); Shot(w, "home-owned");
+        var sent = _link.Sent.Count; Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<GameScreen>(w.Host.Top); Assert.Equal("Install", Focused(w)); Shot(w, "game-install"); Assert.Equal(sent, _link.Sent.Count);
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<StoreScreen>(w.Host.Top); Assert.Equal("steam://install/90", Assert.IsType<OpenStoreRequest>(_link.Sent.Last()).Launch.Arguments);
+        w.PointerDown("pad:b"); await Until(() => w.Host.Top is GameScreen); Assert.Single(_desk.Log, l => l == "start -shutdown"); // once only
+    }
+
+    [AvaloniaFact] public async Task A_store_page_ends_when_the_store_does_or_the_desktop_opens()
+    {
+        StoreScreen.Grace = TimeSpan.FromMilliseconds(600);
+        var w = await OpenAsync();
+        void Open() { w.State.OpenStore(_store); Settle(); Assert.IsType<StoreScreen>(w.Host.Top); }
+        Open(); _desk.Showing = 1; await Until(() => _desk.Area is not null); await Task.Delay(350); Settle(); _desk.Showing = 0; await Until(() => w.Host.Top is Frame);
+        Open(); _link.Push(new RequestFailed("No such program")); await Until(() => w.Host.Top is Frame);
+        Open(); _link.Push(new ModeChanged(OperatingMode.Desktop)); await Until(() => w.Host.Top is Frame); Assert.Equal("end False", _desk.Log.Last()); Assert.False(w.Pointing);
+        _link.Push(new ModeChanged(OperatingMode.Gaming));
+        // A question that a store asks before a game starts can be answered with the pointer.
+        w.State.Play(w.State.S.Library.Games.First(g => g.Title == "Kiln")); Settle(); Assert.False(w.Pointing); _desk.Other = true; Assert.True(w.Pointing);
+        _link.Push(new GameEnded(w.State.S.Library.Games.First(g => g.Title == "Kiln").Key, 5)); Assert.False(w.Pointing);
+    }
+
     static void FocusOn(MainWindow w, string tag) { SpatialFocus.Targets(w).First(b => b.Tag as string == tag).Focus(); Settle(); }
     static void FocusText(MainWindow w, string text) { SpatialFocus.Targets(w).First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text)).Focus(); Settle(); }
     /// <summary>Goes down with the stick until Continue has the focus, which proves that it can be reached, and presses it.</summary>

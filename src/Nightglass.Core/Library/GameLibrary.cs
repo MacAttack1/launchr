@@ -35,7 +35,10 @@ public sealed class LibraryFile
 /// <summary>One entry in the unified library, with every store that can start it.</summary>
 public sealed record Game(string Key, string Title, IReadOnlyList<StoreGame> Sources, GameRecord Record)
 {
-    public StoreGame Preferred => Sources.FirstOrDefault(s => s.StoreId == Record.PreferredStore) ?? Sources[0];
+    /// <summary>The chosen store, unless only another one has the game on this PC.</summary>
+    public StoreGame Preferred => Ordered.FirstOrDefault(s => s.StoreId == Record.PreferredStore && (s.State != InstallState.NotInstalled || !Installed)) ?? Ordered.First();
+    IEnumerable<StoreGame> Ordered => Sources.OrderBy(s => s.State == InstallState.NotInstalled);
+    public bool Installed => Sources.Any(s => s.State != InstallState.NotInstalled);
     T? First<T>(Func<StoreGame, T?> pick) => Sources.Select(pick).FirstOrDefault(v => v is not null);
     public string? CoverPath => Record.CoverOverride ?? First(s => s.CoverPath);
     public string? BackgroundPath => First(s => s.BackgroundPath);
@@ -63,7 +66,7 @@ public sealed record Game(string Key, string Title, IReadOnlyList<StoreGame> Sou
         {
             var launch = Preferred.Launch;
             var extra = Record.LaunchArguments.Trim();
-            if (extra.Length == 0) return launch;
+            if (extra.Length == 0 || !Installed) return launch;
             // steam://run/<id>//<args>/ is Steam's documented form for passing arguments.
             if (Preferred.StoreId == "steam") return launch with { Target = $"steam://run/{Preferred.GameId}//{Uri.EscapeDataString(extra)}/" };
             return AcceptsArguments ? launch with { Arguments = $"{launch.Arguments} {extra}".Trim() } : launch;
@@ -85,15 +88,21 @@ public sealed class GameLibrary
 
     public IReadOnlyList<Game> Games { get; private set; } = [];
 
-    public void Refresh(IEnumerable<IStoreProvider> providers, IStoreHost host)
+    /// <returns>True when something is different from the last look.</returns>
+    public bool Refresh(IEnumerable<IStoreProvider> providers, IStoreHost host)
     {
         // Stores are independent: they are scanned in parallel and one failing does not affect the others.
-        _found = providers.AsParallel().AsOrdered().SelectMany(p =>
+        var found = providers.AsParallel().AsOrdered().SelectMany(p =>
         {
-            try { return p.FindInstalledGames(host).ToList(); }
-            catch (Exception e) { host.Log($"{p.DisplayName} scan failed: {e.Message}"); return []; }
+            List<StoreGame> List(Func<IStoreHost, IEnumerable<StoreGame>> find) { try { return [.. find(host)]; } catch (Exception e) { host.Log($"{p.DisplayName} scan failed: {e.Message}"); return []; } }
+            var here = List(p.FindInstalledGames);
+            var ids = here.Select(g => g.GameId).ToHashSet();
+            return here.Concat(List(p.FindOwnedGames).Where(g => !ids.Contains(g.GameId)));
         }).ToList();
+        if (Games.Count > 0 && found.SequenceEqual(_found)) return false;
+        _found = found;
         Rebuild();
+        return true;
     }
 
     void Rebuild()

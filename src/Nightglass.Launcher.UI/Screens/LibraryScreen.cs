@@ -44,7 +44,7 @@ public sealed class LibraryScreen : Screen
 
     bool Matches(Game g, string filter) => filter == "hidden" ? g.Record.Hidden : !g.Record.Hidden && filter switch
     {
-        "all" => true, "favourites" => g.Record.Favorite, "unplayed" => g.LastPlayed is null,
+        "all" => true, "installed" => g.Installed, "favourites" => g.Record.Favorite, "unplayed" => g.LastPlayed is null,
         _ when filter.StartsWith("set:", StringComparison.Ordinal) => g.Record.Collections.Contains(filter[4..]),
         _ => g.Sources.Any(s => s.StoreId == filter)
     };
@@ -60,7 +60,7 @@ public sealed class LibraryScreen : Screen
         _grid.Children.Clear();
         foreach (var g in list)
         {
-            var b = HomeScreen.CoverButton(_state, g, CoverWidth, CoverWidth * 1.5, () => _state.Play(g));
+            var b = HomeScreen.CoverButton(_state, g, CoverWidth, CoverWidth * 1.5, () => _state.PlayOrOpen(g, Host!));
             b.Margin = new(0, 0, 19, 26);
             b.GotFocus += (_, _) => { _focused = g; Dispatcher.UIThread.Post(() => _scroll.To(b.Bounds.Y - 150), DispatcherPriority.Loaded); };
             _grid.Children.Add(b);
@@ -85,19 +85,20 @@ public sealed class LibraryScreen : Screen
             _rail.Children.Add(b);
             if (focused == filter) Dispatcher.UIThread.Post(() => b.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
         }
-        Add("all", "layers"); Add("favourites", "star"); Add("unplayed", "rocket");
+        Add("all", "layers"); Add("installed", "check"); Add("favourites", "star"); Add("unplayed", "rocket");
         foreach (var s in games.SelectMany(g => g.Sources).Select(s => s.StoreId).Distinct().OrderBy(_state.StoreName)) Add(s, "store");
         foreach (var c in games.SelectMany(g => g.Record.Collections).Distinct().Order()) Add("set:" + c, "folder");
         if (games.Any(g => g.Record.Hidden)) Add("hidden", "eye-off");
     }
 
-    string FilterName(string f) => f switch { "all" => T("All games"), "favourites" => T("Favourites"), "unplayed" => T("Not started yet"), "hidden" => T("Hidden"), _ when f.StartsWith("set:", StringComparison.Ordinal) => f[4..], _ => _state.StoreName(f) };
+    string FilterName(string f) => f switch { "all" => T("All games"), "installed" => T("Installed"), "favourites" => T("Favourites"), "unplayed" => T("Not started yet"), "hidden" => T("Hidden"), _ when f.StartsWith("set:", StringComparison.Ordinal) => f[4..], _ => _state.StoreName(f) };
 
     /// <summary>Picks from the open group, and prefers games that were never started.</summary>
     void Surprise()
     {
         var games = _state.S.Library.Games.Where(g => Matches(g, _filter)).ToList();
         if (games.Count == 0) return;
+        if (games.Any(g => g.Installed)) games.RemoveAll(g => !g.Installed); // something that can start right away
         var fresh = games.Where(g => g.LastPlayed is null).ToList();
         var from = fresh.Count > 0 ? fresh : games;
         Host.Push(new GameScreen(_state, from[Random.Shared.Next(from.Count)]));

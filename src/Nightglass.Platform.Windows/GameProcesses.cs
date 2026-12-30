@@ -39,7 +39,7 @@ public static class GameProcesses
         return result;
     }
 
-    static string? ImagePath(uint pid)
+    internal static string? ImagePath(uint pid)
     {
         var handle = Native.OpenProcess(0x1000 /* QUERY_LIMITED_INFORMATION, allowed even for elevated games */, false, pid);
         if (handle == 0) return null;

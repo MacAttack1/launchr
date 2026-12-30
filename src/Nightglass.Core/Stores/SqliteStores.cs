@@ -27,7 +27,7 @@ public sealed class AmazonStore : IStoreProvider
     static string Database(IStoreHost h) => Path.Combine(Root(h), "Data", "Games", "Sql", "GameInstallInfo.sqlite");
 
     public bool IsPresent(IStoreHost host) => Directory.Exists(Root(host));
-    public LaunchSpec? OpenClient(IStoreHost host) => StoreHelpers.Client(Path.Combine(Root(host), "App", "Amazon Games.exe"));
+    public LaunchSpec? OpenClient(IStoreHost host) => StoreHelpers.Client(Path.Combine(Root(host), "App", "Amazon Games.exe"), root: Root(host));
 
     public IEnumerable<StoreGame> FindInstalledGames(IStoreHost host)
     {

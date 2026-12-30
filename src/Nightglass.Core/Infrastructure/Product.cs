@@ -6,7 +6,7 @@ public static class Product
     public const string Name = "Nightglass";
     /// <summary>
     /// Where releases come from. To move updates elsewhere, change this one line: only downloads from this repository's
-    /// releases are accepted. While it is private, devices are told that no updates are published. Never put a token here.
+    /// releases are accepted. While it has none, devices are told that no updates are published. Never put a token here.
     /// </summary>
     public const string Repository = "MacAttack1/nightglass";
     public const string UpdateFeed = $"https://api.github.com/repos/{Repository}/releases/latest";

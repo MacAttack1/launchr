@@ -40,8 +40,8 @@ The background service looks for a new release every 12 hours, checks the downlo
 installs it at the next restart. Settings, Updates has the switch and a "Check now" button.
 `Nightglass.Setup.exe rollback` as administrator goes back one version.
 
-**While this repository is private, devices cannot see its releases** and say that no updates are published. The source is
-one line, `Repository` in `src/Nightglass.Core/Infrastructure/Product.cs`. Never put an access token in the app.
+Devices read this repository's public releases. The source is one line, `Repository` in
+`src/Nightglass.Core/Infrastructure/Product.cs`. Never put an access token in the app.
 
 To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.2.1`,
 or make a release with that tag on GitHub's website. GitHub then tests, builds and attaches the download, which takes a few minutes.

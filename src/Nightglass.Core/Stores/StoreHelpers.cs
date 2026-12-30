@@ -21,6 +21,11 @@ static class StoreHelpers
         return exe < 0 ? null : command[..(exe + 4)];
     }
 
-    public static LaunchSpec? Client(string? exe, string arguments = "") =>
-        exe is not null && File.Exists(exe) ? new(LaunchKind.Executable, exe, arguments, Path.GetDirectoryName(exe)) : null;
+    /// <param name="root">The folder of all the client's programs, when that is not the one of <paramref name="exe"/>.</param>
+    public static LaunchSpec? Client(string? exe, string arguments = "", string? root = null) =>
+        exe is not null && File.Exists(exe) ? new(LaunchKind.Executable, exe, arguments, Path.GetDirectoryName(exe), root ?? Path.GetDirectoryName(exe)) : null;
+
+    /// <summary>A key that changes when any of the files does, so that large files are read once.</summary>
+    public static string Stamp(params IEnumerable<string> files) =>
+        string.Join('|', files.Select(f => new FileInfo(f)).Where(f => f.Exists).Select(f => $"{f.FullName}:{f.Length}:{f.LastWriteTimeUtc.Ticks}"));
 }

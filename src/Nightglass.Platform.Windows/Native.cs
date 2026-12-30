@@ -22,6 +22,23 @@ static class Native
     [DllImport("user32")] public static extern bool IsWindowVisible(nint h);
     [DllImport("user32", SetLastError = true)] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
     [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public KEYBDINPUT ki; public long pad; }
+    // The same structure in its mouse form.
+    [DllImport("user32", SetLastError = true)] public static extern uint SendInput(uint n, MOUSEINPUT[] inputs, int size);
+    [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT { public uint type; public int pad, x, y, data; public uint flags, time; public nint extra; }
+
+    [DllImport("user32")] public static extern bool GetWindowRect(nint h, out RECT r);
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left, top, right, bottom; }
+    [DllImport("user32")] public static extern bool GetCursorPos(out POINT p);
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int x, y; }
+    [DllImport("user32")] public static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int height, uint flags);
+    [DllImport("user32")] public static extern nint GetWindow(nint h, uint relation);
+    [DllImport("user32")] public static extern bool IsIconic(nint h);
+    [DllImport("user32")] public static extern bool IsZoomed(nint h);
+    [DllImport("user32")] public static extern bool ShowWindowAsync(nint h, int cmd);
+    [DllImport("user32", EntryPoint = "GetWindowLongW")] public static extern int GetWindowLong(nint h, int i);
+    [DllImport("user32", CharSet = CharSet.Unicode)] public static extern int GetClassName(nint h, StringBuilder text, int size);
+    [DllImport("user32", CharSet = CharSet.Unicode)] public static extern int GetWindowTextLength(nint h);
+    [DllImport("dwmapi")] public static extern int DwmGetWindowAttribute(nint h, uint attribute, out int value, int size);
     [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public nint extra; }
 
     [DllImport("kernel32", SetLastError = true)] public static extern nint OpenProcess(uint access, bool inherit, uint pid);

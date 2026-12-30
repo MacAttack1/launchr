@@ -43,3 +43,10 @@
 - Found by interface tests, and fixed: Down at the end of a settings group jumped to the rail; opening a group could leave the
   focus behind; joined icon paths were drawn in the wrong place.
 - The updater notices when a restart did not install an update, instead of waiting for ever.
+
+## 2026-12-30, version 0.2.1
+- Reported from Windows: after signing in to Steam no games appeared, Steam's window could only be seen on the desktop, and it was in Big Picture.
+- Causes: Steam was started with `-gamepadui`; nothing brought its window forward, and Windows does not do that for a program that
+  starts slowly; only installed games were read; and the library was read again only after Steam had closed completely.
+- Stores are no longer treated as running games. The launcher keeps their windows in a frame, and reads owned games from the stores' own files.
+- Found under Wine with a stand-in for Steam, and fixed: a tap on the on-screen keyboard took the typing away from the store's window.

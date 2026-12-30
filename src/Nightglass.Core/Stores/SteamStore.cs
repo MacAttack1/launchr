@@ -15,7 +15,56 @@ public sealed class SteamStore : IStoreProvider
 
     public bool IsPresent(IStoreHost host) => Root(host) is not null;
     public LaunchSpec? OpenClient(IStoreHost host) =>
-        Root(host) is { } root ? StoreHelpers.Client(Path.Combine(root, "steam.exe"), "-gamepadui") : null;
+        Root(host) is { } root ? StoreHelpers.Client(Path.Combine(root, "steam.exe"), NormalWindow + " steam://open/games") : null;
+    // Overrides "start in Big Picture" in Steam's own settings for this start only.
+    const string NormalWindow = "-nobigpicture";
+
+    public bool ListsOwnedGames => true;
+    public (LaunchSpec Quit, LaunchSpec Restart)? WriteList(IStoreHost host)
+    {
+        if (Root(host) is not { } root || !SignedIn(host, root) || Owned(host, root).Count > 0) return null;
+        var exe = Path.Combine(root, "steam.exe");
+        // Closing Steam would interrupt a download.
+        if (FindInstalledGames(host).Any(g => g.State == InstallState.Downloading)) return null;
+        return StoreHelpers.Client(exe, "-shutdown") is { } quit && StoreHelpers.Client(exe, "-silent " + NormalWindow) is { } start ? (quit, start) : null;
+    }
+
+    static bool SignedIn(IStoreHost host, string root)
+    {
+        var file = Path.Combine(root, "config", "loginusers.vdf");
+        return File.Exists(file) && host.Try(file, () => Vdf.Parse(File.ReadAllText(file))["users"]) is { Children.Count: > 0 };
+    }
+
+    (string Stamp, List<SteamApp> Apps)? _owned;
+    List<SteamApp> Owned(IStoreHost host, string root)
+    {
+        var cache = Path.Combine(root, "appcache");
+        var parts = Path.Combine(cache, "appinfo");
+        var stamp = StoreHelpers.Stamp([Path.Combine(cache, "packageinfo.vdf"), Path.Combine(cache, "appinfo.vdf"), .. Directory.Exists(parts) ? Directory.GetFiles(parts) : []]);
+        if (_owned is { } known && known.Stamp == stamp) return known.Apps;
+        var apps = host.Try("Steam's list of owned games", () => SteamAccount.Read(root, host.Log)) ?? [];
+        _owned = (stamp, apps);
+        return apps;
+    }
+
+    public IEnumerable<StoreGame> FindOwnedGames(IStoreHost host)
+    {
+        if (Root(host) is not { } root || !SignedIn(host, root)) yield break;
+        var usage = ReadUsage(host, root);
+        foreach (var app in Owned(host, root))
+        {
+            if (Tools.Contains(app.Id)) continue;
+            string Address(string? path, string usual) => $"https://shared.steamstatic.com/store_item_assets/steam/apps/{app.Id}/{path ?? usual}";
+            var known = usage.TryGetValue(app.Id, out var u);
+            yield return new(Id, app.Id, app.Name, new(LaunchKind.Executable, Path.Combine(root, "steam.exe"), $"{NormalWindow} steam://install/{app.Id}", root))
+            {
+                State = InstallState.NotInstalled,
+                CoverPath = Art(root, app.Id, "library_600x900.jpg"), CoverUrl = Address(app.Cover, "library_600x900.jpg"),
+                BackgroundPath = Art(root, app.Id, "library_hero.jpg"), BackgroundUrl = Address(app.Hero, "library_hero.jpg"),
+                Playtime = known ? u.Item1 : null, LastPlayed = known ? u.Item2 : null,
+            };
+        }
+    }
 
     public IEnumerable<StoreGame> FindInstalledGames(IStoreHost host)
     {

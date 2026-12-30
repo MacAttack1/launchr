@@ -14,6 +14,8 @@ public enum PowerAction { Sleep, Restart, ShutDown, SignOut, RestartToRecovery }
 [JsonDerivedType(typeof(SwitchModeRequest), "switchMode")]
 [JsonDerivedType(typeof(LaunchGameRequest), "launchGame")]
 [JsonDerivedType(typeof(StopGameRequest), "stopGame")]
+[JsonDerivedType(typeof(OpenStoreRequest), "openStore")]
+[JsonDerivedType(typeof(StoreDoneRequest), "storeDone")]
 [JsonDerivedType(typeof(PowerRequest), "power")]
 [JsonDerivedType(typeof(ReloadBindingsRequest), "reloadBindings")]
 [JsonDerivedType(typeof(LearnButtonRequest), "learnButton")]
@@ -30,6 +32,9 @@ public sealed record LauncherReady(int ProcessId) : SessionMessage;
 public sealed record SwitchModeRequest(OperatingMode Mode) : SessionMessage;
 public sealed record LaunchGameRequest(string GameKey, string Title, LaunchSpec Launch) : SessionMessage;
 public sealed record StopGameRequest(bool Force) : SessionMessage;
+/// <summary>Starts a store's own program. It is not a game: nothing waits for it to end, and games can start meanwhile.</summary>
+public sealed record OpenStoreRequest(string Name, LaunchSpec Launch) : SessionMessage;
+public sealed record StoreDoneRequest : SessionMessage;
 public sealed record PowerRequest(PowerAction Action) : SessionMessage;
 public sealed record ReloadBindingsRequest : SessionMessage;
 public sealed record LearnButtonRequest : SessionMessage;

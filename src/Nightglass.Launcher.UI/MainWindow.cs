@@ -40,10 +40,20 @@ public sealed class MainWindow : Window
         _host.Push(_frame);
         if (!services.Settings.SetupDone) _host.Push(new SetupScreen(_state, services.Settings.SetupStep));
         // Pages opened from Home, such as Wi-Fi, need a calm background.
-        _host.Changed += () => { if (_host.Top is { IsDialog: false } and not (Frame or SetupScreen or GameScreen or LaunchScreen or ArticleScreen)) _state.ShowBehind(null, View.Sky); };
+        _host.Changed += () => { if (_host.Top is not StoreScreen && _keys is { IsVisible: true }) _keys.Shut(); };
+        _host.Changed += () => { if (_host.Top is { IsDialog: false } and not (Frame or SetupScreen or GameScreen or LaunchScreen or ArticleScreen or StoreScreen)) _state.ShowBehind(null, View.Sky); };
         Opened += (_, _) => SayUpdated();
+        _keys = new(_state); _ring = new(_state);
+        _state.StoreWanted += OpenStore;
+        StoreKeyboard.StayInactive(this, () => _host.Top is StoreScreen { Ending: false });
+        _state.BringForward = BringForward;
+        _keys.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) KeyboardMoved(); };
+        _quick.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) _state.MayRaise = !_quick.IsVisible; };
+        _watch.Tick += (_, _) => Watch();
+        _look.Tick += (_, _) => { if (IsActive && _state.Mode == OperatingMode.Gaming && _state.Running is null && _host.Top is Frame or GameScreen) _ = _state.RefreshQuietlyAsync(); };
+        Opened += (_, _) => _look.Start();
         Sounds.On = services.Settings.Sounds;
-        _state.Launching += g => { Sounds.Play(Cue.Open); _host.Push(new LaunchScreen(_state, g)); };
+        _state.Launching += g => { Sounds.Play(Cue.Open); _host.Push(new LaunchScreen(_state, g)); StartWatch(g); };
         _state.Relabelled += () => { var page = _frame.Page; _frame = NewFrame(page); _host.ReplaceBottom(_frame); };
         Content = new Panel { Children = { _backdrop, _host } };
         if (!Motion.Still) Opened += (_, _) => Greet();
@@ -69,6 +79,7 @@ public sealed class MainWindow : Window
     public void Navigate(Nav nav)
     {
         if (_quick.IsVisible) _quick.Host.Navigate(nav);
+        else if (_keys.IsVisible) _keys.Navigate(nav);
         else if (nav == Nav.Menu && _host.Top is not TextDialog) _quick.Toggle();
         else if (nav == Nav.Areas) { if (_host.Top is Frame) _host.Push(new AreasScreen(_state, _frame.Page, _frame.Show)); else if (_host.Top is AreasScreen) _host.Pop(); }
         else _host.Navigate(nav);
@@ -80,9 +91,11 @@ public sealed class MainWindow : Window
         switch (message)
         {
             case ModeChanged m:
-                if (m.Mode == OperatingMode.Desktop) Hide(); else BringForward();
+                if (m.Mode == OperatingMode.Desktop) { StopWatch(); (_host.Top as StoreScreen)?.Finish(); Hide(); } else BringForward();
                 break;
-            case GameEnded when _state.Mode == OperatingMode.Gaming: BringForward(); break;
+            case RequestFailed: StopWatch(); (_host.Top as StoreScreen)?.Fail(); break;
+            case GameEnded when _host.Top is StoreScreen: StopWatch(); break; // the store stays in front
+            case GameEnded when _state.Mode == OperatingMode.Gaming: StopWatch(); BringForward(); break;
             case ActionTriggered a: OnAction(a.Action); break;
         }
     }
@@ -95,11 +108,76 @@ public sealed class MainWindow : Window
             case SystemAction.PowerMenu: _quick.Open(s => new PowerDialog(s)); break;
             case SystemAction.PerformanceOverlay: _state.S.Settings.ShowPerformanceOverlay ^= true; _state.S.SaveSettings(); UpdateOverlay(); break;
             case SystemAction.Home or SystemAction.Settings or SystemAction.SystemInfo when _state.Mode == OperatingMode.Gaming && _state.S.Settings.SetupDone:
+                if (_host.Top is StoreScreen open) { open.Finish(); break; }
                 while (_host.Depth > 1) _host.Pop();
                 if (action == SystemAction.SystemInfo) _host.Push(new SystemInfoScreen(_state)); else _frame.Show(action == SystemAction.Home ? Frame.Home : Frame.Settings);
                 BringForward();
                 break;
         }
+    }
+
+    readonly StoreKeyboard _keys;
+    readonly PointerWindow _ring;
+    readonly Core.Input.StickPointer _stick = new();
+    readonly HashSet<string> _pressed = [];
+    readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    readonly DispatcherTimer _look = new() { Interval = TimeSpan.FromSeconds(20) };
+    int _watched;
+    string? _gameFolder;
+    public StoreKeyboard Keyboard => _keys;
+
+    void OpenStore(IStoreProvider store, LaunchSpec launch)
+    {
+        if (_host.Top is StoreScreen) return;
+        StopWatch();
+        Sounds.Play(Cue.Open);
+        _host.Push(new StoreScreen(_state, store, launch));
+    }
+    public void ToggleKeyboard() { if (_keys.IsVisible) _keys.Shut(); else _keys.Open(this); }
+    void KeyboardMoved() { if (_host.Top is StoreScreen s) s.KeyboardTop = _keys.IsVisible ? _keys.Position.Y : int.MaxValue; }
+
+    // A store may ask something before a game starts: an update, a cloud save conflict, a licence. Those windows are
+    // brought forward until the game itself runs.
+    void StartWatch(Game g) { _gameFolder = g.EffectiveLaunch.ProcessRoot; _watched = 0; _state.S.StoreWindows.Begin(null); _watch.Start(); }
+    void StopWatch() { if (!_watch.IsEnabled) return; _watch.Stop(); _state.S.StoreWindows.End(minimise: false); }
+    void Watch()
+    {
+        _state.S.StoreWindows.Arrange(null, _state.MayRaise);
+        // Two minutes at most, and a few seconds after the game's own program appeared.
+        if (++_watched > 300 || _watched % 10 == 0 && _gameFolder is { } f && _state.S.StoreWindows.AnyRunning(f)) { if (_watched < 290) _watched = 290; }
+        if (_watched > 300) StopWatch();
+    }
+
+    /// <summary>True while the controller moves the pointer in another program's window.</summary>
+    public bool Pointing => _state.Mode == OperatingMode.Gaming && !_quick.IsVisible && !_keys.IsVisible &&
+        (_host.Top is StoreScreen { Ending: false } || _watch.IsEnabled && _gameFolder is not null && _state.S.StoreWindows.OtherInFront(_gameFolder));
+
+    public void PointerDown(string button)
+    {
+        var into = _state.S.StoreWindows;
+        switch (button)
+        {
+            case "pad:a" or "pad:x": if (_pressed.Add(button)) into.Button(button == "pad:a", true); break;
+            case "pad:y": ToggleKeyboard(); break;
+            case "pad:b": if (_host.Top is StoreScreen s) s.Finish(); else into.Press(PadKey.Escape); break;
+            case "pad:start": into.Press(PadKey.Enter); break;
+            case "pad:rb": into.Press(PadKey.Tab); break;
+            case "pad:lb": into.Press(PadKey.BackTab); break;
+            case "pad:up": into.Press(PadKey.Up); break;
+            case "pad:down": into.Press(PadKey.Down); break;
+            case "pad:left": into.Press(PadKey.Left); break;
+            case "pad:right": into.Press(PadKey.Right); break;
+        }
+    }
+    /// <summary>Always passed on, so that no mouse button stays down when the page changes.</summary>
+    public void PointerUp(string button) { if (_pressed.Remove(button)) _state.S.StoreWindows.Button(button == "pad:a", false); }
+    public void PointerTick(bool pointing, (double X, double Y) left, (double X, double Y) right, double seconds)
+    {
+        if (!pointing) { if (_ring.IsVisible) _ring.Hide(); return; }
+        var (x, y, wheel) = _stick.Move(left.X, left.Y, right.Y, seconds, Screens.Primary?.Bounds.Height ?? 1080);
+        if (x != 0 || y != 0) _state.S.StoreWindows.MovePointer(x, y);
+        if (wheel != 0) _state.S.StoreWindows.Wheel(wheel);
+        if (x != 0 || y != 0 || _ring.IsVisible) _ring.Follow(_state.S.StoreWindows.Pointer);
     }
 
     void BringForward() { Show(); WindowState = WindowState.FullScreen; if (TryGetPlatformHandle()?.Handle is { } h) _state.S.Windows.Activate(h); }

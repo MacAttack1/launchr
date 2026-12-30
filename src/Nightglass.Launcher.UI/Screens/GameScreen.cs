@@ -20,6 +20,7 @@ public sealed class GameScreen : Screen
     readonly StatsBar _stats = new();
     readonly Button _play, _favorite;
     readonly TextBlock _favoriteText;
+    bool _offersPlay = true;
     public override IReadOnlyList<(string, string)> Hints => [("A", T("Select")), ("Y", T("Favourite")), ("B", T("Back"))];
 
     public GameScreen(LauncherState state, Game game)
@@ -28,7 +29,7 @@ public sealed class GameScreen : Screen
         var title = Ui.Text(game.Title, "title"); title.MaxLines = 2; title.MaxWidth = 860; title.HorizontalAlignment = HorizontalAlignment.Left;
         title.FontSize = game.Title.Length > 26 ? 54 : 74; title.LineHeight = title.FontSize * 1.06;
         _about.MaxLines = 4; _about.LineHeight = 28; _about.Foreground = Ui.Brush("Canvas");
-        _play = Ui.Button(Ui.IconText("play", T("Play")), () => { if (Current is { } g) _state.Play(g); }, "play");
+        _play = Ui.Button(Ui.IconText("play", T("Play")), () => { if (Current is not { } g) return; if (g.Installed) _state.Play(g); else _state.Install(g); }, "play");
         _play.MinWidth = 230; _play.HorizontalContentAlignment = HorizontalAlignment.Center;
         _play.Background = new SolidColorBrush(NightScene.For(game.Key).Glow);
         var star = Ui.IconText("star", ""); _favoriteText = (TextBlock)star.Children[1];
@@ -58,6 +59,7 @@ public sealed class GameScreen : Screen
     void Fill()
     {
         if (Current is not { } g) { _about.Text = T("This game is no longer installed."); _play.IsEnabled = _favorite.IsEnabled = false; return; }
+        if (_offersPlay != g.Installed) { _offersPlay = g.Installed; _play.Content = g.Installed ? Ui.IconText("play", T("Play")) : Ui.IconText("download", T("Install")); }
         _favoriteText.Text = g.Record.Favorite ? T("Remove favourite") : T("Add favourite");
         if (_about.Text is null or "") _about.Text = g.Description;
         _about.IsVisible = _about.Text is { Length: > 0 };

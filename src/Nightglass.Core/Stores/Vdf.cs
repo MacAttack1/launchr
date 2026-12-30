@@ -6,6 +6,9 @@ public sealed class Vdf
 {
     readonly Dictionary<string, Vdf> _children = new(StringComparer.OrdinalIgnoreCase);
     public string? Value { get; private init; }
+    Vdf() { }
+    internal Vdf(string value) => Value = value;
+    internal Vdf(IEnumerable<KeyValuePair<string, Vdf>> children) { foreach (var (k, v) in children) _children[k] = v; }
     public IReadOnlyDictionary<string, Vdf> Children => _children;
     public Vdf? this[string name] => _children.GetValueOrDefault(name);
     public string? Text(string name) => this[name]?.Value;

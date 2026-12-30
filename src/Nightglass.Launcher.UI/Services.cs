@@ -3,6 +3,7 @@ using Nightglass.Core.Device;
 using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Library;
 using Nightglass.Core.Updates;
+using Nightglass.Core.Windows;
 namespace Nightglass.Launcher.UI;
 
 /// <summary>Connection to the session host.</summary>
@@ -22,6 +23,33 @@ public interface IWindowPlatform
     void MakeClickThrough(nint window);
 }
 
+/// <summary>Another program's windows while they are shown inside the launcher: where they go, and input into them.</summary>
+public interface IStoreWindows
+{
+    /// <summary>Call before the program starts.</summary>
+    /// <param name="folder">Where the store's programs are. Null when only new windows count.</param>
+    void Begin(string? folder);
+    /// <summary>Puts the windows in place and returns how many the user can see.</summary>
+    /// <param name="area">Pixels on the screen, or null to only bring new windows forward.</param>
+    int Arrange(Box? area, bool mayRaise);
+    /// <param name="minimise">False when the user goes on with the windows, on the desktop.</param>
+    void End(bool minimise);
+    /// <summary>True when the window in front is neither Nightglass nor a program in this folder.</summary>
+    bool OtherInFront(string? except);
+    bool AnyRunning(string folder);
+    void Start(LaunchSpec launch);
+
+    (int X, int Y) Pointer { get; }
+    void MovePointer(int x, int y);
+    void Wheel(int amount);
+    void Button(bool left, bool down);
+    void Type(string text);
+    void Press(PadKey key);
+    /// <summary>Lets a window show keys without taking the typing focus away from the program in front.</summary>
+    void NeverActivate(nint window);
+}
+public enum PadKey { Enter, Delete, Tab, BackTab, Escape, Up, Down, Left, Right }
+
 /// <summary>Installs game stores through Windows' package manager.</summary>
 public interface IStoreInstaller
 {
@@ -31,7 +59,7 @@ public enum StoreInstallResult { Done, SomeFailed, NotReady, Declined }
 
 public sealed record LauncherServices(
     GameLibrary Library, IReadOnlyList<IStoreProvider> Stores, IStoreHost StoreHost, ISystemControls System, ISessionLink Session,
-    IWindowPlatform Windows, AppPaths Paths, AppSettings Settings, UpdateFiles Updates, IStoreInstaller Installer, GameInfoLoader Info, Action<string> Log)
+    IWindowPlatform Windows, IStoreWindows StoreWindows, AppPaths Paths, AppSettings Settings, UpdateFiles Updates, IStoreInstaller Installer, GameInfoLoader Info, Action<string> Log)
 {
     public void SaveSettings() => JsonStore.Save(Paths.Settings, Settings);
 }

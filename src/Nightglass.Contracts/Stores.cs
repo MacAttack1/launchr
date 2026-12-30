@@ -8,7 +8,8 @@ public enum LaunchKind { Executable, Uri, PackagedApp }
 public sealed record LaunchSpec(
     LaunchKind Kind, string Target, string Arguments = "", string? WorkingDirectory = null, string? ProcessRoot = null);
 
-public enum InstallState { Installed, Downloading, UpdateRequired }
+/// <summary>NotInstalled: the account owns the game, and its launch entry asks the store to install it.</summary>
+public enum InstallState { Installed, Downloading, UpdateRequired, NotInstalled }
 
 /// <summary>One game as one storefront reports it.</summary>
 public sealed record StoreGame(string StoreId, string GameId, string Title, LaunchSpec Launch)
@@ -41,7 +42,16 @@ public interface IStoreProvider
     /// <summary>True when the store client, or its data, exists on this PC.</summary>
     bool IsPresent(IStoreHost host);
     IEnumerable<StoreGame> FindInstalledGames(IStoreHost host);
-    /// <summary>Opens the store client itself. Null when the client cannot be opened.</summary>
+    /// <summary>Games the signed-in account owns but this PC does not have. Empty when the store keeps no readable list.</summary>
+    IEnumerable<StoreGame> FindOwnedGames(IStoreHost host) => [];
+    /// <summary>False for stores that only tell what is installed, so the interface does not promise more.</summary>
+    bool ListsOwnedGames => false;
+    /// <summary>
+    /// For a store that writes its list only when it closes: how to close it, and how to put it back in the background.
+    /// Null when that is not needed now.
+    /// </summary>
+    (LaunchSpec Quit, LaunchSpec Restart)? WriteList(IStoreHost host) => null;
+    /// <summary>Opens the store client itself, in its ordinary window. <see cref="LaunchSpec.ProcessRoot"/> is the client's own folder. Null when the client cannot be opened.</summary>
     LaunchSpec? OpenClient(IStoreHost host);
 }
 

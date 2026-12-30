@@ -37,6 +37,12 @@ public sealed class StoresPanel : UserControl
         AttachedToVisualTree += (_, _) => { state.Changed += OnChanged; Build(); };
         DetachedFromVisualTree += (_, _) => state.Changed -= OnChanged;
     }
+    public static Border Plate(IStoreProvider store, double size)
+    {
+        var (letter, colour) = Plates.GetValueOrDefault(store.Id, (store.DisplayName[..1], "#44506E"));
+        return new Border { Width = size, Height = size, CornerRadius = new(14), Background = new SolidColorBrush(Color.Parse(colour)), BorderBrush = Ui.Brush("Edge"), BorderThickness = new(1.2),
+            Child = new TextBlock { Text = letter, FontSize = 24, FontWeight = FontWeight.ExtraBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+    }
     void OnChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(Build);
 
     void Build()
@@ -52,9 +58,7 @@ public sealed class StoresPanel : UserControl
             if (opens) _chosen.Remove(store.Id);
             var chosen = _chosen.Contains(store.Id);
             var text = opens ? games > 0 ? games == 1 ? T("1 game") : T("{0} games", games) : T("Open to sign in") : chosen ? T("Will be installed") : canInstall ? T("Not installed") : T("Install it in Desktop Mode");
-            var (letter, colour) = Plates.GetValueOrDefault(store.Id, (store.DisplayName[..1], "#44506E"));
-            var plate = new Border { Width = _compact ? 42 : 52, Height = _compact ? 42 : 52, CornerRadius = new(14), Background = new SolidColorBrush(Color.Parse(colour)), BorderBrush = Ui.Brush("Edge"), BorderThickness = new(1.2),
-                Child = new TextBlock { Text = letter, FontSize = 24, FontWeight = FontWeight.ExtraBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            var plate = Plate(store, _compact ? 42 : 52);
             var names = Ui.Stack(1, Ui.Text(store.DisplayName, "strong"), Ui.Text(text, "quiet", "small")); names.VerticalAlignment = VerticalAlignment.Center;
             var tile = Ui.Button(Ui.Split(Ui.Line(14, plate, names), new Icon(opens ? "arrow-right" : chosen ? "check" : canInstall ? "plus" : "monitor")), () =>
             {

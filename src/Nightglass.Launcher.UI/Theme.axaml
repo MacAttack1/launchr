@@ -61,6 +61,7 @@
   <Style Selector="Button:pointerover"><Setter Property="Background" Value="{StaticResource Hover}"/></Style>
   <Style Selector="Button.chosen"><Setter Property="Background" Value="{StaticResource Raised}"/></Style>
   <Style Selector="Button:focus"><Setter Property="Background" Value="{StaticResource Signal}"/><Setter Property="Foreground" Value="{StaticResource OnSignal}"/></Style>
+  <Style Selector="Button.at"><Setter Property="Background" Value="{StaticResource Signal}"/><Setter Property="Foreground" Value="{StaticResource OnSignal}"/></Style>
   <Style Selector="Button:focus TextBlock.quiet"><Setter Property="Foreground" Value="{StaticResource OnSignal}"/></Style>
   <Style Selector="Button:disabled"><Setter Property="Opacity" Value="0.45"/></Style>
   <!-- The Play button keeps its game's colour. A bright ring shows the focus. -->
