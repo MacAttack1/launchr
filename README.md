@@ -43,7 +43,8 @@ installs it at the next restart. Settings, Updates has the switch and a "Check n
 **While this repository is private, devices cannot see its releases** and say that no updates are published. The source is
 one line, `Repository` in `src/Nightglass.Core/Infrastructure/Product.cs`. Never put an access token in the app.
 
-To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.2.1`.
+To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.2.1`,
+or make a release with that tag on GitHub's website. GitHub then tests, builds and attaches the download, which takes a few minutes.
 
 ## Getting out
 

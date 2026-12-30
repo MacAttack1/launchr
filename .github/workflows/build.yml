@@ -31,5 +31,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: { name: release }
-      - run: gh release create "$GITHUB_REF_NAME" Nightglass-*.zip --repo "$GITHUB_REPOSITORY" --title "Nightglass ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
-        env: { GH_TOKEN: "${{ github.token }}" }
+      # The release may already exist, because making one on GitHub's website is what creates the tag.
+      - run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME"
+          gh release upload "$GITHUB_REF_NAME" Nightglass-*.zip --clobber
+          gh release edit "$GITHUB_REF_NAME" --title "Nightglass ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
