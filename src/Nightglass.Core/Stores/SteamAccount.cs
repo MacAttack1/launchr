@@ -4,7 +4,7 @@ using Nightglass.Contracts;
 namespace Nightglass.Core.Stores;
 
 /// <summary>An app the signed-in account has a licence for, as the Steam client describes it.</summary>
-public sealed record SteamApp(string Id, string Name, string? Cover, string? Hero);
+public sealed record SteamApp(string Id, string Name, string? Cover, string? Hero, string? Folder = null);
 
 /// <summary>
 /// Reads which games an account owns from two caches of the Steam client: packageinfo.vdf lists the licences, and
@@ -110,7 +110,7 @@ public static class SteamAccount
             if (common.Text("oslist") is { Length: > 0 } systems && !systems.Contains("windows", StringComparison.OrdinalIgnoreCase)) return;
             var art = common["library_assets_full"];
             string? Picture(string kind) => (art?[kind]?["image"] ?? art?[kind]?["image2x"]) is { } i ? i.Text("english") ?? i.Children.Values.FirstOrDefault()?.Value : null;
-            found.Add(new(id.ToString(), name, Picture("library_capsule"), Picture("library_hero")));
+            found.Add(new(id.ToString(), name, Picture("library_capsule"), Picture("library_hero"), (root["appinfo"] ?? root)["config"]?.Text("installdir")));
         }
     }
 

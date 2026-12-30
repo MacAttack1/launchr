@@ -35,6 +35,7 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 | Gaming Launcher, Quick Access Overlay, System Settings | `Nightglass.Launcher.UI`, `Nightglass.Launcher` |
 | Game Library Manager | `Nightglass.Core/Library` |
 | Storefront Integration Framework | `Nightglass.Contracts/Stores.cs`, `Nightglass.Core/Stores` |
+| Downloads and store accounts | `Nightglass.Core/Downloads`, sign-in window in `Nightglass.SignIn` |
 | Operating Mode Manager | `Nightglass.Core/Modes`, `Nightglass.Session` |
 | Hardware Input Manager | `Nightglass.Core/Input`, `Nightglass.Platform.Windows/InputSources.cs` |
 | Performance Manager | `Nightglass.Core/Performance`, `Nightglass.Platform.Windows/Power.cs` |

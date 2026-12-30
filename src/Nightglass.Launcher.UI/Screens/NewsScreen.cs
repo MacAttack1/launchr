@@ -92,14 +92,14 @@ public sealed class AreasScreen : Screen
     public AreasScreen(LauncherState state, int page, Action<int> open)
     {
         _state = state;
-        (string Name, string Icon, string Scene)[] areas = [(T("Home"), "house", "ringed evening"), (T("Library"), "library-big", "night market"), (T("News"), "newspaper", "signal hill"), (T("Stores"), "store", "lantern coast"), (T("Settings"), "settings", "pines at dusk")];
-        var row = Ui.Line(20);
+        (string Name, string Icon, string Scene)[] areas = [(T("Home"), "house", "ringed evening"), (T("Library"), "library-big", "night market"), (T("Downloads"), "download", "harbour rain"), (T("News"), "newspaper", "signal hill"), (T("Stores"), "store", "lantern coast"), (T("Settings"), "settings", "pines at dusk")];
+        var row = Ui.Line(18);
         for (var i = 0; i < areas.Length; i++)
         {
             var index = i;
             var sign = new Border { Width = 84, Height = 84, CornerRadius = new(42), Background = new SolidColorBrush(Color.Parse("#80000010")), Child = new Icon(areas[i].Icon, 40) { Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var name = new TextBlock { Text = areas[i].Name, FontSize = 25, FontWeight = FontWeight.ExtraBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(0, 0, 0, 22) };
-            var picture = new Border { Width = 214, Height = 330, CornerRadius = new(24), ClipToBounds = true, Child = new Panel { Children = { new Image { Source = NightScene.Get("setup " + areas[i].Scene, 428, 660), Stretch = Stretch.UniformToFill }, sign, name } } };
+            var name = new TextBlock { Text = areas[i].Name, FontSize = 23, FontWeight = FontWeight.ExtraBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(0, 0, 0, 22) };
+            var picture = new Border { Width = 176, Height = 300, CornerRadius = new(24), ClipToBounds = true, Child = new Panel { Children = { new Image { Source = NightScene.Get("setup " + areas[i].Scene, 352, 600), Stretch = Stretch.UniformToFill }, sign, name } } };
             var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = new(29), Margin = new(-6) }; halo.Classes.Add("halo");
             var b = Ui.Button(new Panel { Children = { halo, picture } }, () => { Host.Pop(); open(index); }, "cover");
             Avalonia.Automation.AutomationProperties.SetName(b, areas[i].Name);

@@ -4,16 +4,26 @@ namespace Nightglass.Contracts;
 public enum LaunchKind { Executable, Uri, PackagedApp }
 
 /// <param name="Target">Executable path, launch URI, or application user model ID.</param>
-/// <param name="ProcessRoot">Folder whose processes count as "the game is running". Null when unknown.</param>
+/// <param name="ProcessRoot">Folder, or one program, whose processes count as "the game is running". Null when unknown.</param>
 public sealed record LaunchSpec(
-    LaunchKind Kind, string Target, string Arguments = "", string? WorkingDirectory = null, string? ProcessRoot = null);
+    LaunchKind Kind, string Target, string Arguments = "", string? WorkingDirectory = null, string? ProcessRoot = null)
+{
+    /// <summary>One environment variable, as NAME=value. A program with one is a helper that works without a window of its own.</summary>
+    public string? Variable { get; init; }
+}
 
-/// <summary>NotInstalled: the account owns the game, and its launch entry asks the store to install it.</summary>
+/// <summary>
+/// NotInstalled: the account owns the game, and its launch entry asks the store to install it.
+/// Downloading: not playable yet. UpdateRequired: installed, and its store brings it up to date before or when it starts.
+/// </summary>
 public enum InstallState { Installed, Downloading, UpdateRequired, NotInstalled }
 
 /// <summary>One game as one storefront reports it.</summary>
 public sealed record StoreGame(string StoreId, string GameId, string Title, LaunchSpec Launch)
 {
+    /// <summary>For a game that starts directly: how to start it through its store's own program instead. Null when that is not possible.</summary>
+    public LaunchSpec? StoreLaunch { get; init; }
+    public bool Playable => State is InstallState.Installed or InstallState.UpdateRequired;
     public string? InstallDirectory { get; init; }
     public InstallState State { get; init; } = InstallState.Installed;
     /// <summary>0..1 while downloading, otherwise null.</summary>
@@ -33,7 +43,7 @@ public sealed record AchievementCount(int Unlocked, int Total);
 
 /// <summary>
 /// A storefront integration. Implementations only read what the store has written on this PC.
-/// They never handle passwords, bypass ownership checks or modify store files.
+/// They never handle passwords, bypass ownership checks or modify store files. Downloads are a separate part: see IGameDownloader.
 /// </summary>
 public interface IStoreProvider
 {

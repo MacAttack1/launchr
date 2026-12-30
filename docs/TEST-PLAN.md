@@ -39,3 +39,12 @@ arrows, Enter, Esc, F2 for options, F3 for favourite, Page Up and Page Down for 
    one game per store, the quick menu over a borderless and a fullscreen game.
 
 Send back `%LOCALAPPDATA%\Nightglass\logs` and `C:\ProgramData\Nightglass\logs` with whatever failed.
+
+## Downloads (0.3.0)
+1. Steam signed in: press Install on a small free game. No Steam window appears, and Downloads shows progress within three minutes.
+2. Queue two more. Change the order, pause, resume, cancel one. A cancelled game leaves no folder in `steamapps\common` or `steamapps\downloading`.
+3. Restart during a download. It goes on.
+4. Stores, Epic Games: sign in. The page closes by itself and the library fills. Download a small game, play it, close it.
+5. The same with GOG.
+6. Start a game while another downloads. The download waits and then goes on.
+7. Uninstall each game in Manage.

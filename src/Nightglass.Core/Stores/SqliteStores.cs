@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Nightglass.Contracts;
 namespace Nightglass.Core.Stores;
@@ -36,7 +37,26 @@ public sealed class AmazonStore : IStoreProvider
             "SELECT Id, ProductTitle, InstallDirectory FROM DbSet WHERE Installed = 1",
             r => (Id: r.GetString(0), Title: r.Text(1), Path: r.Text(2)))) ?? [];
         return rows.Where(r => r.Title is not null && Directory.Exists(r.Path)).Select(r =>
-            new StoreGame(Id, r.Id, r.Title!, new(LaunchKind.Uri, $"amazon-games://play/{r.Id}", ProcessRoot: r.Path)) { InstallDirectory = r.Path });
+        {
+            var store = new LaunchSpec(LaunchKind.Uri, $"amazon-games://play/{r.Id}", ProcessRoot: r.Path);
+            var direct = host.Try("Amazon start file of " + r.Title, () => Direct(r.Path!));
+            return new StoreGame(Id, r.Id, r.Title!, direct ?? store) { InstallDirectory = r.Path, StoreLaunch = direct is null ? null : store };
+        });
+    }
+
+    /// <summary>fuel.json beside an Amazon game says which program starts it. Games that ask Amazon for a licence keep the store's way.</summary>
+    static LaunchSpec? Direct(string path)
+    {
+        var file = Path.Combine(path, "fuel.json");
+        if (!File.Exists(file)) return null;
+        using var json = JsonDocument.Parse(File.ReadAllText(file), new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        if (!json.RootElement.TryGetProperty("Main", out var main) || !main.TryGetProperty("Command", out var command)) return null;
+        if (main.TryGetProperty("ClientId", out var client) && client.GetString() is { Length: > 0 } || main.TryGetProperty("AuthScopes", out var scopes) && scopes.GetArrayLength() > 0) return null;
+        var exe = StoreHelpers.Inside(path, command.GetString());
+        if (exe is null || !File.Exists(exe)) return null;
+        var arguments = main.TryGetProperty("Args", out var args) && args.ValueKind == JsonValueKind.Array ? string.Join(' ', args.EnumerateArray().Select(a => StoreHelpers.Quote(a.GetString() ?? ""))) : "";
+        var folder = main.TryGetProperty("WorkingSubdirOverride", out var sub) && sub.GetString() is { Length: > 0 } s ? StoreHelpers.Inside(path, s) : null;
+        return new(LaunchKind.Executable, exe, arguments, folder ?? path, path);
     }
 }
 
@@ -61,14 +81,39 @@ public sealed class ItchStore : IStoreProvider
             """,
             r => (Id: r.GetString(0), Title: r.Text(1), About: r.Text(2), Cover: r.Text(3), Root: r.Text(4), Folder: r.Text(5),
                   Seconds: r.IsDBNull(6) ? 0 : r.GetInt64(6), Last: r.Text(7)))) ?? [];
+        var programs = Programs(host);
         return rows.Where(r => r.Title is not null).Select(r =>
         {
             var path = r.Root is not null && r.Folder is not null ? Path.Combine(r.Root, r.Folder) : null;
-            return new StoreGame(Id, r.Id, r.Title!, new(LaunchKind.Uri, $"itch://caves/{r.Id}/launch", ProcessRoot: path))
+            var store = new LaunchSpec(LaunchKind.Uri, $"itch://caves/{r.Id}/launch", ProcessRoot: path);
+            var direct = path is null ? null : programs.GetValueOrDefault(r.Id) is { } program && StoreHelpers.Inside(path, program) is { } exe && File.Exists(exe) ? new LaunchSpec(LaunchKind.Executable, exe, "", Path.GetDirectoryName(exe), path) : null;
+            return new StoreGame(Id, r.Id, r.Title!, direct ?? store)
             {
+                StoreLaunch = direct is null ? null : store,
                 InstallDirectory = path, Description = r.About, CoverUrl = r.Cover, Playtime = TimeSpan.FromSeconds(r.Seconds),
                 LastPlayed = DateTimeOffset.TryParse(r.Last, System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : null
             };
         });
+    }
+
+    /// <summary>What the itch app found to start in each game. Only used when there is exactly one Windows program, so that nothing is guessed.</summary>
+    static Dictionary<string, string> Programs(IStoreHost host)
+    {
+        var found = new Dictionary<string, string>();
+        var rows = host.Try("itch start entries", () =>
+        {
+            var columns = ReadOnlyDb.Query(Database(host), "SELECT name FROM pragma_table_info('caves')", r => r.GetString(0));
+            return columns.Contains("verdict") ? ReadOnlyDb.Query(Database(host), "SELECT id, verdict FROM caves", r => (Id: r.GetString(0), Json: r.Text(1))) : [];
+        }) ?? [];
+        foreach (var (id, text) in rows.Where(r => r.Json is { Length: > 2 }))
+            host.Try("itch start entry " + id, () =>
+            {
+                using var json = JsonDocument.Parse(text!);
+                if (!json.RootElement.TryGetProperty("candidates", out var all) || all.ValueKind != JsonValueKind.Array) return id;
+                var programs = all.EnumerateArray().Where(c => c.TryGetProperty("flavor", out var f) && f.GetString() == "windows").Select(c => c.GetProperty("path").GetString()).ToList();
+                if (programs is [{ Length: > 0 } one]) found[id] = one;
+                return id;
+            });
+        return found;
     }
 }

@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nightglass.Contracts;
 using Nightglass.Core.Device;
+using Nightglass.Core.Downloads;
 using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Library;
 using Nightglass.Core.Performance;
@@ -83,7 +84,8 @@ sealed class OtherStore(string id, string name, bool present) : IStoreProvider
 {
     public bool Present = present;
     public string Id => id; public string DisplayName => name; public bool IsPresent(IStoreHost h) => Present;
-    public IEnumerable<StoreGame> FindInstalledGames(IStoreHost h) => []; public LaunchSpec? OpenClient(IStoreHost h) => new(LaunchKind.Uri, id + "://");
+    public List<StoreGame> Games = [], Owned = [];
+    public IEnumerable<StoreGame> FindInstalledGames(IStoreHost h) => Games.ToList(); public IEnumerable<StoreGame> FindOwnedGames(IStoreHost h) => Owned.ToList(); public LaunchSpec? OpenClient(IStoreHost h) => new(LaunchKind.Uri, id + "://");
 }
 sealed class FakeInstaller : IStoreInstaller
 {
@@ -120,8 +122,30 @@ sealed class NoHost : IStoreHost
     public IReadOnlyList<string> RegistrySubKeys(string k) => []; public string? RegistryValue(string k, string n) => null; public void Log(string m) { }
 }
 
+/// <summary>A store that downloads as fast as the test says.</summary>
+sealed class FakeDownloads(string id) : IGameDownloader
+{
+    public TaskCompletionSource Done = new(); public Action<DownloadProgress>? Report; public List<string> Log = [];
+    public string StoreId => id;
+    public async Task RunAsync(DownloadItem item, Action<DownloadProgress> report, CancellationToken stop) { Log.Add("run " + item.Title + " to " + item.Drive); Report = report; Done = new(TaskCreationOptions.RunContinuationsAsynchronously); await Done.Task.WaitAsync(stop); }
+    public Task DiscardAsync(DownloadItem item) { Log.Add("discard " + item.Title); return Task.CompletedTask; }
+    public Func<Task>? Remover(StoreGame game) => id == "epic" ? () => { Log.Add("remove " + game.Title); return Task.CompletedTask; } : null;
+}
+sealed class FakeAccount(string id) : IStoreAccount
+{
+    public List<string> Log = []; public bool SignedIn { get; set; }
+    public string StoreId => id; public string SignInPage => ""; public string? CodeFrom(string a, string? t) => null;
+    public Task SignInAsync(string code, CancellationToken stop) => Task.CompletedTask; public Task SignOutAsync() { SignedIn = false; return Task.CompletedTask; }
+    public Task UpdateListAsync(bool force, CancellationToken stop) { Log.Add("list"); return Task.CompletedTask; }
+    public Task BeforePlayAsync(StoreGame g, CancellationToken stop) { Log.Add("before " + g.Title); return Task.CompletedTask; }
+    public Task AfterPlayAsync(StoreGame g) { Log.Add("after " + g.Title); return Task.CompletedTask; }
+}
+
 public class UiTests
 {
+    readonly FakeDownloads _steamGet = new("steam"), _epicGet = new("epic");
+    readonly FakeAccount _account = new("epic"); bool _accounts = true;
+    DownloadQueue Queue() { var q = new DownloadQueue(Path.Combine(_dir, "downloads.json"), [_steamGet, _epicGet], _ => { }); q.Start(); return q; }
     readonly FakeLink _link = new();
     readonly FakeSystem _system = new();
     readonly string _dir = Directory.CreateTempSubdirectory("nightglassui").FullName;
@@ -144,7 +168,8 @@ public class UiTests
         }).ToArray();
         _store = new FakeStore(empty ? [] : games);
         var lib = new GameLibrary(Path.Combine(_dir, "lib.json"));
-        var window = new MainWindow(new(lib, [_store, _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, new FakeWindows(), _desk, new AppPaths(_dir), new AppSettings { ReduceMotion = true, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), _ => { }));
+        var window = new MainWindow(new(lib, [_store, _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, new FakeWindows(), _desk, new AppPaths(_dir), new AppSettings { ReduceMotion = true, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), Queue(), _accounts ? [_account] : [], _ => { }));
+        window.State.Drives = () => [new("C:\\", "Windows (C:)", 212L << 30, 931L << 30), new("D:\\", "SD card (D:)", 340L << 30, 477L << 30)];
         window.Width = w; window.Height = h;
         window.WindowState = WindowState.Normal;
         window.Show();
@@ -186,6 +211,7 @@ public class UiTests
         var w = await OpenAsync();
         Nav(w, Nightglass.Launcher.UI.Nav.NextTab); Shot(w, "library"); Assert.Equal("All games", Focused(w));
         Nav(w, Nightglass.Launcher.UI.Nav.Right); Assert.Contains(Focused(w), new[] { "Surprise me", "Search", "Foxglove Station", "Gearhollow", "Lanterns of Brine", "Kiln" });
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab); Assert.True(Shows(w, "Nothing is downloading")); Assert.Equal("Choose a game", Focused(w)); Shot(w, "downloads-empty");
         Nav(w, Nightglass.Launcher.UI.Nav.NextTab); await Until(() => Shows(w, "Winter update 1")); Shot(w, "news");
         Assert.Contains("Winter update", Focused(w)!); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.True(Shows(w, "• New harbour")); Shot(w, "article"); Nav(w, Nightglass.Launcher.UI.Nav.Back);
         Nav(w, Nightglass.Launcher.UI.Nav.NextTab); Shot(w, "stores"); Assert.NotNull(Focused(w));
@@ -212,7 +238,7 @@ public class UiTests
     {
         var w = await OpenAsync();
         Nav(w, Nightglass.Launcher.UI.Nav.Areas); Assert.IsType<AreasScreen>(w.Host.Top); Assert.Equal("Home", Focused(w)); Shot(w, "areas");
-        Nav(w, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal(Frame.Stores, Assert.IsType<Frame>(w.Host.Top).Page);
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal(Frame.Stores, Assert.IsType<Frame>(w.Host.Top).Page);
     }
 
     [AvaloniaFact] public async Task Offline_leaves_no_gaps_and_no_errors()
@@ -220,7 +246,7 @@ public class UiTests
         _steam.Offline = true;
         var w = await OpenAsync();
         Nav(w, Nightglass.Launcher.UI.Nav.Down); await Task.Delay(60); Settle(); Assert.False(Shows(w, "Pictures")); Assert.False(Shows(w, "Playing now")); Shot(w, "game-offline");
-        Nav(w, Nightglass.Launcher.UI.Nav.Back, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.NextTab); await Until(() => Shows(w, "Connect to the internet first."));
+        Nav(w, Nightglass.Launcher.UI.Nav.Back, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.NextTab); await Until(() => Shows(w, "Connect to the internet first."));
     }
 
     [AvaloniaFact] public async Task Every_setting_can_be_reached_with_a_stick()
@@ -245,6 +271,7 @@ public class UiTests
 
     [AvaloniaFact] public async Task Setup_walks_through_language_stores_and_ends_on_home()
     {
+        _accounts = false;
         var w = await OpenAsync(setupDone: false);
         Assert.IsType<SetupScreen>(w.Host.Top); Shot(w, "setup-1-language"); Assert.Equal("English", Focused(w));
         Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal("es", w.State.S.Settings.Language); Assert.Equal("Español", Focused(w)); Shot(w, "setup-1-spanish");
@@ -294,11 +321,75 @@ public class UiTests
         w.PointerDown("pad:b"); await Until(() => w.Host.Top is Frame);
         Assert.Equal(["end True", "start -shutdown", "start -silent"], _desk.Log.TakeLast(3)); // Steam writes its list when it closes
         Assert.Equal(9, w.State.S.Library.Games.Count); Assert.True(Shows(w, "9 games"));
-        Nav(w, Nightglass.Launcher.UI.Nav.Back); await Until(() => Focused(w) == "Copper Tide"); Shot(w, "home-owned");
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); await Until(() => Focused(w) == "Copper Tide, Not installed"); Shot(w, "home-owned");
         var sent = _link.Sent.Count; Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<GameScreen>(w.Host.Top); Assert.Equal("Install", Focused(w)); Shot(w, "game-install"); Assert.Equal(sent, _link.Sent.Count);
-        Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<StoreScreen>(w.Host.Top); Assert.Equal("steam://install/90", Assert.IsType<OpenStoreRequest>(_link.Sent.Last()).Launch.Arguments);
-        w.PointerDown("pad:b"); await Until(() => w.Host.Top is GameScreen); Assert.Single(_desk.Log, l => l == "start -shutdown"); // once only
+        // Install stays in the launcher: the game goes into the queue and no store opens.
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<GameScreen>(w.Host.Top); Assert.Equal(sent, _link.Sent.Count); await Until(() => _steamGet.Log.Contains("run Copper Tide to C:\\"));
     }
+
+    static StoreGame Mine(string store, string id, string title) => new(store, id, title, new(LaunchKind.Uri, store + "://install/" + id)) { State = InstallState.NotInstalled };
+
+    [AvaloniaFact] public async Task Games_download_one_after_another_without_leaving_the_launcher()
+    {
+        var w = await OpenAsync();
+        _store.Owned = [Mine("steam", "91", "Copper Tide"), Mine("steam", "92", "Nightjar"), Mine("steam", "93", "Snowline"), Mine("steam", "94", "Harrow")];
+        await w.State.RefreshAsync(); Settle();
+        Game G(string t) => w.State.S.Library.Games.Single(g => g.Title == t);
+        foreach (var t in new[] { "Copper Tide", "Nightjar", "Snowline", "Harrow" }) w.State.Install(G(t));
+        await Until(() => _steamGet.Report is not null);
+        _steamGet.Report!(new(.374, 24L << 30, 41.5 * 1048576, TimeSpan.FromMinutes(6.2)));
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.NextTab); await Until(() => Shows(w, "37%") && Shows(w, "7 min left") && Shows(w, "9.0 GB of 24.0 GB"));
+        Assert.StartsWith("Copper Tide", Focused(w)); Shot(w, "downloads");
+        // Y puts another one in front, X pauses.
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down); Assert.StartsWith("Snowline", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Favorite); await Until(() => w.State.S.Downloads.Active?.Title == "Snowline"); Assert.StartsWith("Snowline", Focused(w));
+        Assert.Equal(["Snowline", "Copper Tide", "Nightjar", "Harrow"], w.State.S.Downloads.Items.Select(i => i.Title));
+        Nav(w, Nightglass.Launcher.UI.Nav.Details); await Until(() => w.State.S.Downloads.Active?.Title == "Copper Tide" && Shows(w, "Paused"));
+        // The options of the paused one: resume, order, cancel.
+        await Until(() => Focused(w)?.StartsWith("Snowline") == true); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<DownloadDialog>(w.Host.Top); Assert.Equal("Resume", Focused(w)); Shot(w, "download-options");
+        Nav(w, Nightglass.Launcher.UI.Nav.Down); Assert.Equal("Move down", Focused(w)); Nav(w, Nightglass.Launcher.UI.Nav.Accept);
+        Assert.Equal(["Nightjar", "Snowline", "Harrow"], w.State.S.Downloads.Items.Where(i => i.State != DownloadState.Running).Select(i => i.Title));
+        // The game's page and its cover show the same download.
+        w.Host.Push(new GameScreen(w.State, G("Copper Tide"))); _steamGet.Report!(new(.5)); await Until(() => Focused(w)?.StartsWith("Downloading, 50") == true); Shot(w, "game-downloading");
+        Nav(w, Nightglass.Launcher.UI.Nav.Back, Nightglass.Launcher.UI.Nav.PreviousTab); Shot(w, "library-downloading");
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); Shot(w, "home-downloading");
+        // Finished: the next one starts by itself.
+        _store.Owned.RemoveAt(0); _steamGet.Done.SetResult(); await Until(() => Shows(w, "Copper Tide is ready to play") && w.State.S.Downloads.Active?.Title == "Nightjar");
+        // A failure says what to do about it.
+        _steamGet.Done.SetException(new DownloadException(DownloadProblem.NotStarted, "x")); await Until(() => w.State.S.Downloads.Active?.Title == "Harrow");
+        w.Host.Push(new DownloadDialog(w.State, w.State.S.Downloads.Items.Single(i => i.Title == "Nightjar"))); Settle();
+        Assert.True(Shows(w, "Steam did not take the download")); Assert.True(Shows(w, "Install it with the Steam window")); Shot(w, "download-failed");
+    }
+
+    [AvaloniaFact] public async Task A_store_without_its_program_signs_in_once_and_starts_games_itself()
+    {
+        _system.Online = true;
+        var w = await OpenAsync(empty: true);
+        _epic.Owned = [Mine("epic", "Ivy", "Ivy Station")];
+        await w.State.RefreshAsync(); Settle();
+        var game = w.State.S.Library.Games.Single();
+        w.State.Install(game); Settle();
+        Assert.IsType<StoreScreen>(w.Host.Top); var open = Assert.IsType<OpenStoreRequest>(_link.Sent.Last());
+        Assert.EndsWith("Nightglass.SignIn.exe", open.Launch.Target); Assert.Equal("epic", open.Launch.Arguments);
+        _account.SignedIn = true; await Until(() => w.Host.Top is Frame && _epicGet.Report is not null); // closes by itself and goes on
+        Assert.Contains("list", _account.Log);
+        _epic.Owned = []; _epic.Games = [new("epic", "Ivy", "Ivy Station", new(LaunchKind.Executable, "legendary.exe", "launch Ivy", ProcessRoot: "/ivy")) { StoreLaunch = new(LaunchKind.Uri, "com.epicgames.launcher://ivy") }];
+        _epicGet.Done.SetResult(); await Until(() => w.State.S.Library.Games.Single().Installed);
+        // While a game runs the queue waits, and saves are synchronised around it.
+        w.State.S.Downloads.Add(Mine("epic", "Oak", "Oak"), "oak", "C:\\"); await Until(() => w.State.S.Downloads.Active is not null);
+        w.State.Play(w.State.S.Library.Games.Single()); await Until(() => _link.Sent.Last() is LaunchGameRequest);
+        var play = (LaunchGameRequest)_link.Sent.Last(); Assert.Equal("legendary.exe", play.Launch.Target); Assert.Contains("before Ivy Station", _account.Log);
+        await Until(() => w.State.S.Downloads.Active is null); Assert.True(w.State.S.Downloads.Held);
+        _link.Push(new GameStarted(play.GameKey, play.Title)); _link.Push(new GameEnded(play.GameKey, 60));
+        await Until(() => _account.Log.Contains("after Ivy Station") && w.State.S.Downloads.Active is not null);
+        // The user can choose the store's own program, and remove the game.
+        w.Host.Push(new ManageDialog(w.State, play.GameKey)); Settle(); Assert.True(Shows(w, "How it starts")); Shot(w, "manage");
+        w.State.S.Library.Update(play.GameKey, r => r.ThroughStore = true); w.State.Play(w.State.S.Library.Games.Single()); Settle();
+        Assert.Equal("com.epicgames.launcher://ivy", ((LaunchGameRequest)_link.Sent.Last()).Launch.Target);
+        _link.Push(new RequestFailed("no")); Settle(); await Until(() => !w.State.S.Downloads.Held);
+        Assert.True(Click(w, "Uninstall")); Settle(); Assert.True(Shows(w, "Uninstall Ivy Station?")); Assert.True(Click(w, "Uninstall")); await Until(() => _epicGet.Log.Contains("remove Ivy Station"));
+    }
+    static bool Click(MainWindow w, string text) { if (SpatialFocus.Targets(w.Host.Top!).FirstOrDefault(b => b.Content as string == text || b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text)) is not { } b) return false; b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle(); return true; }
 
     [AvaloniaFact] public async Task A_store_page_ends_when_the_store_does_or_the_desktop_opens()
     {
@@ -356,7 +447,7 @@ public class UiTests
     [Fact] public void Every_text_is_translated()
     {
         var root = AppContext.BaseDirectory; while (!Directory.Exists(Path.Combine(root, "src"))) root = Path.GetDirectoryName(root)!;
-        var used = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains("obj") && f.Contains("Launcher"))
+        var used = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains("obj") && (f.Contains("Launcher") || f.Contains("SignIn")))
             .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "(?<![A-Za-z])T\\(\"((?:[^\"\\\\]|\\\\.)*)\"")).Select(m => m.Groups[1].Value.Replace("\\\"", "\"")).Concat(Sky.All.Select(s => s.Name)).Distinct().ToList();
         Assert.True(used.Count > 150);
         if (Environment.GetEnvironmentVariable("NIGHTGLASS_TEXTS") is { } list) File.WriteAllLines(list, used);

@@ -5,6 +5,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Nightglass.Contracts;
+using Nightglass.Core.Downloads;
 using Nightglass.Core.Library;
 using Nightglass.Core.Performance;
 using Nightglass.Launcher.UI.Controls;
@@ -20,7 +22,6 @@ public sealed class GameScreen : Screen
     readonly StatsBar _stats = new();
     readonly Button _play, _favorite;
     readonly TextBlock _favoriteText;
-    bool _offersPlay = true;
     public override IReadOnlyList<(string, string)> Hints => [("A", T("Select")), ("Y", T("Favourite")), ("B", T("Back"))];
 
     public GameScreen(LauncherState state, Game game)
@@ -29,7 +30,13 @@ public sealed class GameScreen : Screen
         var title = Ui.Text(game.Title, "title"); title.MaxLines = 2; title.MaxWidth = 860; title.HorizontalAlignment = HorizontalAlignment.Left;
         title.FontSize = game.Title.Length > 26 ? 54 : 74; title.LineHeight = title.FontSize * 1.06;
         _about.MaxLines = 4; _about.LineHeight = 28; _about.Foreground = Ui.Brush("Canvas");
-        _play = Ui.Button(Ui.IconText("play", T("Play")), () => { if (Current is not { } g) return; if (g.Installed) _state.Play(g); else _state.Install(g); }, "play");
+        _play = Ui.Button(Ui.IconText("play", T("Play")), () =>
+        {
+            if (Current is not { } g) return;
+            if (_state.Download(g) is { } item) Host.Push(new DownloadDialog(_state, item));
+            else if (g.Installed && !_state.MustUpdate(g)) _state.Play(g);
+            else _state.Install(g);
+        }, "play");
         _play.MinWidth = 230; _play.HorizontalContentAlignment = HorizontalAlignment.Center;
         _play.Background = new SolidColorBrush(NightScene.For(game.Key).Glow);
         var star = Ui.IconText("star", ""); _favoriteText = (TextBlock)star.Children[1];
@@ -42,8 +49,8 @@ public sealed class GameScreen : Screen
         var first = new Panel { MinHeight = 612, Children = { top } };
         var all = new StackPanel { Children = { first, _more, new Panel { Height = 40 } } };
         Content = new ScrollViewer { Content = all };
-        AttachedToVisualTree += (_, _) => state.Changed += OnChanged;
-        DetachedFromVisualTree += (_, _) => state.Changed -= OnChanged;
+        AttachedToVisualTree += (_, _) => { state.Changed += OnChanged; state.DownloadMoved += ShowButton; ShowButton(); };
+        DetachedFromVisualTree += (_, _) => { state.Changed -= OnChanged; state.DownloadMoved -= ShowButton; };
         Fill();
         Tint(game);
         Load(game);
@@ -59,7 +66,7 @@ public sealed class GameScreen : Screen
     void Fill()
     {
         if (Current is not { } g) { _about.Text = T("This game is no longer installed."); _play.IsEnabled = _favorite.IsEnabled = false; return; }
-        if (_offersPlay != g.Installed) { _offersPlay = g.Installed; _play.Content = g.Installed ? Ui.IconText("play", T("Play")) : Ui.IconText("download", T("Install")); }
+        ShowButton();
         _favoriteText.Text = g.Record.Favorite ? T("Remove favourite") : T("Add favourite");
         if (_about.Text is null or "") _about.Text = g.Description;
         _about.IsVisible = _about.Text is { Length: > 0 };
@@ -67,6 +74,17 @@ public sealed class GameScreen : Screen
         if (_chips.Children.Count == 0 && g.Preferred.ControllerSupport is { } c) _chips.Children.Add(HomeScreen.Chip("gamepad-2", T("Controller: {0}", c)));
         _chips.IsVisible = _chips.Children.Count > 0;
     }
+
+    /// <summary>The large button says what happens next: play, install, or how far the download is.</summary>
+    void ShowButton()
+    {
+        if (Current is not { } g) return;
+        var (icon, text) = _state.Download(g) is { } item ? (DownloadsScreen.Sign(item), _state.Say(item))
+            : _state.MustUpdate(g) ? ("download", T("Update")) : g.Installed ? ("play", T("Play")) : ("download", g.Preferred.State == InstallState.Downloading ? LauncherState.State(g) : T("Install"));
+        if (_play.Content is StackPanel { Children: [_, TextBlock now] } && _shown == icon) { now.Text = text; return; }
+        (_shown, _play.Content) = (icon, Ui.IconText(icon, text));
+    }
+    string? _shown;
 
     async void Tint(Game g) => _play.Background = new SolidColorBrush(await _state.Art.AccentAsync(g));
 
@@ -159,15 +177,40 @@ public sealed class ManageDialog : Screen
         var rows = Ui.Stack(4, Ui.Text(g.Title, "heading"));
         if (g.Sources.Count > 1)
             rows.Children.Add(Row("store", T("Start from"), _state.StoreName(g.Preferred.StoreId), () => Host.Push(new PickerDialog(T("Start from"), g.Sources.DistinctBy(s => s.StoreId).Select(s => (_state.StoreName(s.StoreId), s == g.Preferred, (Action)(() => Change(x => x.PreferredStore = s.StoreId))))))));
+        if (g.Preferred is { Playable: true, StoreLaunch: not null } both)
+        {
+            var through = T("Through {0}", _state.StoreName(both.StoreId));
+            rows.Children.Add(Row("rocket", T("How it starts"), r.ThroughStore ? through : T("Directly"), () => Host.Push(new PickerDialog(T("How it starts"), [(T("Directly"), !r.ThroughStore, () => Change(x => x.ThroughStore = false)), (through, r.ThroughStore, () => Change(x => x.ThroughStore = true))]))));
+        }
         rows.Children.Add(Row("gauge", T("Performance"), Enum.TryParse<PerformanceProfile>(r.PerformanceProfile, out var p) ? p.Name() : T("Same as system"), () => Host.Push(new PickerDialog(T("Performance"),
             Enum.GetValues<PerformanceProfile>().Select(v => (v.Name(), r.PerformanceProfile == v.ToString(), (Action)(() => Change(x => x.PerformanceProfile = v.ToString())))).Prepend((T("Same as system"), r.PerformanceProfile is null, () => Change(x => x.PerformanceProfile = null)))))));
         if (g.AcceptsArguments)
             rows.Children.Add(Row("wrench", T("Launch options"), r.LaunchArguments == "" ? T("None") : r.LaunchArguments, () => Host.Push(new TextDialog(T("Launch options"), r.LaunchArguments, t => Change(x => x.LaunchArguments = t.Trim()), doneLabel: T("Save")))));
         rows.Children.Add(Row("folder", T("Collections"), r.Collections.Count == 0 ? T("None") : string.Join(", ", r.Collections), () => PickCollections(g)));
         rows.Children.Add(Row("eye-off", T("Hidden from Home"), r.Hidden ? T("Yes") : T("No"), () => Change(x => x.Hidden = !x.Hidden)));
+        if (g.Preferred is { Playable: true } here && _state.Download(g) is null)
+        {
+            if (_state.S.Downloads.Remover(here) is { } remove)
+            {
+                rows.Children.Add(Ui.Button(Ui.IconText("refresh-cw", T("Update or repair")), () => { Host.Pop(); _state.Install(g); }));
+                rows.Children.Add(Ui.Button(Ui.IconText("trash", T("Uninstall")), () => Host.Push(new ConfirmDialog(T("Uninstall {0}?", g.Title), T("Its files are deleted from this device. You can download it again at any time. Saves inside the game's own folder are deleted too."), (T("Uninstall"), () => Uninstall(g, remove), true), (T("Cancel"), null, false))), "danger"));
+            }
+            else if (here.StoreId == "steam" && _state.Store("steam") is { } steam)
+                rows.Children.Add(Ui.Button(Ui.IconText("trash", T("Uninstall")), () => { Host.Pop(); _state.Visit(steam, new(LaunchKind.Uri, "steam://uninstall/" + here.GameId, ProcessRoot: steam.OpenClient(_state.S.StoreHost)?.ProcessRoot)); }, "danger"));
+        }
         if (g.Sources.FirstOrDefault(s => s.StoreId == "manual") is { } manual)
             rows.Children.Add(Ui.Button(Ui.IconText("trash", T("Remove from library")), () => Host.Push(new ConfirmDialog(T("Remove {0}?", g.Title), T("The game's own files stay on this device."), (T("Remove"), () => { _state.S.Library.RemoveManual(manual.GameId); _state.Raise(); Host.Pop(); Host.Pop(); }, true), (T("Cancel"), null, false))), "danger"));
         Content = rows;
+    }
+
+    async void Uninstall(Game g, Func<Task> remove)
+    {
+        Host.Pop();
+        if (_state.Running?.Key == g.Key) { _state.Tell(T("Close {0} first.", g.Title)); return; }
+        _state.Tell(T("Removing {0}", g.Title));
+        try { await Task.Run(remove); _state.Tell(T("{0} was uninstalled", g.Title)); }
+        catch (Exception e) { _state.S.Log($"Uninstalling {g.Title}: {e}"); _state.Tell(T("{0} could not be removed completely. The details are in the log.", g.Title)); }
+        await _state.RefreshAsync();
     }
 
     void PickCollections(Game g)
@@ -190,7 +233,7 @@ public sealed class LaunchScreen : Screen
         (_state, _game) = (state, game);
         var title = Ui.Text(game.Title, "title"); title.FontSize = 54; title.MaxWidth = 900; title.TextWrapping = TextWrapping.Wrap; title.MaxLines = 2; title.TextAlignment = TextAlignment.Center;
         var bar = new ProgressBar { IsIndeterminate = !Motion.Still, Width = 260, Height = 5, MinHeight = 5, CornerRadius = new(3), Foreground = Ui.Brush("Signal"), Background = Ui.Brush("Raised"), IsVisible = !Motion.Still };
-        var p = Ui.Stack(26, new Cover(game, state.Art, 220, 330) { CornerRadius = new(20) }, title, Ui.Text(T("Starting with {0}", state.StoreName(game.Preferred.StoreId)), "quiet"), bar);
+        var p = Ui.Stack(26, new Cover(game, state.Art, 220, 330) { CornerRadius = new(20) }, title, Ui.Text(game.Preferred.StoreLaunch is not null && !game.Record.ThroughStore ? T("Starting") : T("Starting with {0}", state.StoreName(game.Preferred.StoreId)), "quiet"), bar);
         foreach (var c in p.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
         p.VerticalAlignment = VerticalAlignment.Center;
         Content = p;

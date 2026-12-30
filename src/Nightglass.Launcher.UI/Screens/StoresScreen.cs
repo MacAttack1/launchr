@@ -53,16 +53,20 @@ public sealed class StoresPanel : UserControl
         {
             var present = store.IsPresent(_state.S.StoreHost);
             var games = _state.S.Library.Games.Count(g => g.Sources.Any(s => s.StoreId == store.Id));
-            var opens = present || store.Id == "xbox"; // the Xbox app comes with Windows
+            var account = _state.S.Account(store.Id);
+            var opens = present || store.Id == "xbox" || account is not null; // the Xbox app comes with Windows, and some stores need no program
             var canInstall = StorePackages.Winget.ContainsKey(store.Id);
-            if (opens) _chosen.Remove(store.Id);
+            if (present && account is null) _chosen.Remove(store.Id);
             var chosen = _chosen.Contains(store.Id);
-            var text = opens ? games > 0 ? games == 1 ? T("1 game") : T("{0} games", games) : T("Open to sign in") : chosen ? T("Will be installed") : canInstall ? T("Not installed") : T("Install it in Desktop Mode");
+            var text = chosen ? T("Will be installed") : account is { SignedIn: false } ? T("Sign in to download") : opens ? games > 0 ? games == 1 ? T("1 game") : T("{0} games", games) : account is not null ? T("Signed in") : T("Open to sign in") : canInstall ? T("Not installed") : T("Install it in Desktop Mode");
             var plate = Plate(store, _compact ? 42 : 52);
             var names = Ui.Stack(1, Ui.Text(store.DisplayName, "strong"), Ui.Text(text, "quiet", "small")); names.VerticalAlignment = VerticalAlignment.Center;
-            var tile = Ui.Button(Ui.Split(Ui.Line(14, plate, names), new Icon(opens ? "arrow-right" : chosen ? "check" : canInstall ? "plus" : "monitor")), () =>
+            var tile = Ui.Button(Ui.Split(Ui.Line(14, plate, names), new Icon(chosen ? "check" : account is { SignedIn: false } ? "log-in" : opens ? "arrow-right" : canInstall ? "plus" : "monitor")), () =>
             {
-                if (opens) _state.OpenStore(store);
+                if (chosen) { _chosen.Remove(store.Id); Build(); }
+                else if (account is { SignedIn: true }) Options(store, account, present && store.OpenClient(_state.S.StoreHost) is not null, canInstall);
+                else if (account is not null) _state.SignIn(store);
+                else if (opens) _state.OpenStore(store);
                 else if (!canInstall) _state.Tell(T("Install it in Desktop Mode"));
                 else { if (!_chosen.Remove(store.Id)) _chosen.Add(store.Id); Build(); }
             }, "solid");
@@ -76,6 +80,20 @@ public sealed class StoresPanel : UserControl
         _install.Content = Ui.IconText("download", _busy ? T("Installing") : _chosen.Count == 1 ? T("Install 1 store") : T("Install {0} stores", _chosen.Count));
         if (!_busy && _status.Text is null or "") _status.Text = T("Pick the stores you use. You sign in inside each store itself, so your passwords stay there.");
         if (_chosen.Count > 0 && !_busy) _status.Text = T("Windows will ask for permission once. Answer with touch, a mouse or a keyboard. By installing you accept each store's terms.");
+    }
+
+    void Options(IStoreProvider store, Core.Downloads.IStoreAccount account, bool present, bool canInstall)
+    {
+        if ((TopLevel.GetTopLevel(this) as MainWindow)?.Host is not { } host) return;
+        var choices = new List<(string, bool, Action)> { (T("Look for new games"), false, async () => { _state.Tell(T("Reading your {0} library", store.DisplayName)); await _state.ReadLibraryAsync(store, null); }) };
+        if (present) choices.Add((T("Open the {0} program", store.DisplayName), false, () => _state.OpenStore(store)));
+        else if (canInstall) choices.Add((T("Install the {0} program too", store.DisplayName), false, () => { _chosen.Add(store.Id); Build(); }));
+        choices.Add((T("Sign out"), false, async () =>
+        {
+            try { await Task.Run(account.SignOutAsync); _state.Tell(T("Signed out of {0}. Installed games stay.", store.DisplayName)); } catch (Exception e) { _state.S.Log("Sign out: " + e); _state.Tell(T("Something went wrong. The details are in the log.")); }
+            await _state.RefreshAsync();
+        }));
+        host.Push(new PickerDialog(store.DisplayName, choices));
     }
 
     async void Install()

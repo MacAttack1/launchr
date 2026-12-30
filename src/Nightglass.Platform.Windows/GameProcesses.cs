@@ -18,6 +18,11 @@ public static class GameProcesses
             case LaunchKind.Uri:
                 if (!Uri.TryCreate(launch.Target, UriKind.Absolute, out var uri) || uri.IsFile) throw new ArgumentException("Not a launch link");
                 using (var p = Process.Start(new ProcessStartInfo(launch.Target) { UseShellExecute = true })) return null;
+            case var _ when launch.Variable is { } variable:
+                // A helper without a window. Its own children, such as the game, still show theirs.
+                var helper = new ProcessStartInfo(launch.Target, launch.Arguments) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = launch.WorkingDirectory ?? Path.GetDirectoryName(launch.Target) ?? "" };
+                helper.Environment[variable[..variable.IndexOf('=')]] = variable[(variable.IndexOf('=') + 1)..];
+                using (var p = Process.Start(helper)) return p?.Id;
             default:
                 // Shell execution lets games that need administrator rights show the normal Windows prompt.
                 var info = new ProcessStartInfo(launch.Target, launch.Arguments) { UseShellExecute = true, WorkingDirectory = launch.WorkingDirectory ?? Path.GetDirectoryName(launch.Target) ?? "" };
@@ -30,7 +35,7 @@ public static class GameProcesses
     /// <summary>IDs of processes in this session that run from <paramref name="folder"/>.</summary>
     public static List<int> Under(string folder)
     {
-        var prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        var prefix = StoreWindows.Prefix(folder);
         var session = Process.GetCurrentProcess().SessionId;
         var result = new List<int>();
         foreach (var p in Process.GetProcesses())

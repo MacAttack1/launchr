@@ -28,4 +28,14 @@ static class StoreHelpers
     /// <summary>A key that changes when any of the files does, so that large files are read once.</summary>
     public static string Stamp(params IEnumerable<string> files) =>
         string.Join('|', files.Select(f => new FileInfo(f)).Where(f => f.Exists).Select(f => $"{f.FullName}:{f.Length}:{f.LastWriteTimeUtc.Ticks}"));
+
+    /// <summary>A path from a store's file, only when it stays inside the game's folder.</summary>
+    public static string? Inside(string folder, string? relative)
+    {
+        if (string.IsNullOrWhiteSpace(relative)) return null;
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(Path.Combine(root, relative.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar)));
+        return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full : null;
+    }
+    public static string Quote(string argument) => argument.Length > 0 && !argument.Any(c => char.IsWhiteSpace(c) || c == '"') ? argument : "\"" + argument.Replace("\"", "\\\"") + "\"";
 }

@@ -1,15 +1,33 @@
 using System.Globalization;
+using Avalonia.Threading;
 using Nightglass.Contracts;
+using Nightglass.Core.Downloads;
 using Nightglass.Core.Library;
 using Nightglass.Core.Performance;
 using Nightglass.Launcher.UI.Controls;
 namespace Nightglass.Launcher.UI.Screens;
 
+public sealed record DriveSpace(string Root, string Name, long Free, long Total);
+
+/// <summary>Why a store's window is open, when it is more than a look around.</summary>
+/// <param name="Done">True as soon as the visit has reached its aim, so that the page can close by itself.</param>
+/// <param name="Then">What goes on afterwards. Gets whether the aim was reached.</param>
+public sealed record StoreVisit(Func<bool> Done, Action<bool> Then);
+
 /// <summary>State and actions shared by the main window and the quick menu.</summary>
-public sealed class LauncherState(LauncherServices services)
+public sealed class LauncherState
 {
+    readonly LauncherServices services;
+    public LauncherState(LauncherServices services)
+    {
+        this.services = services;
+        Art = new(services.Info.Http, services.Paths.ArtCache, () => services.Settings.DownloadArtwork, services.Log);
+        services.Downloads.Changed += list => Dispatcher.UIThread.Post(() => { if (list) Raise(); DownloadMoved?.Invoke(); });
+        services.Downloads.Finished += i => Dispatcher.UIThread.Post(async () => { Tell(T("{0} is ready to play", i.Title)); await RefreshAsync(); });
+        services.Downloads.Failed += i => Dispatcher.UIThread.Post(() => Tell(T("{0} could not be downloaded. Downloads shows why.", i.Title)));
+    }
     public LauncherServices S => services;
-    public ArtLoader Art { get; } = new(services.Info.Http, services.Paths.ArtCache, () => services.Settings.DownloadArtwork, services.Log);
+    public ArtLoader Art { get; }
     public (string Key, string Title)? Running { get; private set; }
     public OperatingMode Mode { get; private set; } = OperatingMode.Gaming;
     /// <summary>Kept here because a language change rebuilds the screens.</summary>
@@ -30,35 +48,110 @@ public sealed class LauncherState(LauncherServices services)
     public void Tell(string text) => Notice?.Invoke(text);
     public void Raise() => Changed?.Invoke();
 
-    public void Play(Game game)
+    /// <summary>A download got further. The list itself is unchanged.</summary>
+    public event Action? DownloadMoved;
+    /// <summary>True from the press on Play until the game has ended.</summary>
+    public bool Busy => Running is not null || _starting is not null;
+    Game? _starting, _played;
+
+    /// <summary>The first look at the library, and everything that goes on by itself from then on.</summary>
+    public async Task BeginAsync()
     {
+        await RefreshAsync();
+        services.Downloads.Start();
+        foreach (var a in services.Accounts)
+            try { await Task.Run(() => a.UpdateListAsync(force: false)); } catch (Exception e) { services.Log($"List of {a.StoreId}: {e.Message}"); }
+        await RefreshQuietlyAsync();
+    }
+
+    public async void Play(Game game)
+    {
+        if (_starting is not null) return;
         if (Running is { } r) { Tell(r.Key == game.Key ? T("{0} is already running.", r.Title) : T("Close {0} before starting another game.", r.Title)); return; }
         if (Enum.TryParse<PerformanceProfile>(game.Record.PerformanceProfile, out var profile) && profile != services.System.ActiveProfile)
         {
             _override = new(services.System.ActiveProfile);
             if (!services.System.ApplyProfile(profile)) Tell(T("The performance profile for this game could not be applied."));
         }
-        services.Windows.AllowNextForeground();
+        _starting = _played = game;
+        if (!services.Settings.DownloadWhilePlaying) services.Downloads.Hold(true);
         Launching?.Invoke(game);
+        // What the store's own program would do first: runtimes that the game needs, and saves from the cloud.
+        if (!game.Record.ThroughStore && services.Account(game.Preferred.StoreId) is { SignedIn: true } account)
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            try { await Task.Run(() => account.BeforePlayAsync(game.Preferred, limit.Token)); }
+            catch (Exception e) { services.Log($"Before {game.Title}: {e.Message}"); }
+        }
+        services.Windows.AllowNextForeground();
         Send(new LaunchGameRequest(game.Key, game.Title, game.EffectiveLaunch));
     }
 
     public void OpenStore(IStoreProvider store)
     {
         if (store.OpenClient(services.StoreHost) is not { } launch) { Tell(T("{0} could not be opened.", store.DisplayName)); return; }
-        StoreWanted?.Invoke(store, launch);
+        StoreWanted?.Invoke(store, launch, null);
     }
 
-    /// <summary>Asks the store that owns the game to install it. The store shows its own questions, such as the drive.</summary>
+    public void Visit(IStoreProvider store, LaunchSpec launch) => StoreWanted?.Invoke(store, launch, null);
+    public static string SignInProgram { get; } = Path.Combine(AppContext.BaseDirectory, "Nightglass.SignIn.exe");
+    /// <summary>Shows the store's own sign-in page. For stores that Nightglass uses without their program.</summary>
+    public void SignIn(IStoreProvider store, Action? then = null)
+    {
+        if (services.Account(store.Id) is not { } account) { OpenStore(store); return; }
+        if (!services.System.Online) { Tell(T("Connect to the internet first.")); return; }
+        StoreWanted?.Invoke(store, new(LaunchKind.Executable, SignInProgram, store.Id, ProcessRoot: SignInProgram), new(() => account.SignedIn, ok => { if (ok) then?.Invoke(); }));
+    }
+
+    /// <summary>
+    /// Downloads a game, or brings it up to date, without leaving the launcher. Stores without a way to do that show their
+    /// own window inside the launcher instead.
+    /// </summary>
     public void Install(Game game)
     {
-        if (services.Stores.FirstOrDefault(s => s.Id == game.Preferred.StoreId) is not { } store) return;
-        StoreWanted?.Invoke(store, game.Preferred.Launch with { ProcessRoot = store.OpenClient(services.StoreHost)?.ProcessRoot });
+        var source = game.Preferred;
+        if (!services.Downloads.CanDownload(source.StoreId)) { InstallInStore(game); return; }
+        if (services.Account(source.StoreId) is { SignedIn: false } && Store(source.StoreId) is { } store) { SignIn(store, () => Queue(source, game)); return; }
+        Queue(source, game);
     }
-    public void PlayOrOpen(Game game, ScreenHost host) { if (game.Installed) Play(game); else host.Push(new GameScreen(this, game)); }
+    void Queue(StoreGame source, Game game)
+    {
+        services.Downloads.Add(source, game.Key, Target());
+        Tell(services.Downloads.Active is { } a && a.Id != source.StoreId + ":" + source.GameId ? T("{0} is in the queue", game.Title) : T("{0} is downloading", game.Title));
+    }
+    /// <summary>Drives that can take games, the one with Windows first.</summary>
+    public Func<IReadOnlyList<DriveSpace>> Drives { get; set; } = ReadDrives;
+    static List<DriveSpace> ReadDrives()
+    {
+        var windows = Path.GetPathRoot(Environment.SystemDirectory);
+        var found = new List<DriveSpace>();
+        foreach (var d in DriveInfo.GetDrives())
+            try { if (d is { DriveType: DriveType.Fixed or DriveType.Removable, IsReady: true, TotalSize: > 16L << 30 }) found.Add(new(d.Name, $"{(d.VolumeLabel is { Length: > 0 } l ? l : T("Drive"))} ({d.Name.TrimEnd('\\')})", d.AvailableFreeSpace, d.TotalSize)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // taken out just now
+        return [.. found.OrderByDescending(d => d.Root == windows)];
+    }
+    /// <summary>Where new games go: the chosen drive while it is there, otherwise the one with Windows.</summary>
+    string Target() { var all = Drives(); return (all.FirstOrDefault(d => d.Root == services.Settings.DownloadDrive) ?? all.FirstOrDefault())?.Root ?? Path.GetPathRoot(Environment.SystemDirectory) ?? ""; }
+
+    public IStoreProvider? Store(string id) => services.Stores.FirstOrDefault(s => s.Id == id);
+    public DownloadItem? Download(Game game) => services.Downloads.Find(game.Sources);
+    public Game? GameOf(DownloadItem item) => services.Library.Games.FirstOrDefault(g => g.Key == item.GameKey) ?? services.Library.Games.FirstOrDefault(g => g.Sources.Any(s => s.StoreId == item.StoreId && s.GameId == item.GameId));
+
+    /// <summary>Signs in and tries again, for a download that needs an account.</summary>
+    public void SignInFor(DownloadItem item) { if (Store(item.StoreId) is { } store) { if (services.Account(item.StoreId) is null) { StoreWanted?.Invoke(store, store.OpenClient(services.StoreHost) ?? new(LaunchKind.Uri, "steam://open/games"), new(() => false, _ => services.Downloads.Resume(item))); } else SignIn(store, () => services.Downloads.Resume(item)); } }
+
+    /// <summary>Asks the store that owns the game to install it. The store shows its own questions, such as the drive.</summary>
+    public void InstallInStore(Game game)
+    {
+        if (services.Stores.FirstOrDefault(s => s.Id == game.Preferred.StoreId) is not { } store) return;
+        StoreWanted?.Invoke(store, game.Preferred.Launch with { ProcessRoot = store.OpenClient(services.StoreHost)?.ProcessRoot }, null);
+    }
+    /// <summary>Epic Games' titles refuse to start while they are out of date, so those are brought up to date first.</summary>
+    public bool MustUpdate(Game g) => g.Installed && g.Preferred.State == InstallState.UpdateRequired && !g.Record.ThroughStore && services.Account(g.Preferred.StoreId) is { SignedIn: true };
+    public void PlayOrOpen(Game game, ScreenHost host) { if (game.Installed && !MustUpdate(game)) Play(game); else host.Push(new GameScreen(this, game)); }
 
     /// <summary>A store's window is wanted inside the launcher.</summary>
-    public event Action<IStoreProvider, LaunchSpec>? StoreWanted;
+    public event Action<IStoreProvider, LaunchSpec, StoreVisit?>? StoreWanted;
     public Action BringForward { get; set; } = () => { };
     /// <summary>False while the quick menu is open, which must stay in front.</summary>
     public bool MayRaise { get; set; } = true;
@@ -70,8 +163,10 @@ public sealed class LauncherState(LauncherServices services)
     /// </summary>
     public async Task ReadLibraryAsync(IStoreProvider store, string? folder)
     {
+        if (services.Account(store.Id) is { SignedIn: true } account)
+            try { await Task.Run(() => account.UpdateListAsync(force: true)); } catch (Exception e) { services.Log($"List of {store.DisplayName}: {e.Message}"); Tell(T("The list of games from {0} could not be read. Try again later.", store.DisplayName)); }
         await RefreshAsync();
-        if (Running is not null || folder is null || _listWritten.Contains(store.Id)) return;
+        if (Busy || services.Downloads.Active?.StoreId == store.Id || folder is null || _listWritten.Contains(store.Id)) return;
         if (await Task.Run(() => store.WriteList(services.StoreHost)) is not { } list) return;
         _listWritten.Add(store.Id); // once is enough, also for an account without games
         services.Log($"{store.DisplayName} is restarted once so that it writes its list of games");
@@ -88,7 +183,7 @@ public sealed class LauncherState(LauncherServices services)
     public async void Send(SessionMessage message)
     {
         try { await services.Session.SendAsync(message); }
-        catch (Exception e) { services.Log($"Send {message.GetType().Name}: {e.Message}"); EndOverride(); LaunchSettled?.Invoke(); Tell(T("The background service is not answering. Restart the device if this continues.")); }
+        catch (Exception e) { services.Log($"Send {message.GetType().Name}: {e.Message}"); Settle(); EndOverride(); LaunchSettled?.Invoke(); Tell(T("The background service is not answering. Restart the device if this continues.")); }
     }
 
     public void OnMessage(SessionMessage message)
@@ -96,20 +191,25 @@ public sealed class LauncherState(LauncherServices services)
         if (message is GameStarted or GameEnded or RequestFailed or ModeChanged) LaunchSettled?.Invoke();
         switch (message)
         {
-            case GameStarted g: Running = (g.GameKey, g.Title); break;
+            case GameStarted g: Running = (g.GameKey, g.Title); _starting = null; if (!services.Settings.DownloadWhilePlaying) services.Downloads.Hold(true); break;
             case GameEnded g:
-                if (Running is { } r && g.Seconds == 0) Tell(T("{0} did not start. Its store may need attention in Desktop Mode.", r.Title));
+                if (Running is { } r && g.Seconds == 0) Tell(_played is { Preferred.StoreLaunch: not null, Record.ThroughStore: false } p && p.Key == g.GameKey ? T("{0} did not start. In Manage you can start it through its store instead.", r.Title) : T("{0} did not start. Its store may need attention in Desktop Mode.", r.Title));
                 Running = null;
+                Settle();
+                if (g.Seconds > 0 && _played is { Record.ThroughStore: false } ended && ended.Key == g.GameKey && services.Account(ended.Preferred.StoreId) is { SignedIn: true } account) AfterPlay(account, ended.Preferred);
                 EndOverride();
                 if (g.Seconds > 0) services.Library.RecordSession(g.GameKey, g.Seconds, DateTimeOffset.Now);
                 _ = RefreshAsync(); // a store may have installed or updated something
                 break;
             case ModeChanged m: Mode = m.Mode; break;
-            case RequestFailed f: if (Running is null) EndOverride(); Tell(f.Message); break;
+            case RequestFailed f: if (Running is null) { Settle(); EndOverride(); } Tell(f.Message); break;
             default: return;
         }
         Raise();
     }
+
+    void Settle() { _starting = null; if (Running is null) services.Downloads.Hold(false); }
+    async void AfterPlay(IStoreAccount account, StoreGame game) { try { await Task.Run(() => account.AfterPlayAsync(game)); } catch (Exception e) { services.Log($"After {game.Title}: {e.Message}"); } }
 
     void EndOverride()
     {
@@ -135,6 +235,19 @@ public sealed class LauncherState(LauncherServices services)
         var days = (now.LocalDateTime.Date - t.LocalDateTime.Date).Days;
         return days switch { <= 0 => T("Today"), 1 => T("Yesterday"), < 7 => T("{0} days ago", days), _ => t.LocalDateTime.ToString(t.Year == now.Year ? "d MMMM" : "d MMM yyyy", CultureInfo.CurrentCulture) };
     }
+    /// <summary>What a download is doing, in a few words.</summary>
+    public string Say(DownloadItem i) => i.State switch
+    {
+        DownloadState.Running => i.Fraction is { } f ? T("Downloading, {0:P0}", Math.Floor(f * 100) / 100) : T("Preparing the download"),
+        DownloadState.Waiting => services.Downloads.Held ? T("Waits until your game ends") : i.Tries > 0 ? T("Tries again soon") : T("In the queue"),
+        DownloadState.Paused => T("Paused"), DownloadState.Done => T("Ready to play"),
+        _ => i.Problem switch
+        {
+            DownloadProblem.SignIn => T("Sign in to {0} first", StoreName(i.StoreId)), DownloadProblem.Space => T("Not enough free space"),
+            DownloadProblem.NotStarted => T("{0} did not take the download", StoreName(i.StoreId)), _ => T("The download stopped")
+        }
+    };
+    public static string Size(double bytes) => bytes >= 1e9 ? T("{0} GB", (bytes / 1073741824).ToString("0.0", CultureInfo.CurrentCulture)) : T("{0} MB", (bytes / 1048576).ToString("0", CultureInfo.CurrentCulture));
     public static string State(Game g) => g.Preferred switch
     {
         { State: InstallState.Downloading, DownloadProgress: { } p } => T("Downloading, {0:P0}", p), { State: InstallState.Downloading } => T("Downloading"), { State: InstallState.UpdateRequired } => T("Update needed"), { State: InstallState.NotInstalled } => T("Not installed"), _ => ""

@@ -20,6 +20,9 @@ public sealed class AppSettings
     /// <summary>The version whose changes were last shown.</summary>
     public string? SeenVersion { get; set; }
     public bool Sounds { get; set; } = true;
+    /// <summary>The drive for new downloads, or null for the one Windows is on.</summary>
+    public string? DownloadDrive { get; set; }
+    public bool DownloadWhilePlaying { get; set; }
     public bool DownloadArtwork { get; set; } = true;
     public static AppSettings Load(string path) => JsonStore.Load(path, () => new AppSettings());
 }

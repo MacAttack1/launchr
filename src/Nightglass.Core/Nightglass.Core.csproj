@@ -4,4 +4,7 @@
     <ProjectReference Include="../Nightglass.Contracts/Nightglass.Contracts.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.*" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nightglass.Tests" />
+  </ItemGroup>
 </Project>

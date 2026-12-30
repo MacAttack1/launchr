@@ -10,6 +10,8 @@ public sealed class GameRecord
     public bool Favorite { get; set; }
     public bool Hidden { get; set; }
     public string LaunchArguments { get; set; } = "";
+    /// <summary>Start through the store's own program although Nightglass could start the game directly.</summary>
+    public bool ThroughStore { get; set; }
     public string? PreferredStore { get; set; }
     public string? CoverOverride { get; set; }
     public string? PerformanceProfile { get; set; }
@@ -36,9 +38,10 @@ public sealed class LibraryFile
 public sealed record Game(string Key, string Title, IReadOnlyList<StoreGame> Sources, GameRecord Record)
 {
     /// <summary>The chosen store, unless only another one has the game on this PC.</summary>
-    public StoreGame Preferred => Ordered.FirstOrDefault(s => s.StoreId == Record.PreferredStore && (s.State != InstallState.NotInstalled || !Installed)) ?? Ordered.First();
-    IEnumerable<StoreGame> Ordered => Sources.OrderBy(s => s.State == InstallState.NotInstalled);
-    public bool Installed => Sources.Any(s => s.State != InstallState.NotInstalled);
+    public StoreGame Preferred => Ordered.FirstOrDefault(s => s.StoreId == Record.PreferredStore && (s.Playable || !Installed)) ?? Ordered.First();
+    IEnumerable<StoreGame> Ordered => Sources.OrderBy(s => s.Playable ? 0 : s.State == InstallState.Downloading ? 1 : 2);
+    /// <summary>True when it can be played now, so a game that is still on its way does not count.</summary>
+    public bool Installed => Sources.Any(s => s.Playable);
     T? First<T>(Func<StoreGame, T?> pick) => Sources.Select(pick).FirstOrDefault(v => v is not null);
     public string? CoverPath => Record.CoverOverride ?? First(s => s.CoverPath);
     public string? BackgroundPath => First(s => s.BackgroundPath);
@@ -64,17 +67,15 @@ public sealed record Game(string Key, string Title, IReadOnlyList<StoreGame> Sou
     {
         get
         {
-            var launch = Preferred.Launch;
+            var launch = Record.ThroughStore && Preferred.StoreLaunch is { } other ? other : Preferred.Launch;
             var extra = Record.LaunchArguments.Trim();
             if (extra.Length == 0 || !Installed) return launch;
-            // steam://run/<id>//<args>/ is Steam's documented form for passing arguments.
-            if (Preferred.StoreId == "steam") return launch with { Target = $"steam://run/{Preferred.GameId}//{Uri.EscapeDataString(extra)}/" };
             return AcceptsArguments ? launch with { Arguments = $"{launch.Arguments} {extra}".Trim() } : launch;
         }
     }
     /// <summary>False when a store's link cannot carry arguments; the launcher then says so instead of ignoring them.</summary>
     public bool AcceptsArguments => Preferred.StoreId is "steam" or "manual" ||
-        (Preferred is { StoreId: "gog", Launch.Kind: LaunchKind.Executable } && !Preferred.Launch.Arguments.Contains("/command="));
+        Preferred is { StoreId: "gog" or "epic" or "amazon" or "itch", Launch.Kind: LaunchKind.Executable } && !(Record.ThroughStore && Preferred.StoreLaunch is not null);
 }
 
 public sealed class GameLibrary
@@ -144,7 +145,7 @@ public sealed class GameLibrary
         // Records that hold nothing are not worth a line in the file.
         var keep = _file.Records.Where(r => r.Value is { Favorite: true } or { Hidden: true } or { TrackedSeconds: > 0 } or { LastPlayed: not null }
             || r.Value.LaunchArguments != "" || r.Value.PreferredStore is not null || r.Value.CoverOverride is not null
-            || r.Value.PerformanceProfile is not null || r.Value.Collections.Count > 0).ToDictionary();
+            || r.Value.PerformanceProfile is not null || r.Value.ThroughStore || r.Value.Collections.Count > 0).ToDictionary();
         JsonStore.Save(_path, new LibraryFile { Records = keep, ManualGames = _file.ManualGames });
     }
 

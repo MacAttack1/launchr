@@ -50,3 +50,12 @@
   starts slowly; only installed games were read; and the library was read again only after Steam had closed completely.
 - Stores are no longer treated as running games. The launcher keeps their windows in a frame, and reads owned games from the stores' own files.
 - Found under Wine with a stand-in for Steam, and fixed: a tap on the on-screen keyboard took the typing away from the store's window.
+
+## 2026-12-30, version 0.3.0
+- Asked for: downloads and starts without leaving the launcher, a queue, and grey covers for games that are not installed.
+- `steam://install` always opens a window, so Nightglass writes the `appmanifest` file that Steam itself would write and lets the hidden client go on.
+  SteamCMD was ruled out: it needs the password in a program that is not Steam's normal client. Epic Games and GOG use Legendary and gogdl.
+- The sign-in page is a separate program, so that the launcher never holds a web page. Only the answer address, and for Epic Games
+  the final answer page, are looked at.
+- Found by tests, and fixed: removing a GOG game stopped half way when gogdl had left no notes; the sign-in window counted as a
+  dialog and did not fill the frame; covers kept an old percentage when the page was opened again.

@@ -2,6 +2,15 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.3.0
+- Games download inside Nightglass. Press Install on a game from Steam, Epic Games or GOG and it goes into a queue. No store opens.
+- New Downloads page: progress, speed and time left, what comes next, and what is finished. Pause, change the order, put one in front, or cancel.
+- Downloads go on after a restart, and wait while you play unless you choose otherwise. You pick the drive.
+- Games that are not installed are grey. While one downloads, its colours rise from the bottom of the cover.
+- Epic Games and GOG need no program of their own any more. You sign in once on the store's own page, inside Nightglass.
+- Games start directly. Steam stays hidden in the background, and Epic Games and GOG titles start without their store. In Manage you can choose to start through the store instead.
+- Manage can also update, repair and uninstall games.
+
 ## 0.2.1
 - Stores open inside Nightglass. Their window sits in a frame of the launcher, also when it takes minutes to appear, so signing in no longer needs the desktop.
 - Steam opens in its normal window, not in Big Picture.

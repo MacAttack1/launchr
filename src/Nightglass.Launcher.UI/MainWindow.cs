@@ -126,12 +126,12 @@ public sealed class MainWindow : Window
     string? _gameFolder;
     public StoreKeyboard Keyboard => _keys;
 
-    void OpenStore(IStoreProvider store, LaunchSpec launch)
+    void OpenStore(IStoreProvider store, LaunchSpec launch, StoreVisit? visit)
     {
         if (_host.Top is StoreScreen) return;
         StopWatch();
         Sounds.Play(Cue.Open);
-        _host.Push(new StoreScreen(_state, store, launch));
+        _host.Push(new StoreScreen(_state, store, launch, visit));
     }
     public void ToggleKeyboard() { if (_keys.IsVisible) _keys.Shut(); else _keys.Open(this); }
     void KeyboardMoved() { if (_host.Top is StoreScreen s) s.KeyboardTop = _keys.IsVisible ? _keys.Position.Y : int.MaxValue; }
@@ -218,7 +218,7 @@ public sealed class MainWindow : Window
 /// <summary>Pages, clock, button hints and messages around the main screens.</summary>
 public sealed class Frame : Screen
 {
-    public const int Home = 0, Library = 1, News = 2, Stores = 3, Settings = 4;
+    public const int Home = 0, Library = 1, Downloads = 2, News = 3, Stores = 4, Settings = 5;
     readonly LauncherState _state;
     readonly Panel _body = new();
     readonly StackPanel _tabs = Ui.Line(2), _status = Ui.Line(18), _hints = Ui.Line(26);
@@ -226,7 +226,9 @@ public sealed class Frame : Screen
     readonly Border _noticeBox;
     readonly HomeScreen _home;
     readonly LibraryScreen _library;
+    readonly DownloadsScreen _downloads;
     readonly NewsScreen _news;
+    TextBlock? _progress;
     readonly StoresScreen _stores;
     readonly SettingsScreen _settings;
     readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(10) };
@@ -238,8 +240,8 @@ public sealed class Frame : Screen
     {
         (_state, _index) = (state, page);
         _home = new(state, UpdateHints);
-        _library = new(state); _news = new(state); _stores = new(state); _settings = new(state);
-        string[] names = [T("Home"), T("Library"), T("News"), T("Stores"), T("Settings")];
+        _library = new(state); _downloads = new(state); _news = new(state); _stores = new(state); _settings = new(state);
+        string[] names = [T("Home"), T("Library"), T("Downloads"), T("News"), T("Stores"), T("Settings")];
         for (var i = 0; i < names.Length; i++) { var index = i; _tabs.Children.Add(Ui.Button(names[i], () => Show(index), "tab")); }
         var pill = Ui.Glass(_tabs, 4); pill.CornerRadius = new(27);
         var left = Ui.Line(20, new Mark(38), pill);
@@ -251,27 +253,29 @@ public sealed class Frame : Screen
         DockPanel.SetDock(top, Dock.Top); DockPanel.SetDock(_hints, Dock.Bottom);
         dock.Children.AddRange([top, _hints, _body]);
         Content = new Panel { Children = { dock, _noticeBox } };
-        state.Changed += OnChanged; state.Notice += OnNotice;
+        state.Changed += OnChanged; state.Notice += OnNotice; state.DownloadMoved += OnMoved;
         AddHandler(GotFocusEvent, (_, _) => { if (_index == Settings) UpdateHints(); }); // B leads to the rail or to Home
         _clock.Tick += (_, _) => UpdateStatus();
         AttachedToVisualTree += (_, _) => { UpdateStatus(); _clock.Start(); };
         DetachedFromVisualTree += (_, _) => _clock.Stop();
     }
     /// <summary>Stops listening, for a frame that a new one replaces.</summary>
-    public void Retire() { _state.Changed -= OnChanged; _state.Notice -= OnNotice; }
+    public void Retire() { _state.Changed -= OnChanged; _state.Notice -= OnNotice; _state.DownloadMoved -= OnMoved; _downloads.Retire(); }
+    void OnMoved() { if (_progress is not null && _state.S.Downloads.Active is { } a) _progress.Text = Percent(a); }
+    static string Percent(Core.Downloads.DownloadItem i) => i.Fraction is { } f ? $"{Math.Floor(f * 100):0}%" : "…";
 
     void OnNotice(string text) => Dispatcher.UIThread.Post(() => ShowNotice(text));
     void OnChanged() => Dispatcher.UIThread.Post(() =>
     {
-        _home.Rebuild(); _library.Rebuild(); UpdateHints(); UpdateStatus();
+        _home.Rebuild(); _library.Rebuild(); _downloads.Rebuild(); UpdateHints(); UpdateStatus();
         // Rebuilding can remove the focused control. A controller user must never be left without focus.
         Dispatcher.UIThread.Post(() => { if (Host.Top == this && !SpatialFocus.Targets(this).Any(b => b.IsFocused)) SpatialFocus.Targets(Current).FirstOrDefault()?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Background);
     });
 
-    Screen Current => _index switch { Home => _home, Library => _library, News => _news, Stores => _stores, _ => _settings };
+    Screen Current => _index switch { Home => _home, Library => _library, Downloads => _downloads, News => _news, Stores => _stores, _ => _settings };
     public override void OnShown()
     {
-        foreach (var s in new Screen[] { _home, _library, _news, _stores, _settings }) s.Host = Host;
+        foreach (var s in new Screen[] { _home, _library, _downloads, _news, _stores, _settings }) s.Host = Host;
         if (_body.Children.Count == 0) Show(_index); else Behind();
     }
     void Behind() { if (_index == Home) _home.ShowBehind(); else _state.ShowBehind(null, View.Sky); }
@@ -303,6 +307,8 @@ public sealed class Frame : Screen
         _status.Children.Clear();
         if (_state.S.Updates.Status is { State: UpdateState.Ready } u) { var t = Ui.Text(T("Update ready"), "small"); t.VerticalAlignment = VerticalAlignment.Center; var ready = Ui.Button(Ui.Line(8, new Icon("download", 18), t), ShowUpdates, "tab"); _status.Children.Add(ready); }
         TextBlock Label(string s) { var t = Ui.Text(s, "strong"); t.VerticalAlignment = VerticalAlignment.Center; return t; }
+        _progress = null;
+        if (_state.S.Downloads.Active is { } active) _status.Children.Add(Ui.Line(8, new Icon("download", 22), _progress = Label(Percent(active))));
         if (_state.S.System.Battery is { } b) _status.Children.Add(Ui.Line(8, new Icon(b.Charging ? "battery-charging" : "battery-medium", 26), Label($"{b.Percent}%")));
         _status.Children.Add(Label(DateTime.Now.ToString("t")));
     }

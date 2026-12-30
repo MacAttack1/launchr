@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Nightglass.Contracts;
+using Nightglass.Core.Downloads;
 using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Library;
 using Nightglass.Core.Modes;
@@ -44,9 +45,18 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         var link = new SessionLink(log);
         // Program Files is writable by administrators only, which is what makes loading plugins from it safe.
         var stores = StoreRegistry.Load(Path.Combine(AppContext.BaseDirectory, "plugins"), log.Info).Providers;
-        var services = new LauncherServices(new GameLibrary(paths.Library), stores, new WindowsStoreHost(log.Info), new SystemControls(paths, log.Info), link, new WindowPlatform(), new StoreWindowPlatform(log), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), log.Info);
+        var host = new WindowsStoreHost(log.Info);
+        var windows = new StoreWindows(log.Info);
+        var programs = new Programs(windows, log.Info);
+        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var tools = new ToolRunner(paths.Tools, http, programs.Tie, log.Info);
+        var (epic, gog) = (new EpicAccount(host, tools, programs), new GogAccount(host, tools, programs, http, () => L.Current.Culture));
+        MainWindow? window = null;
+        List<IGameDownloader> downloaders = [epic, gog];
+        if (stores.OfType<SteamStore>().FirstOrDefault() is { } steam) downloaders.Add(new SteamDownloads(steam, host, programs, () => window?.State.Busy == true));
+        var services = new LauncherServices(new GameLibrary(paths.Library), stores, host, new SystemControls(paths, log.Info), link, new WindowPlatform(), new StoreWindowPlatform(windows), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), new DownloadQueue(paths.Downloads, downloaders, log.Info), [epic, gog], log.Info);
         Speaker.Connect();
-        var window = new MainWindow(services, still: software);
+        window = new MainWindow(services, still: software);
         window.Opened += async (_, _) =>
         {
             // The session host waits for this. Report ready only once something is really on the screen.
@@ -56,9 +66,10 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
                 if (!software) { Environment.Exit(BlankScreen.ExitCode); return; }
             }
             await link.ConnectAsync();
-            await window.State.RefreshAsync();
+            var begun = window.State.BeginAsync(); // a slow answer from a store must not hold up the rest
             if (settings.Profile is { } profile) await Task.Run(() => services.System.ApplyProfile(profile));
             window.State.Raise();
+            await begun;
         };
         ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).MainWindow = window;
         StartController(window);
@@ -150,11 +161,11 @@ static class Speaker
     }
 }
 
-sealed class StoreWindowPlatform(Log log) : IStoreWindows
+sealed class StoreWindowPlatform(StoreWindows windows) : IStoreWindows
 {
     [DllImport("user32", EntryPoint = "GetWindowLongPtrW")] static extern nint GetWindowLong(nint h, int i);
     [DllImport("user32", EntryPoint = "SetWindowLongPtrW")] static extern nint SetWindowLong(nint h, int i, nint v);
-    readonly StoreWindows _windows = new(log.Info);
+    readonly StoreWindows _windows = windows;
     public void Begin(string? folder) => _windows.Begin(folder);
     public int Arrange(Nightglass.Core.Windows.Box? area, bool mayRaise) => _windows.Arrange(area, mayRaise);
     public void End(bool minimise) => _windows.End(minimise);

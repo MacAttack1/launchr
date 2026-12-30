@@ -13,7 +13,11 @@ public sealed class StoreWindows(Action<string> log)
     WindowArranger? _arranger;
     string? _folder;
 
-    static string Prefix(string folder) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+    /// <summary>One program is meant when the path ends in .exe, otherwise everything in the folder.</summary>
+    internal static string Prefix(string folder) => folder.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path.GetFullPath(folder) : Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+    static readonly string SignIn = Here + "Nightglass.SignIn.exe";
+    /// <summary>The window with a store's sign-in page is ours, but it is shown inside the launcher like a store.</summary>
+    static bool Own(string? path) => Under(path, Here) && !SignIn.Equals(path, StringComparison.OrdinalIgnoreCase);
     static bool Under(string? path, string? prefix) => path is not null && prefix is not null && path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     /// <summary>Steam keeps games below its own folder, and those are not part of the client.</summary>
     static bool OfClient(string? path, string? prefix) => Under(path, prefix) && path!.IndexOf(@"\steamapps\", prefix!.Length - 1, StringComparison.OrdinalIgnoreCase) < 0;
@@ -60,7 +64,7 @@ public sealed class StoreWindows(Action<string> log)
     }
 
     static string? PathOf(nint h) { Native.GetWindowThreadProcessId(h, out var pid); return GameProcesses.ImagePath(pid); }
-    static bool IsOurs(nint h) => Under(PathOf(h), Here);
+    static bool IsOurs(nint h) => Own(PathOf(h));
     static string Class(nint h) { var s = new StringBuilder(128); Native.GetClassName(h, s, 128); return s.ToString(); }
 
     List<WindowFact> Look()
@@ -76,7 +80,7 @@ public sealed class StoreWindows(Action<string> log)
             if (!Native.GetWindowRect(h, out var r) || r.right - r.left < 100 || r.bottom - r.top < 60 && !Native.IsIconic(h)) return true;
             if (Desktop.Contains(Class(h))) return true;
             var path = PathOf(h);
-            all.Add(new(h, Under(path, Here), OfClient(path, _folder), Native.GetWindow(h, 4) != 0, (style & 0x40000) != 0, Native.IsZoomed(h), Native.IsIconic(h), new(r.left, r.top, r.right - r.left, r.bottom - r.top)));
+            all.Add(new(h, Own(path), OfClient(path, _folder), Native.GetWindow(h, 4) != 0, (style & 0x40000) != 0 || SignIn.Equals(path, StringComparison.OrdinalIgnoreCase), Native.IsZoomed(h), Native.IsIconic(h), new(r.left, r.top, r.right - r.left, r.bottom - r.top)));
             return true;
         }, 0);
         return all;
@@ -85,7 +89,7 @@ public sealed class StoreWindows(Action<string> log)
     public bool OtherInFront(string? except)
     {
         var h = Native.GetForegroundWindow();
-        return h != 0 && !Desktop.Contains(Class(h)) && PathOf(h) is { } path && !Under(path, Here) && !(except is not null && Under(path, Prefix(except)));
+        return h != 0 && !Desktop.Contains(Class(h)) && PathOf(h) is { } path && !Own(path) && !(except is not null && Under(path, Prefix(except)));
     }
 
     public bool AnyRunning(string folder)

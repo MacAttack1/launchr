@@ -2,6 +2,7 @@
 
 ## Next: prove it on Windows
 - [x] Build the ISO on a Windows PC; it starts and installs Windows in Hyper-V
+- [ ] Try 0.3.0 with real Steam, Epic Games and GOG accounts
 - [ ] Run 0.2.0 on Windows, also as an update over an installed Vela 0.1.3 ([test plan](TEST-PLAN.md))
 - [ ] Decide where updates are published, then try a real update from one version to the next
 - [ ] Fix what that finds
@@ -31,7 +32,9 @@
 - [x] One entry per game, favourites, collections, search, playtime, launch options, plugins
 - [ ] Check every reader against the live client
 - [ ] Add any program as a game from the interface (the library supports it; there is no screen yet)
-- [ ] Owned but not installed games, starting with the Steam Web API and the user's own key
+- [x] Owned but not installed games for Steam, Epic Games and GOG
+- [x] Download queue and direct starts for Steam, Epic Games and GOG
+- [ ] Amazon downloads, for example through nile
 - [ ] Metadata and artwork source for the other stores
 
 ## Phase 5: optimisation

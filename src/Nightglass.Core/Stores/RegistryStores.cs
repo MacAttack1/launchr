@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Xml.Linq;
 using Nightglass.Contracts;
+using Nightglass.Core.Downloads;
 namespace Nightglass.Core.Stores;
 
 public sealed class GogStore : IStoreProvider
@@ -11,13 +12,16 @@ public sealed class GogStore : IStoreProvider
     static string? Galaxy(IStoreHost h) => h.RegistryValue(@"HKLM32\SOFTWARE\GOG.com\GalaxyClient\paths", "client") is { } dir
         ? StoreHelpers.FirstFile(Path.Combine(dir, "GalaxyClient.exe")) : null;
 
-    public bool IsPresent(IStoreHost host) => Galaxy(host) is not null || host.RegistrySubKeys(Games).Count > 0;
+    public bool IsPresent(IStoreHost host) => Galaxy(host) is not null || host.RegistrySubKeys(Games).Count > 0 || GogAccount.HasAccount(host);
     public LaunchSpec? OpenClient(IStoreHost host) => StoreHelpers.Client(Galaxy(host));
 
     public bool ListsOwnedGames => true;
     /// <summary>Galaxy's own database. It also holds games of other stores that the user linked, which are left out here.</summary>
     public IEnumerable<StoreGame> FindOwnedGames(IStoreHost host)
     {
+        var known = new HashSet<string>();
+        foreach (var g in GogAccount.HasAccount(host) ? AccountFiles.ReadOwned(host, Id) : [])
+            if (known.Add(g.Id)) yield return new(Id, g.Id, g.Title, new(LaunchKind.Uri, "goggalaxy://openGameView/" + g.Id)) { State = InstallState.NotInstalled, CoverUrl = g.Cover ?? g.Back, BackgroundUrl = g.Back };
         var file = Path.Combine(host.ProgramData, "GOG.com", "Galaxy", "storage", "galaxy-2.0.db");
         if (Galaxy(host) is null || !File.Exists(file)) yield break;
         var rows = host.Try("GOG Galaxy database", () => ReadOnlyDb.Query(file,
@@ -38,7 +42,7 @@ public sealed class GogStore : IStoreProvider
                     foreach (var d in list.EnumerateArray()) if (d.ValueKind == JsonValueKind.String) extras.Add(d.GetString()!);
                 return key;
             });
-        foreach (var (key, title) in titles.Where(t => !extras.Contains(t.Key)))
+        foreach (var (key, title) in titles.Where(t => !extras.Contains(t.Key) && known.Add(t.Key[4..])))
         {
             var (cover, back) = pictures.GetValueOrDefault(key);
             static string? Web(string? url) => url?.StartsWith("https://", StringComparison.Ordinal) == true ? url : null;
@@ -49,15 +53,19 @@ public sealed class GogStore : IStoreProvider
     public IEnumerable<StoreGame> FindInstalledGames(IStoreHost host)
     {
         var galaxy = Galaxy(host);
+        var owned = AccountFiles.ReadOwned(host, Id).DistinctBy(g => g.Id).ToDictionary(g => g.Id);
+        var seen = new HashSet<string>();
+        foreach (var g in GogAccount.ReadInstalled(host))
+            if (GogAccount.Direct(host, g.Id, g.Folder) is { } start && seen.Add(g.Id))
+                yield return new(Id, g.Id, g.Title, start) { InstallDirectory = g.Folder, CoverUrl = owned.GetValueOrDefault(g.Id)?.Cover, BackgroundUrl = owned.GetValueOrDefault(g.Id)?.Back };
         foreach (var id in host.RegistrySubKeys(Games))
         {
             string? V(string name) => host.RegistryValue($@"{Games}\{id}", name);
-            if (V("dependsOn") is { Length: > 0 } || V("gameName") is not { } title || V("path") is not { } path || !Directory.Exists(path)) continue;
-            // Galaxy tracks achievements and saves; offline installers work without it.
-            var launch = galaxy is not null
-                ? new LaunchSpec(LaunchKind.Executable, galaxy, $"/command=runGame /gameId={id} /path=\"{path}\"", Path.GetDirectoryName(galaxy), path)
-                : V("exe") is { } exe ? new(LaunchKind.Executable, exe, V("launchParam") ?? "", V("workingDir") ?? path, path) : null;
-            if (launch is not null) yield return new(Id, id, title, launch) { InstallDirectory = path };
+            if (V("dependsOn") is { Length: > 0 } || V("gameName") is not { } title || V("path") is not { } path || !Directory.Exists(path) || !seen.Add(id)) continue;
+            // GOG games start on their own. Galaxy adds achievements and cloud saves, so it stays as a choice.
+            var store = galaxy is not null ? new LaunchSpec(LaunchKind.Executable, galaxy, $"/command=runGame /gameId={id} /path=\"{path}\"", Path.GetDirectoryName(galaxy), path) : null;
+            var direct = V("exe") is { Length: > 0 } exe ? new LaunchSpec(LaunchKind.Executable, exe, V("launchParam") ?? "", V("workingDir") ?? path, path) : null;
+            if ((direct ?? store) is { } launch) yield return new(Id, id, title, launch) { InstallDirectory = path, StoreLaunch = direct is null ? null : store };
         }
     }
 }

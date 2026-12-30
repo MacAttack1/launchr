@@ -1,5 +1,6 @@
 using Nightglass.Contracts;
 using Nightglass.Core.Device;
+using Nightglass.Core.Downloads;
 using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Library;
 using Nightglass.Core.Updates;
@@ -59,8 +60,11 @@ public enum StoreInstallResult { Done, SomeFailed, NotReady, Declined }
 
 public sealed record LauncherServices(
     GameLibrary Library, IReadOnlyList<IStoreProvider> Stores, IStoreHost StoreHost, ISystemControls System, ISessionLink Session,
-    IWindowPlatform Windows, IStoreWindows StoreWindows, AppPaths Paths, AppSettings Settings, UpdateFiles Updates, IStoreInstaller Installer, GameInfoLoader Info, Action<string> Log)
+    IWindowPlatform Windows, IStoreWindows StoreWindows, AppPaths Paths, AppSettings Settings, UpdateFiles Updates, IStoreInstaller Installer, GameInfoLoader Info,
+    DownloadQueue Downloads, IReadOnlyList<IStoreAccount> Accounts, Action<string> Log)
 {
+    /// <summary>Null for stores that are used through their own program.</summary>
+    public IStoreAccount? Account(string storeId) => Accounts.FirstOrDefault(a => a.StoreId == storeId);
     public void SaveSettings() => JsonStore.Save(Paths.Settings, Settings);
 }
 

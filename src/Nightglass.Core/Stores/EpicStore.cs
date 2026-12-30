@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Nightglass.Contracts;
+using Nightglass.Core.Downloads;
 namespace Nightglass.Core.Stores;
 
 public sealed class EpicStore : IStoreProvider
@@ -14,8 +15,8 @@ public sealed class EpicStore : IStoreProvider
         [StoreHelpers.CommandPath(h.RegistryValue(@"HKLM64\SOFTWARE\Classes\com.epicgames.launcher\shell\open\command", "")),
          .. h.DriveRoots.Select(d => Path.Combine(d, "Program Files (x86)", "Epic Games", "Launcher", "Portal", "Binaries", "Win64", "EpicGamesLauncher.exe"))]);
 
-    public bool IsPresent(IStoreHost host) => Directory.Exists(Data(host)) || Program(host) is not null;
-    public LaunchSpec? OpenClient(IStoreHost host) => StoreHelpers.Client(Program(host), root: ClientFolder(Program(host))) ?? (IsPresent(host) ? new(LaunchKind.Uri, "com.epicgames.launcher://store/library") : null);
+    public bool IsPresent(IStoreHost host) => Directory.Exists(Data(host)) || Program(host) is not null || EpicAccount.HasAccount(host);
+    public LaunchSpec? OpenClient(IStoreHost host) => StoreHelpers.Client(Program(host), root: ClientFolder(Program(host))) ?? (Directory.Exists(Data(host)) ? new(LaunchKind.Uri, "com.epicgames.launcher://store/library") : null);
 
     // ...\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe: its helpers are elsewhere below Launcher.
     static string? ClientFolder(string? exe) { for (var d = Path.GetDirectoryName(exe); d is not null; d = Path.GetDirectoryName(d)) if (Path.GetFileName(d) == "Launcher") return d; return null; }
@@ -23,8 +24,13 @@ public sealed class EpicStore : IStoreProvider
     public bool ListsOwnedGames => true;
     public IEnumerable<StoreGame> FindOwnedGames(IStoreHost host)
     {
+        // The account's own list is complete. Epic's cache is only what its program happened to look at.
+        var known = new HashSet<string>();
+        foreach (var g in EpicAccount.HasAccount(host) ? AccountFiles.ReadOwned(host, Id) : [])
+            if (known.Add(g.Id)) yield return new(Id, g.Id, g.Title, new(LaunchKind.Uri, $"com.epicgames.launcher://apps/{Uri.EscapeDataString(g.Id)}?action=install"))
+            { State = InstallState.NotInstalled, Description = g.Description, CoverUrl = g.Cover, BackgroundUrl = g.Back };
         foreach (var (item, entry) in ReadCatalog(host))
-            if (host.Try("Epic catalogue entry " + item, () => ReadOwned(item, entry)) is { } game) yield return game;
+            if (host.Try("Epic catalogue entry " + item, () => ReadOwned(item, entry)) is { } game && known.Add(game.GameId)) yield return game;
     }
 
     StoreGame? ReadOwned(string item, JsonElement e)
@@ -42,11 +48,29 @@ public sealed class EpicStore : IStoreProvider
 
     public IEnumerable<StoreGame> FindInstalledGames(IStoreHost host)
     {
+        var ours = EpicAccount.ReadInstalled(host).ToDictionary(g => g.Id);
+        var owned = ours.Count == 0 ? [] : AccountFiles.ReadOwned(host, Id).DistinctBy(g => g.Id).ToDictionary(g => g.Id);
         var manifests = Path.Combine(Data(host), "Manifests");
-        if (!Directory.Exists(manifests)) yield break;
-        var catalog = ReadCatalog(host);
-        foreach (var file in Directory.EnumerateFiles(manifests, "*.item"))
-            if (host.Try(file, () => ReadGame(file, catalog)) is { } game) yield return game;
+        if (Directory.Exists(manifests))
+        {
+            var catalog = ReadCatalog(host);
+            foreach (var file in Directory.EnumerateFiles(manifests, "*.item"))
+                if (host.Try(file, () => ReadGame(file, catalog)) is { } game)
+                {
+                    var direct = ours.Remove(game.GameId, out var here) && game.State == InstallState.Installed ? EpicAccount.Direct(host, game.GameId, here!.Folder) : null;
+                    yield return direct is null ? game : game with { Launch = direct, StoreLaunch = game.Launch };
+                }
+        }
+        foreach (var g in ours.Values.Where(g => !g.Theirs))
+        {
+            var about = owned.GetValueOrDefault(g.Id);
+            var store = new LaunchSpec(LaunchKind.Uri, $"com.epicgames.launcher://apps/{Uri.EscapeDataString(g.Id)}?action=launch&silent=true", ProcessRoot: g.Folder);
+            yield return new(Id, g.Id, about?.Title ?? g.Title, EpicAccount.Direct(host, g.Id, g.Folder) ?? store)
+            {
+                InstallDirectory = g.Folder, State = about?.Version is { } newest && newest != g.Version ? InstallState.UpdateRequired : InstallState.Installed,
+                Description = about?.Description, CoverUrl = about?.Cover, BackgroundUrl = about?.Back
+            };
+        }
     }
 
     StoreGame? ReadGame(string file, Dictionary<string, JsonElement> catalog)
@@ -74,7 +98,7 @@ public sealed class EpicStore : IStoreProvider
         };
     }
 
-    static string? Image(JsonElement entry, string type)
+    internal static string? Image(JsonElement entry, string type)
     {
         if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty("keyImages", out var images) || images.ValueKind != JsonValueKind.Array) return null;
         foreach (var i in images.EnumerateArray())

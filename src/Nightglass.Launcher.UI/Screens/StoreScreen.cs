@@ -20,6 +20,7 @@ public sealed class StoreScreen : Screen
     readonly LauncherState _state;
     readonly IStoreProvider _store;
     readonly LaunchSpec _launch;
+    readonly StoreVisit? _visit;
     readonly Border _space;
     readonly TextBlock _text = Ui.Text("", "heading"), _more = Ui.Paragraph("", 620);
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -33,9 +34,9 @@ public sealed class StoreScreen : Screen
 
     public override IReadOnlyList<(string, string)> Hints => [("LS", T("Move")), ("A", T("Click")), ("X", T("Right click")), ("RS", T("Scroll")), ("Y", T("Keyboard")), ("B", T("Back to {0}", Core.Infrastructure.Product.Name))];
 
-    public StoreScreen(LauncherState state, IStoreProvider store, LaunchSpec launch)
+    public StoreScreen(LauncherState state, IStoreProvider store, LaunchSpec launch, StoreVisit? visit = null)
     {
-        (_state, _store, _launch) = (state, store, launch);
+        (_state, _store, _launch, _visit) = (state, store, launch, visit);
         var name = Ui.Text(store.DisplayName, "group"); name.VerticalAlignment = VerticalAlignment.Center; name.Margin = default;
         var back = Ui.Button(Ui.IconText("arrow-left", T("Back to {0}", Core.Infrastructure.Product.Name)), Finish, "solid", "chosen");
         var keys = Ui.Button(T("Keyboard"), () => (TopLevel.GetTopLevel(this) as MainWindow)?.ToggleKeyboard(), "solid"); // for touch and for a mouse
@@ -49,7 +50,7 @@ public sealed class StoreScreen : Screen
         DockPanel.SetDock(top, Dock.Top);
         dock.Children.AddRange([top, _space]);
         Content = dock;
-        Say(T("Opening {0}", store.DisplayName), T("The first start downloads an update and can take a few minutes."));
+        Say(T("Opening {0}", store.DisplayName), visit is not null ? "" : T("The first start downloads an update and can take a few minutes."));
         _timer.Tick += (_, _) => Look();
         AttachedToVisualTree += (_, _) => Begin();
         DetachedFromVisualTree += (_, _) => _timer.Stop();
@@ -79,9 +80,10 @@ public sealed class StoreScreen : Screen
         if (Ending || Area() is not { } area) return;
         var showing = _state.S.StoreWindows.Arrange(area, mayRaise: _state.MayRaise);
         if (showing > 0) { _lastSeen = _open.Elapsed; Say("", ""); return; }
+        if (_visit?.Done() == true) { Finish(); return; }
         if (_lastSeen is { } seen)
         {
-            if (_open.Elapsed - seen > Grace) { Finish(); return; }
+            if (_open.Elapsed - seen > (_launch.Target == LauncherState.SignInProgram ? TimeSpan.FromSeconds(2) : Grace)) { Finish(); return; }
             if (_open.Elapsed - seen > TimeSpan.FromSeconds(1)) Say(T("Waiting for {0}", _store.DisplayName), T("Press B when you are finished."));
         }
         else if (_open.Elapsed > TimeSpan.FromSeconds(60)) Say(T("{0} has not shown a window yet", _store.DisplayName), T("It may still be updating. You can wait, or go back and try again later."));
@@ -101,9 +103,10 @@ public sealed class StoreScreen : Screen
         if (!gaming) { Close(); return; } // on the desktop the windows stay as they are
         _state.BringForward();
         Say(T("Reading your {0} library", _store.DisplayName), "");
-        try { await _state.ReadLibraryAsync(_store, _launch.ProcessRoot); }
+        try { await _state.ReadLibraryAsync(_store, _launch.ProcessRoot == LauncherState.SignInProgram ? null : _launch.ProcessRoot); }
         catch (Exception e) { _state.S.Log($"Reading {_store.DisplayName}: {e}"); }
         Close();
+        if (_visit is not null) { var reached = _visit.Done(); _visit.Then(reached); if (!reached || _state.S.Downloads.Items.Count > 0) return; }
         var games = _state.S.Library.Games.Count(g => g.Sources.Any(s => s.StoreId == _store.Id));
         if (games > 0) _state.Tell(T("{0}: {1} games in your library", _store.DisplayName, games));
         else if (_store.ListsOwnedGames) _state.Tell(T("No {0} games found yet. Sign in there, then try again.", _store.DisplayName));

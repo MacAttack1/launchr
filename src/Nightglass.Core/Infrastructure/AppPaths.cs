@@ -11,6 +11,8 @@ public sealed class AppPaths(string userRoot)
     public string Bindings => Path.Combine(Root, "bindings.json");
     public string Settings => Path.Combine(Root, "settings.json");
     public string Library => Path.Combine(Root, "library.json");
+    public string Downloads => Path.Combine(Root, "downloads.json");
+    public string Tools => Path.Combine(Root, "tools");
     public string PowerBackup => Path.Combine(Root, "power-backup.json");
     public string ArtCache => Path.Combine(Root, "art");
     public string Captures => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Nightglass captures");

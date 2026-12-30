@@ -6,14 +6,38 @@
 |---|---|
 | Mode switching rules, crash recovery, button logic, library, 10 store readers, undo ledger | Automated tests with sample files |
 | Every screen, by simulated controller | Automated tests and screenshots |
+| Download queue, Steam, Epic Games and GOG downloads, sign-in codes, save copies | Automated tests with stand-ins for the stores |
+| A queue of two Steam downloads, a hidden restart of Steam, and a game start | The real program under Wine, with a stand-in for Steam |
 | Windows programs start, connect, take keys, recover from being killed; setup installs and uninstalls | Wine on Linux, which is not Windows |
 | ISO builder: answer file, file placement, refusals | PowerShell on Linux |
 
-**Seen on Windows 11 build 26300 in Hyper-V:** 0.1.3 (then called Vela) installed from its ISO and opened. 0.2.0 was used on Windows too, up to signing in to Steam. 0.2.1 has not run on Windows yet.
+**Seen on Windows 11 build 26300 in Hyper-V:** 0.1.3 (then called Vela) installed from its ISO and opened. 0.2.0 was used on Windows too, up to signing in to Steam. 0.2.1 and 0.3.0 have not been checked on Windows by their developer.
 
 **Not tested at all:** starting as the real Windows shell, Explorer switching on
 Windows 11, GPU drawing, controllers, handheld buttons, Wi-Fi, Bluetooth, brightness, audio, display modes, sleep, power
-profiles, real store clients in the new frame, launching real games, anti-cheat.
+profiles, real store clients in the frame, a real download from any store, the sign-in page itself (Wine has no WebView2), launching real games, anti-cheat.
+
+## Downloads and direct starts
+
+- **Steam has no official way to download without a window.** Nightglass writes the small file with which Steam notes a game
+  that is to be downloaded, and the hidden Steam client does the rest with your account. Valve does not document or support this.
+  Others use it on Windows with success, but a Steam update can end it. Steam reads the file for certain only when it starts,
+  so it may be restarted in the background, never while a game runs. When Steam does not take the download, nothing is left
+  behind and Nightglass offers Steam's own window.
+- Pausing a Steam download closes Steam, because Steam has no command for it.
+- Steam itself always has to run for Steam games. It stays without a window, but may show its own questions, such as a licence.
+- **Epic Games and GOG** work through Legendary and gogdl, see [LICENSES](../LICENSES.md). They use the stores' servers with your
+  sign-in, as the stores' own programs do, but the stores do not support them. The sign-in is kept in your Windows user folder.
+- Epic Games' titles that belong to another store, such as Ubisoft or EA, are refused and need that store.
+- GOG games that start directly have no Galaxy features: no cloud saves, no achievements, no overlay. A few old GOG games need
+  setup steps that only GOG's installer does. Choose "Through GOG Galaxy" in Manage for those.
+- Epic Games cloud saves are fetched before a start and sent after it. The last three states of the save folder before a
+  fetch are kept in `%LOCALAPPDATA%\Nightglass\stores\epic\save-copies`.
+- Runtimes that a game needs are installed before its first start. Windows asks for permission, which a controller cannot answer.
+- A game that must run as administrator may not start directly. Choose the store in Manage.
+- **Ubisoft, EA, Battle.net, Rockstar, Amazon, itch.io and Xbox** games still download in their own programs, in Nightglass'
+  frame. Ubisoft, EA, Battle.net and Rockstar games also need those programs to start.
+- Uninstalling Nightglass leaves downloaded games in the "Nightglass Games" folder of each drive.
 
 ## Risks
 
@@ -30,7 +54,7 @@ profiles, real store clients in the new frame, launching real games, anti-cheat.
 - Installing stores needs one Windows permission prompt, which a controller cannot answer. Use touch, a mouse or a keyboard.
   Windows' package manager may take up to an hour to arrive on a new installation.
 - Signing in happens in each store's own window, which Nightglass places inside its frame. It is not a rebuilt sign-in page,
-  because a password must only be typed into the store itself. A store that signs in through a web browser opens the browser there.
+  because a password must only be typed into the store itself. For Epic Games and GOG it is their web page. A store that signs in through a web browser opens the browser there.
 - A window that runs as administrator cannot be moved, clicked or typed into by a controller. Windows forbids it.
 - Under Wine a stand-in for Steam was placed, clicked and typed into. The controller part ran only as a simulation.
 - The language setting covers Nightglass, not Windows, whose language comes from the ISO.
@@ -46,6 +70,6 @@ profiles, real store clients in the new frame, launching real games, anti-cheat.
 - Games that are not installed are listed for Steam, Epic and GOG only. The other stores keep no list that can be read
   without their servers. The three lists come from undocumented files, which a store update can change. Steam's holds every
   account that signed in on this PC. Games bought later appear after Steam closed once, for example at a restart.
-- Launch options work for Steam, manual entries, and GOG games without Galaxy.
+- Launch options work for Steam, manual entries, and every game that starts directly.
 - Artwork comes from Steam's and Xbox's local files, and from Epic and itch.io links. Other games show a painted night scene.
 - 64-bit x86 only. Windows' own hardware requirements stay in place.

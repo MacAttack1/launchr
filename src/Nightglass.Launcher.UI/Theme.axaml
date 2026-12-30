@@ -81,6 +81,8 @@
   <Style Selector="Button.cover:focus"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{StaticResource Canvas}"/><Setter Property="RenderTransform" Value="scale(1.07)"/><Setter Property="ZIndex" Value="1"/></Style>
   <Style Selector="Button.large"><Setter Property="RenderTransformOrigin" Value="50%,100%"/><Setter Property="VerticalAlignment" Value="Bottom"/></Style>
   <Style Selector="Button.large:focus"><Setter Property="RenderTransform" Value="translateY(-6px) scale(1.09)"/><Setter Property="ZIndex" Value="1"/></Style>
+  <Style Selector="Button.wide:focus"><Setter Property="RenderTransform" Value="scale(1)"/></Style>
+  <Style Selector="Button.cover:pointerover"><Setter Property="Background" Value="Transparent"/></Style>
   <Style Selector="Button.round"><Setter Property="MinHeight" Value="66"/><Setter Property="CornerRadius" Value="33"/><Setter Property="Padding" Value="26,14"/></Style>
   <Style Selector="Window:not(.still) Button.cover"><Setter Property="Transitions"><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut"/></Transitions></Setter></Style>
   <Style Selector="Button.cover Border.halo"><Setter Property="Opacity" Value="0"/></Style>

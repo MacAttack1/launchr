@@ -9,7 +9,7 @@ public sealed class SteamStore : IStoreProvider
     public string DisplayName => "Steam";
     static readonly HashSet<string> Tools = ["228980"]; // Steamworks Common Redistributables
 
-    static string? Root(IStoreHost host) =>
+    internal static string? Root(IStoreHost host) =>
         new[] { host.RegistryValue(@"HKCU\Software\Valve\Steam", "SteamPath"), host.RegistryValue(@"HKLM32\SOFTWARE\Valve\Steam", "InstallPath") }
             .FirstOrDefault(p => p is not null && Directory.Exists(p));
 
@@ -17,7 +17,7 @@ public sealed class SteamStore : IStoreProvider
     public LaunchSpec? OpenClient(IStoreHost host) =>
         Root(host) is { } root ? StoreHelpers.Client(Path.Combine(root, "steam.exe"), NormalWindow + " steam://open/games") : null;
     // Overrides "start in Big Picture" in Steam's own settings for this start only.
-    const string NormalWindow = "-nobigpicture";
+    internal const string NormalWindow = "-nobigpicture";
 
     public bool ListsOwnedGames => true;
     public (LaunchSpec Quit, LaunchSpec Restart)? WriteList(IStoreHost host)
@@ -25,18 +25,18 @@ public sealed class SteamStore : IStoreProvider
         if (Root(host) is not { } root || !SignedIn(host, root) || Owned(host, root).Count > 0) return null;
         var exe = Path.Combine(root, "steam.exe");
         // Closing Steam would interrupt a download.
-        if (FindInstalledGames(host).Any(g => g.State == InstallState.Downloading)) return null;
+        if (FindInstalledGames(host).Any(g => g.State == InstallState.Downloading || g.DownloadProgress is not null)) return null;
         return StoreHelpers.Client(exe, "-shutdown") is { } quit && StoreHelpers.Client(exe, "-silent " + NormalWindow) is { } start ? (quit, start) : null;
     }
 
-    static bool SignedIn(IStoreHost host, string root)
+    internal static bool SignedIn(IStoreHost host, string root)
     {
         var file = Path.Combine(root, "config", "loginusers.vdf");
         return File.Exists(file) && host.Try(file, () => Vdf.Parse(File.ReadAllText(file))["users"]) is { Children.Count: > 0 };
     }
 
     (string Stamp, List<SteamApp> Apps)? _owned;
-    List<SteamApp> Owned(IStoreHost host, string root)
+    internal List<SteamApp> Owned(IStoreHost host, string root)
     {
         var cache = Path.Combine(root, "appcache");
         var parts = Path.Combine(cache, "appinfo");
@@ -80,7 +80,7 @@ public sealed class SteamStore : IStoreProvider
         }
     }
 
-    static IEnumerable<string> Libraries(IStoreHost host, string root)
+    internal static IEnumerable<string> Libraries(IStoreHost host, string root)
     {
         var found = new List<string> { root };
         var file = StoreHelpers.FirstFile(Path.Combine(root, "steamapps", "libraryfolders.vdf"), Path.Combine(root, "config", "libraryfolders.vdf"));
@@ -101,10 +101,11 @@ public sealed class SteamStore : IStoreProvider
         var downloading = total > 0 && done < total;
         var directory = Path.Combine(apps, "common", app.Text("installdir") ?? "");
         var known = usage.TryGetValue(id, out var u);
-        return new(Id, id, name, new(LaunchKind.Uri, $"steam://rungameid/{id}", ProcessRoot: directory))
+        return new(Id, id, name, // Without -silent Steam opens its own window when it was not running yet. Arguments after the number go to the game.
+            new(LaunchKind.Executable, Path.Combine(root, "steam.exe"), $"-silent {NormalWindow} -applaunch {id}", root, directory))
         {
             InstallDirectory = directory,
-            State = downloading ? InstallState.Downloading : installed && (flags & 2) == 0 ? InstallState.Installed : InstallState.UpdateRequired,
+            State = !installed ? InstallState.Downloading : downloading || (flags & 2) != 0 ? InstallState.UpdateRequired : InstallState.Installed,
             DownloadProgress = downloading ? done / total : null,
             CoverPath = Art(root, id, "library_600x900.jpg"),
             BackgroundPath = Art(root, id, "library_hero.jpg"),

@@ -49,7 +49,7 @@ public sealed class StoreTests : IDisposable
         Assert.Equal((InstallState.Downloading, 0.25), (portal.State, portal.DownloadProgress));
         Assert.Equal(TimeSpan.FromMinutes(90), portal.Playtime);
         Assert.NotNull(portal.CoverPath);
-        Assert.Equal("steam://rungameid/620", portal.Launch.Target);
+        Assert.EndsWith("steam.exe", portal.Launch.Target); Assert.Equal("-silent -nobigpicture -applaunch 620", portal.Launch.Arguments);
         Assert.Single(_h.Messages); // the damaged manifest is reported and does not hide the rest
     }
 
@@ -71,7 +71,7 @@ public sealed class StoreTests : IDisposable
         Assert.Equal("C:\\old.exe", Assert.Single(Find(new GogStore())).Launch.Target);
         _d.Write("galaxy/GalaxyClient.exe", "");
         _h.Reg(@"HKLM32\SOFTWARE\GOG.com\GalaxyClient\paths", ("client", _d.Folder("galaxy")));
-        Assert.Contains("/gameId=1", Assert.Single(Find(new GogStore())).Launch.Arguments);
+        var both = Assert.Single(Find(new GogStore())); Assert.Equal("C:\\old.exe", both.Launch.Target); Assert.Contains("/gameId=1", both.StoreLaunch!.Arguments); // Galaxy is a choice, not a need
     }
 
     [Fact] public void Ubisoft_ea_and_rockstar()
@@ -164,10 +164,10 @@ public class LibraryTests
         Assert.Empty(GameSearch.Find(again.Games, "oom"));
     }
 
-    [Fact] public void Steam_arguments_go_into_the_link()
+    [Fact] public void Steam_gets_the_users_arguments()
     {
-        var g = new Game("k", "T", [G("steam", "T")], new() { LaunchArguments = "-novid -w 1280" });
-        Assert.Equal("steam://run/7//-novid%20-w%201280/", g.EffectiveLaunch.Target);
+        var g = new Game("k", "T", [new("steam", "7", "T", new(LaunchKind.Executable, "steam.exe", "-applaunch 7"))], new() { LaunchArguments = "-novid -w 1280" });
+        Assert.Equal("-applaunch 7 -novid -w 1280", g.EffectiveLaunch.Arguments);
     }
 
     [Fact] public void Session_tracker()
