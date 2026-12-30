@@ -6,14 +6,17 @@ using Nightglass.Platform.Windows;
 var frames = 0; var answers = 0; double sum = 0;
 var feed = new FrameFeed(m => Console.WriteLine("feed: " + m));
 feed.Arrived += (_, t) => { answers++; frames += t.Length; sum += t.Sum(); };
+Nightglass.Core.Performance.SensorReading? sensors = null; var read = 0;
+feed.Sensed += r => { sensors = r; read++; };
 feed.Watch(Environment.ProcessId);
 var shown = Game.Run(TimeSpan.FromSeconds(12));
+Console.WriteLine($"state {feed.State}, {read} sensor readings, last {sensors}");
 feed.Stop();
 Console.WriteLine($"{shown} frames drawn, {answers} answers with {frames} frames, {(sum > 0 ? frames * 1000 / sum : 0):0.0} frames per second");
 var system = new SystemControls(new AppPaths(Path.Combine(Path.GetTempPath(), "nightglass-check")), Console.WriteLine);
 await Task.Delay(1100);
 Console.WriteLine(system.Sample());
-return frames > shown / 2 ? 0 : 1;
+return frames > shown / 2 && read > 0 && (args is not ["driver"] || sensors is { Driver: true }) ? 0 : 1;
 
 /// <summary>A window with a DXGI swap chain on Windows' software renderer, so it works without a graphics card.</summary>
 static unsafe class Game

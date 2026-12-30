@@ -26,7 +26,14 @@ jobs:
           sc.exe start NightglassCheck
           Start-Sleep 3
           & artifacts\check\Nightglass.Windows.Check.exe; $code = $LASTEXITCODE
+          Write-Host "--- with the temperature driver"
+          & artifacts\app\Nightglass.Setup.exe sensor-driver | Out-Host; "setup: $LASTEXITCODE"
+          Get-Service PawnIO -ErrorAction SilentlyContinue | Format-Table Name, Status
+          & artifacts\check\Nightglass.Windows.Check.exe driver | Out-Host; if ($LASTEXITCODE) { $code = 1 }
+          & artifacts\app\Nightglass.Setup.exe sensor-driver remove | Out-Host; "remove: $LASTEXITCODE"
+          Get-Service PawnIO -ErrorAction SilentlyContinue | Format-Table Name, Status
           Get-Process PresentMon, Nightglass.Sensors -ErrorAction SilentlyContinue | Format-Table Name, Id, SessionId
-          Get-Content C:\ProgramData\Nightglass\logs\watchdog*.log | Select-Object -Last 40
+          Get-ChildItem C:\ProgramData\Nightglass\logs
+          Get-Content C:\ProgramData\Nightglass\logs\watchdog*.log | Select-Object -Last 60
           sc.exe stop NightglassCheck
           exit $code
