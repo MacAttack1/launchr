@@ -9,4 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Nightglass.Platform.Windows/Nightglass.Platform.Windows.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="sounds/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -48,7 +48,8 @@ Send back `%LOCALAPPDATA%\Nightglass\logs` and `C:\ProgramData\Nightglass\logs` 
 5. Turn the overlay off: `PresentMon.exe` leaves Task Manager.
 6. Put a MangoHud.conf in `%APPDATA%\MangoHud` and choose "My MangoHud.conf".
 7. Settings, Appearance, Theme: try each one. With each console theme, start a game from Home, open Settings and come back, only with the controller. Note where the movement is not smooth. PS2: turn the ring in Settings all the way round, change the volume. Make one with an own picture, share it to a USB stick, delete it, import it.
-8. Download a Steam game: the bar goes through preparing, downloading and installing, and the artwork stays afterwards.
+8. Music: it fades in after start, stops when a game starts, comes back afterwards, and stops in Desktop Mode. Import a sound pack and an MP3. Unplug headphones while it plays.
+9. Download a Steam game: the bar goes through preparing, downloading and installing, and the artwork stays afterwards.
 
 ## Downloads (0.3.0)
 1. Steam signed in: press Install on a small free game. No Steam window appears, and Downloads shows progress within three minutes.

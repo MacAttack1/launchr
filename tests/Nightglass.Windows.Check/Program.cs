@@ -4,6 +4,25 @@ using Nightglass.Platform.Windows;
 
 // Runs on a real Windows with the service installed: draws like a game, and asks the service how fast it draws.
 if (args is ["draw"]) return Game.Run(TimeSpan.FromSeconds(60)) > 0 ? 0 : 1;
+if (args is ["sounds"])
+{
+    // The decoders of this Windows, with a tone of 440 Hz in every kind of file.
+    var bad = 0;
+    foreach (var file in Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "sounds")).Order())
+        try
+        {
+            var (samples, rate, channels) = SoundFile.ReadAll(file, 10);
+            var turns = 0; for (var i = rate / 4 * channels; i < Math.Min(samples.Length, rate / 4 * 5 * channels); i += channels) if (samples[i - channels] < 0 && samples[i] >= 0) turns++;
+            var seconds = (double)samples.Length / channels / rate; var pitch = turns; // in one second from the middle
+            using var again = new SoundFile(file); var some = new short[1000]; var first = again.Read(some); while (again.Read(some) > 0) { } again.Rewind();
+            var good = seconds is > 1.4 and < 1.7 && pitch is > 430 and < 450 && again.Read(some) == first; if (!good) bad++;
+            Console.WriteLine($"{Path.GetFileName(file)}: {seconds:0.00} s, {rate} Hz, {channels} channels, tone {pitch:0} Hz, {(good ? "good" : "WRONG")}");
+        }
+        catch (IOException e) { bad++; Console.WriteLine($"{Path.GetFileName(file)}: {e.Message}"); }
+    using var player = new MusicPlayer(m => Console.WriteLine("player: " + m));
+    player.Play(new(Nightglass.Core.Themes.Tune.Depths, null, .7)); Thread.Sleep(5000); player.Play(null); Thread.Sleep(1500);
+    return bad == 0 ? 0 : 1;
+}
 var frames = 0; var answers = 0; double sum = 0;
 var feed = new FrameFeed(m => Console.WriteLine("feed: " + m));
 feed.Arrived += (_, t) => { answers++; frames += t.Length; sum += t.Sum(); };

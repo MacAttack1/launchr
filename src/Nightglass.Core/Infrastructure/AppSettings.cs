@@ -30,6 +30,13 @@ public sealed class AppSettings
     /// <summary>The version whose changes were last shown.</summary>
     public string? SeenVersion { get; set; }
     public bool Sounds { get; set; } = true;
+    /// <summary>Music in the menus, for themes that have any.</summary>
+    public bool Music { get; set; } = true;
+    public int MusicVolume { get; set; } = 70;
+    /// <summary>Music chosen for a theme instead of its own: "None", the name of a piece, or "file:" and a name in the music folder.</summary>
+    public Dictionary<string, string> ThemeMusic { get; set; } = [];
+    /// <summary>The name of the sound pack that a theme uses.</summary>
+    public Dictionary<string, string> ThemeSounds { get; set; } = [];
     /// <summary>The drive for new downloads, or null for the one Windows is on.</summary>
     public string? DownloadDrive { get; set; }
     public bool DownloadWhilePlaying { get; set; }

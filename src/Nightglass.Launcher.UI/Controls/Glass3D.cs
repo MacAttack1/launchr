@@ -101,12 +101,12 @@ public sealed class BlockRing : Control
 
     public void Show(IEnumerable<string> signs, int at) { _signs = [.. signs.Select(Icon.Shape)]; _goal = _at = at; if (!Motion.Still) _at = at - 1.2; Wake(); InvalidateVisual(); }
     public void Turn(int steps) { _goal += steps; if (Motion.Still) _at = _goal; Wake(); InvalidateVisual(); }
-    public void Wake() { _woken = Environment.TickCount64; if (Motion.Still || _timer.IsEnabled || TopLevel.GetTopLevel(this) is null) return; _last = _woken; _timer.Start(); }
+    public void Wake() { _woken = Environment.TickCount64; if (Motion.Still || _timer.IsEnabled || TopLevel.GetTopLevel(this) is null) return; _last = _woken; _timer.Interval = TimeSpan.FromMilliseconds(Motion.Thrifty ? 40 : 16); _timer.Start(); }
 
     void Move()
     {
         var now = Environment.TickCount64;
-        if (Motion.Still || now - _woken > 45000) { _timer.Stop(); return; } // a device that lies on the table saves its power
+        if (Motion.Still || Motion.OnBattery && now - _woken > 45000) { _timer.Stop(); return; } // a device that lies on the table saves its power
         var dt = (now - _last) / 1000.0; _last = now;
         _time += dt;
         _at += (_goal - _at) * (1 - Math.Exp(-dt * 9));

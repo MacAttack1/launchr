@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Nightglass.Contracts;
+using Nightglass.Core.Music;
 using Nightglass.Core.Library;
 using Nightglass.Launcher.UI.Controls;
 namespace Nightglass.Launcher.UI.Screens;

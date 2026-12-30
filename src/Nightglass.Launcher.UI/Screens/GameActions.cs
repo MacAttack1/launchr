@@ -25,11 +25,13 @@ public sealed class LauncherState
         ShareFolders = ReadShareFolders;
         Art = new(services.Info.Http, services.Paths.ArtCache, () => services.Settings.DownloadArtwork, services.Log);
         services.Downloads.Changed += list => Dispatcher.UIThread.Post(() => { if (list) Raise(); DownloadMoved?.Invoke(); });
-        services.Downloads.Finished += i => Dispatcher.UIThread.Post(async () => { Tell(T("{0} is ready to play", i.Title)); await RefreshAsync(); });
-        services.Downloads.Failed += i => Dispatcher.UIThread.Post(() => Tell(T("{0} could not be downloaded. Downloads shows why.", i.Title)));
+        services.Downloads.Finished += i => Dispatcher.UIThread.Post(async () => { if (!Busy) Sounds.Play(Core.Music.Cue.Done); Tell(T("{0} is ready to play", i.Title)); await RefreshAsync(); });
+        services.Downloads.Failed += i => Dispatcher.UIThread.Post(() => TellFailed(T("{0} could not be downloaded. Downloads shows why.", i.Title)));
     }
     public LauncherServices S => services;
     public ArtLoader Art { get; }
+    public Core.Music.MusicChoice Music => field ??= new(services.Settings, services.Paths.Music);
+    public Core.Music.SoundPacks Packs => field ??= new(services.Settings, services.Paths.Sounds, Music);
     public (string Key, string Title)? Running { get; private set; }
     public OperatingMode Mode { get; private set; } = OperatingMode.Gaming;
     /// <summary>Kept here because a language change rebuilds the screens.</summary>
@@ -61,6 +63,7 @@ public sealed class LauncherState
         return all;
     }
 
+    void TellFailed(string text) { if (!Busy) Sounds.Play(Core.Music.Cue.Fail); Tell(text); }
     public void Tell(string text) => Notice?.Invoke(text);
     public void Raise() => Changed?.Invoke();
 
@@ -218,7 +221,7 @@ public sealed class LauncherState
                 _ = RefreshAsync(); // a store may have installed or updated something
                 break;
             case ModeChanged m: Mode = m.Mode; break;
-            case RequestFailed f: if (Running is null) { Settle(); EndOverride(); } Tell(f.Message); break;
+            case RequestFailed f: if (Running is null) { Settle(); EndOverride(); } TellFailed(f.Message); break;
             default: return;
         }
         Raise();

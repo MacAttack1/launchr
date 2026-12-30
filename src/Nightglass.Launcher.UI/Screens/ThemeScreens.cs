@@ -194,6 +194,7 @@ public sealed class ThemeEditor : Screen
         Row("picture", "image", T("Own picture"), picture is null or "" ? T("None") : _picture is null ? T("Yes") : Path.GetFileName(picture), PickPicture);
         Row("home", "house", T("Behind the games on Home"), _now.SceneOnHome ? T("The theme's background") : T("The game's picture"), () => Set(_now with { SceneOnHome = !_now.SceneOnHome }));
         Row("tiles", "layers", T("Games on Home"), _now.Tiles == TileShape.Square ? T("Square") : T("Tall"), () => Set(_now with { Tiles = _now.Tiles == TileShape.Square ? TileShape.Tall : TileShape.Square }));
+        Row("music", "music", T("Menu music"), MusicRows.Say(_now.Music), () => Host.Push(new PickerDialog(T("Menu music"), Enum.GetValues<Tune>().Select(m => (MusicRows.Say(m), m == _now.Music, (Action)(() => Set(_now with { Music = m })))))));
         ValueRow round = null!;
         round = new ValueRow(T("Round corners"), $"{_now.Corners:P0}", bar: true, icon: "sliders-horizontal") { Tag = "corners", Percent = _now.Corners / 1.5 * 100, Adjust = d => { round.Percent += d; _now = _now with { Corners = Math.Round(round.Percent / 100 * 1.5, 2) }; round.Value = $"{_now.Corners:P0}"; Apply(); } };
         _rows.Children.Add(round);

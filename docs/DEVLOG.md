@@ -85,3 +85,13 @@
   for how the PS2 menu moves. Nothing was copied from them. The glass blocks and rods are drawn by a small 3D painter of our own.
 - Checked in the UI tests: every layout with a controller only, at 1280x800 and 1920x1080, with and without motion, in German, and
   with an empty library. Not checked: how smooth the turning is on a real graphics card.
+
+## 2026-12-30, version 0.6.0
+- Reported from a virtual machine: the console themes do not move. Cause: with software drawing all motion was switched off, although
+  Reduce motion said Off. Now only Reduce motion does that. Software drawing gets backgrounds of half the size at up to 25 pictures a
+  second. Measured under Wine at 1920x1080 on this basis: about three quarters of one processor core.
+- Asked for: dashboard music like the consoles. The recordings belong to Sony and Microsoft and this repository is public, so the
+  program makes seven pieces of its own, and own files can be imported. Loudness, spectrum and the seam of each piece are tested; nobody
+  has listened to them during development.
+- Checked under Wine with recorded sound output: music, the start sound before it, and FLAC decoding.
+- Found on the way: Windows' decoders are used from a worker thread, and file patterns like `move.*` find nothing under Wine.

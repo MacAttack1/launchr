@@ -26,6 +26,25 @@ public enum Arrangement
     /// <summary>A glowing ball with the menu around it.</summary>
     Orb
 }
+/// <summary>Quiet music for the menus. None of it is a recording of a console.</summary>
+public enum Tune
+{
+    None,
+    /// <summary>Single notes in a lot of air.</summary>
+    Glimmer,
+    /// <summary>Soft keys that float up and down.</summary>
+    Tide,
+    /// <summary>Slow strings and a harp far away.</summary>
+    Ribbon,
+    /// <summary>A dark, wide room with glass and wind.</summary>
+    Depths,
+    /// <summary>Calm chords over a low beat.</summary>
+    Lounge,
+    /// <summary>Light wood and warm chords.</summary>
+    Sunroom,
+    /// <summary>A machine that hums, with signals.</summary>
+    Reactor
+}
 public enum Lettering { Nightglass, Plain, Technical }
 
 /// <summary>
@@ -55,6 +74,7 @@ public sealed record Theme
     public TileShape Tiles { get; init; }
     public Lettering Font { get; init; }
     public Arrangement Layout { get; init; }
+    public Tune Music { get; init; }
     /// <summary>True to keep the theme's background on Home, false to show the chosen game's picture there.</summary>
     public bool SceneOnHome { get; init; }
 
@@ -78,7 +98,7 @@ public sealed record Theme
             Background = Colour(Background, d.Background), Top = Colour(Top, Colour(Background, d.Background)), Glow = Colour(Glow, Colour(Surface, d.Glow)), Surface = Colour(Surface, d.Surface),
             Accent = Colour(Accent, d.Accent), Text = Colour(Text, d.Text), Quiet = Colour(Quiet, Colour(Text, d.Quiet)),
             Corners = double.IsFinite(Corners) ? Math.Clamp(Corners, 0, 1.5) : 1,
-            Scene = Enum.IsDefined(Scene) ? Scene : Scene.Stars, Tiles = Enum.IsDefined(Tiles) ? Tiles : TileShape.Tall, Font = Enum.IsDefined(Font) ? Font : Lettering.Nightglass, Layout = Enum.IsDefined(Layout) ? Layout : Arrangement.Nightglass,
+            Scene = Enum.IsDefined(Scene) ? Scene : Scene.Stars, Tiles = Enum.IsDefined(Tiles) ? Tiles : TileShape.Tall, Font = Enum.IsDefined(Font) ? Font : Lettering.Nightglass, Layout = Enum.IsDefined(Layout) ? Layout : Arrangement.Nightglass, Music = Enum.IsDefined(Music) ? Music : Tune.None,
         };
         var (back, surface) = (Rgb.Parse(t.Background)!.Value, Rgb.Parse(t.Surface)!.Value);
         double Worst(string text) => Math.Min(Rgb.Parse(text)!.Value.Contrast(back), Rgb.Parse(text)!.Value.Contrast(surface));
@@ -132,13 +152,13 @@ public static class BuiltInThemes
     /// </summary>
     public static readonly IReadOnlyList<Theme> Consoles =
     [
-        new() { Id = "PS5", Layout = Arrangement.Strip, Name = "PS5 style", Background = "#0A0D14", Top = "#151C2B", Glow = "#2B4C8C", Surface = "#232A38", Accent = "#F2F5FA", Text = "#FFFFFF", Quiet = "#AEB6C6", Scene = Scene.Drift, Corners = 1.1, Tiles = TileShape.Square, Font = Lettering.Plain },
-        new() { Id = "PS4", Layout = Arrangement.Shelf, Name = "PS4 style", Background = "#06265E", Top = "#0F56B0", Glow = "#2E8BE6", Surface = "#17468F", Accent = "#8FD6FF", Text = "#FFFFFF", Quiet = "#C3D8F5", Scene = Scene.Waves, Corners = .2, Tiles = TileShape.Square, Font = Lettering.Plain, SceneOnHome = true },
-        new() { Id = "PS3", Layout = Arrangement.Cross, Name = "PS3 style", Background = "#1B1426", Top = "#3C2B55", Glow = "#8E6CB8", Surface = "#3A2C50", Accent = "#EADCFF", Text = "#FFFFFF", Quiet = "#CBBEDD", Scene = Scene.Silk, Corners = .5, Tiles = TileShape.Tall, Font = Lettering.Plain, SceneOnHome = true },
-        new() { Id = "PS2", Layout = Arrangement.Blocks, Name = "PS2 style", Background = "#0C0A1C", Top = "#2A2250", Glow = "#6A5AA8", Surface = "#241E48", Accent = "#6FD0FF", Text = "#F0F0FA", Quiet = "#B0ACCE", Scene = Scene.Rods, Corners = 0, Tiles = TileShape.Tall, Font = Lettering.Technical, SceneOnHome = true },
-        new() { Id = "XboxSeries", Layout = Arrangement.Mosaic, Name = "Xbox Series style", Background = "#0E1110", Top = "#171C19", Glow = "#107C10", Surface = "#272D2A", Accent = "#3FD13F", Text = "#FFFFFF", Quiet = "#B3BDB7", Scene = Scene.Tiles, Corners = .45, Tiles = TileShape.Square, Font = Lettering.Plain },
-        new() { Id = "Xbox360", Layout = Arrangement.Blades, Name = "Xbox 360 style", Background = "#E6EAE3", Top = "#FAFBF8", Glow = "#A9D65A", Surface = "#CBD3C6", Accent = "#3E7D0E", Text = "#1B2117", Quiet = "#48523F", Scene = Scene.Blades, Corners = .7, Tiles = TileShape.Tall, Font = Lettering.Plain, SceneOnHome = true },
-        new() { Id = "XboxFirst", Layout = Arrangement.Orb, Name = "First Xbox style", Background = "#020702", Top = "#061206", Glow = "#4FA80F", Surface = "#12300F", Accent = "#B6F23A", Text = "#EFFFE0", Quiet = "#A3C68C", Scene = Scene.Core, Corners = .3, Tiles = TileShape.Tall, Font = Lettering.Technical, SceneOnHome = true },
+        new() { Id = "PS5", Layout = Arrangement.Strip, Music = Tune.Glimmer, Name = "PS5 style", Background = "#0A0D14", Top = "#151C2B", Glow = "#2B4C8C", Surface = "#232A38", Accent = "#F2F5FA", Text = "#FFFFFF", Quiet = "#AEB6C6", Scene = Scene.Drift, Corners = 1.1, Tiles = TileShape.Square, Font = Lettering.Plain },
+        new() { Id = "PS4", Layout = Arrangement.Shelf, Music = Tune.Tide, Name = "PS4 style", Background = "#06265E", Top = "#0F56B0", Glow = "#2E8BE6", Surface = "#17468F", Accent = "#8FD6FF", Text = "#FFFFFF", Quiet = "#C3D8F5", Scene = Scene.Waves, Corners = .2, Tiles = TileShape.Square, Font = Lettering.Plain, SceneOnHome = true },
+        new() { Id = "PS3", Layout = Arrangement.Cross, Music = Tune.Ribbon, Name = "PS3 style", Background = "#1B1426", Top = "#3C2B55", Glow = "#8E6CB8", Surface = "#3A2C50", Accent = "#EADCFF", Text = "#FFFFFF", Quiet = "#CBBEDD", Scene = Scene.Silk, Corners = .5, Tiles = TileShape.Tall, Font = Lettering.Plain, SceneOnHome = true },
+        new() { Id = "PS2", Layout = Arrangement.Blocks, Music = Tune.Depths, Name = "PS2 style", Background = "#0C0A1C", Top = "#2A2250", Glow = "#6A5AA8", Surface = "#241E48", Accent = "#6FD0FF", Text = "#F0F0FA", Quiet = "#B0ACCE", Scene = Scene.Rods, Corners = 0, Tiles = TileShape.Tall, Font = Lettering.Technical, SceneOnHome = true },
+        new() { Id = "XboxSeries", Layout = Arrangement.Mosaic, Music = Tune.Lounge, Name = "Xbox Series style", Background = "#0E1110", Top = "#171C19", Glow = "#107C10", Surface = "#272D2A", Accent = "#3FD13F", Text = "#FFFFFF", Quiet = "#B3BDB7", Scene = Scene.Tiles, Corners = .45, Tiles = TileShape.Square, Font = Lettering.Plain },
+        new() { Id = "Xbox360", Layout = Arrangement.Blades, Music = Tune.Sunroom, Name = "Xbox 360 style", Background = "#E6EAE3", Top = "#FAFBF8", Glow = "#A9D65A", Surface = "#CBD3C6", Accent = "#3E7D0E", Text = "#1B2117", Quiet = "#48523F", Scene = Scene.Blades, Corners = .7, Tiles = TileShape.Tall, Font = Lettering.Plain, SceneOnHome = true },
+        new() { Id = "XboxFirst", Layout = Arrangement.Orb, Music = Tune.Reactor, Name = "First Xbox style", Background = "#020702", Top = "#061206", Glow = "#4FA80F", Surface = "#12300F", Accent = "#B6F23A", Text = "#EFFFE0", Quiet = "#A3C68C", Scene = Scene.Core, Corners = .3, Tiles = TileShape.Tall, Font = Lettering.Technical, SceneOnHome = true },
     ];
     public static IEnumerable<Theme> All => Colours.Concat(Consoles);
 }

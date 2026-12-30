@@ -2,6 +2,13 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.6.0
+- Fixed: nothing moved on devices without a graphics driver, such as virtual machines. Everything moves there now, too, drawn in a way that spares the processor.
+- The console themes move more, and do not stop after a while when the device is plugged in. Pages come in the way each console shows them, and specks of light float over the game's picture in the PS5 theme.
+- Menu music: seven quiet pieces written for Nightglass, one in the mood of each console. It fades out for games, stores and the desktop. Volume and choice are in Settings, Sound and screen.
+- Your own music and sounds: choose a music file for a theme, or import a pack of sounds for moving, choosing, going back, starting and more. See docs/SOUNDS.md.
+- New sounds when a download is ready or has failed.
+
 ## 0.5.0
 - The console themes now change the whole launcher, not only its colours. Each has its own Home, its own way to move around and its own top bar.
 - PS5: a small row of games at the top with the chosen game filling the screen. PS4: large squares, with the functions above them and the game below.

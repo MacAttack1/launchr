@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Nightglass.Contracts;
+using Nightglass.Core.Music;
 using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Library;
 using Nightglass.Core.Updates;
@@ -23,14 +24,14 @@ public sealed class MainWindow : Window
     /// <summary>The performance overlay, while it is on.</summary>
     public PerformanceWindow? Performance => _performance;
 
-    /// <param name="still">True when drawing has no GPU: moving pictures would only stutter.</param>
-    public MainWindow(LauncherServices services, bool still = false)
+    /// <param name="thrifty">True when drawing has no GPU.</param>
+    public MainWindow(LauncherServices services, bool thrifty = false)
     {
-        _alwaysStill = still;
+        Motion.Thrifty = thrifty;
         _state = new(services);
         Title = Product.Name;
         SystemDecorations = SystemDecorations.None; WindowState = WindowState.FullScreen; ShowInTaskbar = false; CanResize = false;
-        Motion.Still = still || services.Settings.ReduceMotion;
+        Motion.Still = services.Settings.ReduceMotion;
         Classes.Set("still", Motion.Still);
         L.Use(services.Settings.Language);
         Sky.Use(services.Themes.Find(services.Settings.Sky) ?? Core.Themes.BuiltInThemes.Colours[0]);
@@ -55,6 +56,15 @@ public sealed class MainWindow : Window
         _look.Tick += (_, _) => { if (IsActive && _state.Mode == OperatingMode.Gaming && _state.Running is null && _host.Top is Frame or GameScreen) _ = _state.RefreshQuietlyAsync(); };
         Opened += (_, _) => _look.Start();
         Sounds.On = services.Settings.Sounds;
+        Sounds.Use(_state.Packs.FolderOf(Sky.Current.Theme)); Sky.Changed += () => Sounds.Use(_state.Packs.FolderOf(Sky.Current.Theme));
+        Opened += (_, _) => Sounds.Play(Core.Music.Cue.Start);
+        // Music follows what is in front. A short wait, because one window goes before the next one comes.
+        _hear.Tick += (_, _) => { _hear.Stop(); Hear(); };
+        void Listen() { _hear.Stop(); _hear.Start(); }
+        Activated += (_, _) => { Listen(); _backdrop.Wake(); }; Deactivated += (_, _) => Listen(); Opened += (_, _) => Listen();
+        PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) Listen(); };
+        _quick.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty || e.Property == IsActiveProperty) Listen(); };
+        _state.Changed += () => Dispatcher.UIThread.Post(Listen); _host.Changed += Listen; Sky.Changed += Listen;
         _state.Launching += g => { Sounds.Play(Cue.Open); _host.Push(new LaunchScreen(_state, g)); StartWatch(g); };
         _state.Relabelled += () => { var page = _frame.Page; _frame = NewFrame(page); _host.ReplaceBottom(_frame); };
         Content = new Panel { Children = { _backdrop, _host } };
@@ -65,7 +75,15 @@ public sealed class MainWindow : Window
         Closing += (_, e) => { if (e.CloseReason == WindowCloseReason.WindowClosing) e.Cancel = true; }; // Alt+F4 must not remove the shell
     }
 
-    readonly bool _alwaysStill;
+    readonly DispatcherTimer _hear = new() { Interval = TimeSpan.FromMilliseconds(180) };
+    /// <summary>The menus have music while they are in front, and never over a game, a store or the desktop.</summary>
+    void Hear()
+    {
+        if (MenuMusic.Left is { TotalMilliseconds: > 0 } wait && MenuMusic.Wish is null) { DispatcherTimer.RunOnce(Hear, wait + TimeSpan.FromMilliseconds(50)); return; }
+        MenuMusic.Want(_state.Mode == OperatingMode.Gaming && !_state.Busy && IsVisible && (IsActive || _quick.IsActive) && _host.Top is not (StoreScreen or LaunchScreen) ? _state.Music.Wish(Sky.Current.Theme) : null);
+        if (_state.Busy || !IsVisible || _state.Mode != OperatingMode.Gaming) Sounds.Hush?.Invoke();
+    }
+
     Frame NewFrame(int page = 0) => new(_state, page);
     public LauncherState State => _state;
     public ScreenHost Host => _host;
@@ -190,7 +208,7 @@ public sealed class MainWindow : Window
         var wanted = _state.S.Settings.ShowPerformanceOverlay;
         if (wanted && _performance is null) { _performance = new(_state); _performance.Show(); }
         else if (!wanted && _performance is { } p) { _performance = null; p.Close(); }
-        Motion.Still = _alwaysStill || _state.S.Settings.ReduceMotion;
+        Motion.Still = _state.S.Settings.ReduceMotion;
         Classes.Set("still", Motion.Still);
     }
 
@@ -345,9 +363,25 @@ public sealed class Frame : Screen
     }
     void Behind() { if (_index == Home) _home.ShowBehind(); else _state.ShowBehind(null, _index == Settings && _layout == Core.Themes.Arrangement.Blocks ? View.Sky : View.Calm); }
 
+    DispatcherTimer? _coming;
+    /// <summary>How a page comes in: each arrangement in its own way.</summary>
+    void Come(int from)
+    {
+        if (Motion.Still || from == _index) return;
+        var (x, y, small, time) = _layout switch
+        {
+            Core.Themes.Arrangement.Blades => (_index > from ? 420.0 : -420, 0.0, 0.0, 330), Core.Themes.Arrangement.Shelf => (140, 0, 0, 260), Core.Themes.Arrangement.Cross => (_index > from ? 70 : -70, 0, 0, 240),
+            Core.Themes.Arrangement.Blocks => (0, 0, .10, 420), Core.Themes.Arrangement.Orb => (0, 0, .16, 340), _ => (0, 36, 0, 220)
+        };
+        _body.RenderTransformOrigin = RelativePoint.Center;
+        Motion.Run(100, 0, time, v => { var k = v / 100; _body.Opacity = 1 - k; _body.RenderTransform = k <= 0 ? null : new MatrixTransform(Matrix.CreateScale(1 - small * k, 1 - small * k) * Matrix.CreateTranslation(x * k, y * k)); }, ref _coming);
+    }
+
     public void Show(int index)
     {
+        var from = _index;
         _index = Math.Clamp(index, 0, _names.Length - 1);
+        Come(from);
         _body.Children.Clear();
         _body.Children.Add(Current);
         Current.OnShown();
@@ -385,6 +419,7 @@ public sealed class Frame : Screen
         TextBlock Label(string s) { var t = Ui.Text(s, "strong"); t.VerticalAlignment = VerticalAlignment.Center; return t; }
         _progress = null;
         if (_state.S.Downloads.Active is { } active) _status.Children.Add(Ui.Line(8, new Icon("download", 22), _progress = Label(Percent(active))));
+        Motion.OnBattery = _state.S.System.Battery is { Charging: false };
         if (_state.S.System.Battery is { } b) _status.Children.Add(Ui.Line(8, new Icon(b.Charging ? "battery-charging" : "battery-medium", 26), Label($"{b.Percent}%")));
         _status.Children.Add(Label(DateTime.Now.ToString("t")));
     }

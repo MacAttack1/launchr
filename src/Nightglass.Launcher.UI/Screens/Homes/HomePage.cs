@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Nightglass.Contracts;
+using Nightglass.Core.Music;
 using Nightglass.Core.Library;
 using Nightglass.Core.Themes;
 using Nightglass.Launcher.UI.Controls;

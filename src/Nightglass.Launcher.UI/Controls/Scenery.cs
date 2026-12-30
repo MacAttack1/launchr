@@ -13,18 +13,20 @@ namespace Nightglass.Launcher.UI.Controls;
 public sealed class Scenery : Control
 {
     static readonly TimeSpan Awake = TimeSpan.FromSeconds(40), Settle = TimeSpan.FromSeconds(5);
-    readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly DispatcherTimer _timer = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly bool _onlyDust;
+    RenderTargetBitmap? _small;
     double _time = 8;
     long _woken = Environment.TickCount64, _last;
 
-    public Scenery() { ClipToBounds = true; _timer.Tick += (_, _) => Move(); }
+    public Scenery(bool onlyDust = false) { _onlyDust = onlyDust; ClipToBounds = true; _timer.Tick += (_, _) => Move(); }
 
     /// <summary>True while a picture lies over all of it.</summary>
     public bool Covered { set { if (_covered == value) return; _covered = value; if (!value) Wake(); } }
     bool _covered;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); Sky.Changed += InvalidateVisual; Wake(); }
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); Sky.Changed -= InvalidateVisual; _timer.Stop(); }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); Sky.Changed -= InvalidateVisual; _timer.Stop(); _small?.Dispose(); _small = null; }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e) { base.OnPropertyChanged(e); if (e.Property == BoundsProperty) InvalidateVisual(); }
 
     public void Wake()
@@ -36,11 +38,25 @@ public sealed class Scenery : Control
     void Move()
     {
         var now = Environment.TickCount64;
+        if (!Motion.OnBattery) _woken = now;
         var rest = (now - _woken - Awake.TotalMilliseconds) / Settle.TotalMilliseconds;
         if (rest >= 1 || _covered || Motion.Still || Sky.Current.Theme.Scene is Scene.Plain || TopLevel.GetTopLevel(this) is not Window { IsActive: true }) { _timer.Stop(); return; }
-        _time += (now - _last) / 1000.0 * (1 - Math.Clamp(rest, 0, 1));
+        _time += Math.Min(.25, (now - _last) / 1000.0) * (1 - Math.Clamp(rest, 0, 1)) * Pace(Sky.Current.Theme.Scene);
         _last = now;
+        if (Motion.Thrifty) DrawSmall();
         InvalidateVisual();
+    }
+    static double Pace(Scene s) => s switch { Scene.Silk => 2.4, Scene.Waves => 2, Scene.Rods => 2, Scene.Core => 2, Scene.Blades => 2.4, Scene.Tiles => 2, Scene.Drift => 1.8, _ => 1.2 };
+
+    /// <summary>Without a graphics card a picture of half the size is drawn and enlarged, and only as often as leaves the processor most of its time.</summary>
+    void DrawSmall()
+    {
+        if (Bounds is not { Width: >= 2, Height: >= 2 } b) return;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var size = new PixelSize((int)(b.Width / 2), (int)(b.Height / 2));
+        if (_small?.PixelSize != size) { _small?.Dispose(); _small = new(size); }
+        using (var c = _small.CreateDrawingContext(true)) Draw(c, size.Width, size.Height, Sky.Current, _time, _onlyDust, parts: 1);
+        _timer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(clock.Elapsed.TotalMilliseconds * 3, 40, 250));
     }
 
     static Color A(Color c, double alpha) => Color.FromArgb((byte)(255 * Math.Clamp(alpha, 0, 1)), c.R, c.G, c.B);
@@ -49,7 +65,12 @@ public sealed class Scenery : Control
     static RadialGradientBrush Round(params (Color, double)[] stops) { var b = new RadialGradientBrush(); foreach (var (c, at) in stops) b.GradientStops.Add(new(c, at)); return b; }
     static StreamGeometry Shape(IEnumerable<Point> points, bool filled) { var g = new StreamGeometry(); using var d = g.Open(); var first = true; foreach (var p in points) { if (first) d.BeginFigure(p, filled); else d.LineTo(p); first = false; } d.EndFigure(filled); return g; }
 
-    public override void Render(DrawingContext c) { if (Bounds is { Width: >= 1, Height: >= 1 } b) Draw(c, b.Width, b.Height, Sky.Current, _time); }
+    public override void Render(DrawingContext c) 
+    {
+        if (Bounds is not { Width: >= 1, Height: >= 1 } b) return;
+        if (Motion.Thrifty && _timer.IsEnabled && _small is { } s) { c.DrawImage(s, new(0, 0, s.Size.Width, s.Size.Height), new(0, 0, b.Width, b.Height)); return; }
+        Draw(c, b.Width, b.Height, Sky.Current, _time, _onlyDust);
+    }
 
     static readonly Dictionary<Theme, Bitmap> Previews = [];
     /// <summary>The theme in small: its background with a few tiles and its accent on it.</summary>
@@ -123,10 +144,10 @@ public sealed class Scenery : Control
         }
     }
 
-    static void Draw(DrawingContext c, double w, double h, Sky s, double t)
+    static void Draw(DrawingContext c, double w, double h, Sky s, double t, bool onlyDust = false, double? parts = null)
     {
-        c.FillRectangle(Line(0, 0, 0, 1, (s.High, 0), (s.Deep, .55), (s.Deep, 1)), new(0, 0, w, h));
-        if (s.Picture is { } picture)
+        if (!onlyDust) c.FillRectangle(Line(0, 0, 0, 1, (s.High, 0), (s.Deep, .55), (s.Deep, 1)), new(0, 0, w, h));
+        if (s.Picture is { } picture && !onlyDust)
         {
             var scale = Math.Max(w / picture.Size.Width, h / picture.Size.Height);
             var (pw, ph) = (picture.Size.Width * scale, picture.Size.Height * scale);
@@ -137,7 +158,7 @@ public sealed class Scenery : Control
         var random = new Random(41);
         double R(double a, double b) => a + random.NextDouble() * (b - a);
         // A picture for a small preview has fewer parts, or it would be only noise.
-        var many = w > 500 ? 1.0 : .35;
+        var many = parts ?? (w > 500 ? 1.0 : .35);
         var white = s.Light ? Mix(s.Horizon, s.Deep, .2) : Colors.White;
         switch (s.Theme.Scene)
         {
@@ -183,8 +204,8 @@ public sealed class Scenery : Control
 
             case Scene.Drift: // dust in a beam of light
             {
-                Glow(w * .82, h * .2, w * .75, h * .8, .5); Glow(w * .1, h * .95, w * .5, h * .5, .22);
-                using (c.PushTransform(Matrix.CreateRotation(-.42) * Matrix.CreateTranslation(w * .35, h * .75)))
+                if (!onlyDust) { Glow(w * .82, h * .2, w * .75, h * .8, .5); Glow(w * .1, h * .95, w * .5, h * .5, .22); }
+                if (!onlyDust) using (c.PushTransform(Matrix.CreateRotation(-.42) * Matrix.CreateTranslation(w * .35, h * .75)))
                     for (var i = 0; i < 3; i++) c.FillRectangle(Line(0, 0, 0, 1, (A(white, 0), 0), (A(white, .045), .5), (A(white, 0), 1)), new(-w * .6, h * (-.32 + i * .19), w * 1.9, h * R(.12, .26)));
                 var warm = Color.Parse("#FFD9A0");
                 for (var i = 0; i < 150 * many; i++)
@@ -235,7 +256,7 @@ public sealed class Scenery : Control
             case Scene.Core: // a glowing ball in a dark machine
             {
                 var (x, y, r) = (w * (s.Theme.Layout == Arrangement.Orb ? .27 : .76), h * .50, h * .27);
-                Glow(x, y, w * .55, h * .85, .5);
+                Glow(x, y, w * .55, h * .85, .5 + .14 * Math.Sin(t * .8)); // it breathes
                 for (var i = 0; i < 9; i++)
                 {
                     var ring = r * (1.18 + i * .19);
@@ -245,7 +266,7 @@ public sealed class Scenery : Control
                     var g = new StreamGeometry(); using (var d = g.Open()) { d.BeginFigure(On(from), false); d.ArcTo(On(from + sweep), new(ring, ring), 0, sweep > 180, SweepDirection.Clockwise); d.EndFigure(false); }
                     c.DrawGeometry(null, new Pen(new SolidColorBrush(A(s.Horizon, .38 - i * .035)), h * R(.003, .016), lineCap: PenLineCap.Flat), g);
                 }
-                c.DrawEllipse(Round((Mix(s.Lamp, Colors.White, .45), 0), (Mix(s.Lamp, s.Horizon, .5), .35), (Mix(s.Horizon, s.Deep, .55), .78), (Mix(s.Horizon, s.Deep, .2), 1)), null, new(x, y), r, r);
+                c.DrawEllipse(Round((Mix(s.Lamp, Colors.White, .45), 0), (Mix(s.Lamp, s.Horizon, .5), .35 + .06 * Math.Sin(t * .8)), (Mix(s.Horizon, s.Deep, .55), .78), (Mix(s.Horizon, s.Deep, .2), 1)), null, new(x, y), r, r);
                 using (c.PushClip(new RoundedRect(new Rect(x - r, y - r, r * 2, r * 2), r)))
                     for (var i = 0; i < 7; i++) { var a = t * .12 + i * .9; c.DrawEllipse(null, new Pen(new SolidColorBrush(A(s.Lamp, .28)), h * .003), new(x, y), r * Math.Abs(Math.Cos(a)), r); }
                 break;
@@ -256,7 +277,7 @@ public sealed class Scenery : Control
                 for (var i = 0; i < 5; i++)
                 {
                     var r = h * (1.5 + i * .11);
-                    var x = w * (.70 + i * .085) + Math.Sin(t * .12 + i * .8) * w * .012 + r;
+                    var x = w * (.70 + i * .085) + Math.Sin(t * .16 + i * .8) * w * .022 + r;
                     c.DrawEllipse(new SolidColorBrush(A(i % 2 == 0 ? Colors.White : s.Horizon, s.Light ? .34 : .08)), new Pen(new SolidColorBrush(A(s.Horizon, .5)), Math.Max(.6, h / 700)), new(x, h * .52), r, r);
                 }
                 c.FillRectangle(Line(0, 0, 0, 1, (A(Colors.White, s.Light ? .5 : .06), 0), (A(Colors.White, 0), 1)), new(0, 0, w, h * .34));
@@ -281,10 +302,10 @@ public sealed class Scenery : Control
                 var space = new Glass3D(c, new(x, y), h * .44);
                 var ice = Mix(s.Lamp, Color.Parse("#1E8C9C"), .55);
                 var hour = DateTime.Now.Hour % 12;
-                foreach (var i in Enumerable.Range(0, 12).OrderByDescending(i => Math.Sin(i * Math.PI / 6 + t * .03) * Math.Sin(-1)))
+                foreach (var i in Enumerable.Range(0, 12).OrderByDescending(i => Math.Sin(i * Math.PI / 6 + t * .05) * Math.Sin(-1)))
                 {
-                    var angle = i * Math.PI / 6 - Math.PI / 2 + t * .03;
-                    space.Rod(angle, .40, .92 + (i == hour ? .12 : 0), .075, t * .12 + i, .72, i == hour ? s.Lamp : Mix(ice, s.Horizon, .22 + .2 * Math.Sin(i * 2.1)), i == hour ? .9 : .15);
+                    var angle = i * Math.PI / 6 - Math.PI / 2 + t * .05;
+                    space.Rod(angle, .40, .92 + (i == hour ? .12 : 0), .075, t * .24 + i, .72, i == hour ? s.Lamp : Mix(ice, s.Horizon, .22 + .2 * Math.Sin(i * 2.1)), i == hour ? .9 : .15);
                 }
                 for (var i = 0; i < 7; i++)
                 {

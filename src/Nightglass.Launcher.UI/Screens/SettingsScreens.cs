@@ -141,7 +141,9 @@ public sealed class SettingsScreen : Screen
         Pick("search", T("Interface size"), () => $"{S.InterfaceScale:P0}", () => Host.Push(new PickerDialog(T("Interface size"), new[] { 0.85, 1, 1.15, 1.3 }.Select(v => ($"{v:P0}", Math.Abs(v - S.InterfaceScale) < .01, (Action)(() => { S.InterfaceScale = v; _state.S.SaveSettings(); Open(_group); _state.Tell(T("The new size is used the next time Gaming Mode starts.")); })))))),
         Toggle("activity", T("Reduce motion"), () => S.ReduceMotion, v => S.ReduceMotion = v),
     ];
-    Control?[] SoundAndScreen() => [ControlRows.Volume(_state), ControlRows.Brightness(_state), ControlRows.Display(_state, Host), Toggle("bell", T("Interface sounds"), () => S.Sounds, v => Sounds.On = S.Sounds = v)];
+    Control?[] SoundAndScreen() => [ControlRows.Volume(_state), ControlRows.Brightness(_state), ControlRows.Display(_state, Host), Toggle("bell", T("Interface sounds"), () => S.Sounds, v => Sounds.On = S.Sounds = v),
+        MusicRows.Loudness(_state), Pick("music", T("Music for this theme"), () => MusicRows.Chosen(_state), () => MusicRows.Choose(_state, Host, () => Open(_group))),
+        Pick("bell", T("Sounds for this theme"), () => _state.Packs.NameOf(Sky.Current.Theme) ?? "Nightglass", () => MusicRows.ChooseSounds(_state, Host, () => Open(_group)))];
     Control?[] Connections() =>
     [
         ControlRows.Network(_state, RadioKind.WiFi, () => Host.Push(new WifiScreen(_state))),

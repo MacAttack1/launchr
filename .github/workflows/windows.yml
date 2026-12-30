@@ -18,6 +18,13 @@ jobs:
         run: |
           deploy/publish.sh
           dotnet publish tests/Nightglass.Windows.Check -c Release -r win-x64 --self-contained true -o artifacts/check --nologo -v quiet
+      - name: Sounds
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+          Start-Service Audiosrv -ErrorAction SilentlyContinue
+          & artifacts\check\Nightglass.Windows.Check.exe sounds
+          exit $LASTEXITCODE
       - name: Measure
         shell: pwsh
         run: |

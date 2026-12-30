@@ -8,6 +8,7 @@ using Nightglass.Core.Downloads;
 using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Library;
 using Nightglass.Core.Modes;
+using Nightglass.Core.Music;
 using Nightglass.Core.Stores;
 using Nightglass.Core.Updates;
 using Nightglass.Launcher.UI;
@@ -55,8 +56,9 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         List<IGameDownloader> downloaders = [epic, gog];
         if (stores.OfType<SteamStore>().FirstOrDefault() is { } steam) downloaders.Add(new SteamDownloads(steam, host, programs, () => window?.State.Busy == true));
         var services = new LauncherServices(new GameLibrary(paths.Library), stores, host, new SystemControls(paths, log.Info), link, new WindowPlatform(), new StoreWindowPlatform(windows), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), new DownloadQueue(paths.Downloads, downloaders, log.Info), [epic, gog], new Nightglass.Core.Themes.ThemeStore(paths.Themes, log.Info), log.Info) { Frames = new FrameFeed(log.Info) };
-        Speaker.Connect();
-        window = new MainWindow(services, still: software);
+        Speaker.Connect(log);
+        MenuMusic.Output = new MusicPlayer(log.Info).Play;
+        window = new MainWindow(services, thrifty: software);
         window.Opened += async (_, _) =>
         {
             // The session host waits for this. Report ready only once something is really on the screen.
@@ -154,11 +156,46 @@ sealed class StoreInstaller(Log log) : IStoreInstaller
 static class Speaker
 {
     [DllImport("winmm", EntryPoint = "PlaySoundW")] static extern bool PlaySound(nint data, nint module, uint flags);
-    public static void Connect()
+    static Dictionary<Cue, nint> _own = [], _pack = [];
+    static (short[] Samples, int Rate, int Channels)? _start;
+    static readonly SingleSound Long = new();
+
+    public static void Connect(Log log)
     {
         // Windows reads the data while it plays, so it must stay at one place in memory for as long as the program runs.
-        var ready = Enum.GetValues<Cue>().ToDictionary(c => c, c => { var w = Sounds.Wave(c); var p = Marshal.AllocHGlobal(w.Length); Marshal.Copy(w, 0, p, w.Length); return p; });
-        Sounds.Output = c => PlaySound(ready[c], 0, 0x1 | 0x2 | 0x4); // asynchronous, no default sound, from memory
+        _own = Enum.GetValues<Cue>().Where(c => c != Cue.Start).ToDictionary(c => c, c => Keep(Sounds.Wave(c)));
+        Sounds.PackChanged = p => Load(p, log);
+        Sounds.Hush = Long.Stop;
+        Sounds.Output = c =>
+        {
+            if (c != Cue.Start) { PlaySound(_pack.TryGetValue(c, out var mine) ? mine : _own[c], 0, 0x1 | 0x2 | 0x4); return; } // asynchronous, no default sound, from memory
+            if (_start is not { } s) return;
+            // On a stream of its own, or the first press of a button would end it.
+            Long.Play(s.Samples, s.Rate, s.Channels);
+            MenuMusic.Wait(TimeSpan.FromSeconds((double)s.Samples.Length / s.Rate / s.Channels));
+        };
+    }
+    static nint Keep(byte[] wave) { var p = Marshal.AllocHGlobal(wave.Length); Marshal.Copy(wave, 0, p, wave.Length); return p; }
+
+    /// <summary>Reads a pack at once: these files are short. One that cannot be read leaves Nightglass's own sound in place.</summary>
+    static void Load(string? pack, Log log)
+    {
+        PlaySound(0, 0, 0); Long.Stop();
+        foreach (var p in _pack.Values) Marshal.FreeHGlobal(p);
+        (_pack, _start) = ([], null);
+        if (pack is null) return;
+        foreach (var cue in Enum.GetValues<Cue>())
+        {
+            if (SoundPacks.File(pack, cue) is not { } file) continue;
+            try
+            {
+                var (samples, rate, channels) = Task.Run(() => SoundFile.ReadAll(file, cue == Cue.Start ? 20 : 4)).GetAwaiter().GetResult(); // Windows' decoders do not work on the thread of a window
+                if (samples.All(s => Math.Abs((int)s) < 8)) { log.Info($"Sound {Path.GetFileName(file)} is silent"); continue; }
+                if (cue == Cue.Start) _start = (samples, rate, channels); else _pack[cue] = Keep(Sounds.File(samples, rate, channels));
+            }
+            catch (IOException e) { log.Error($"Sound {Path.GetFileName(file)}: {e.Message}"); }
+        }
+        log.Info($"Sound pack: {string.Join(", ", _pack.Keys)}{(_start is null ? "" : ", Start")}");
     }
 }
 

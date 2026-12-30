@@ -6,7 +6,12 @@ namespace Nightglass.Launcher.UI.Controls;
 /// <summary>Short movements that answer what the user did. Off when motion is reduced or drawing has no GPU.</summary>
 public static class Motion
 {
+    /// <summary>The user wants no movement.</summary>
     public static bool Still { get; set; }
+    /// <summary>The processor draws everything, as in a virtual machine: movement stays, with fewer and coarser pictures.</summary>
+    public static bool Thrifty { get; set; }
+    /// <summary>Backgrounds come to rest after a while only where that saves a battery.</summary>
+    public static bool OnBattery { get; set; }
 
     public static void Run(double from, double to, int milliseconds, Action<double> apply, ref DispatcherTimer? running)
     {

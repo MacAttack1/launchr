@@ -43,7 +43,7 @@ installs it at the next restart. Settings, Updates has the switch and a "Check n
 Devices read this repository's public releases. The source is one line, `Repository` in
 `src/Nightglass.Core/Infrastructure/Product.cs`. Never put an access token in the app.
 
-To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.5.0`,
+To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.6.0`,
 or make a release with that tag on GitHub's website. GitHub then tests, builds and attaches the download, which takes a few minutes.
 
 ## Getting out
@@ -65,4 +65,4 @@ Logs: `%LOCALAPPDATA%\Nightglass\logs` and `C:\ProgramData\Nightglass\logs`.
     dotnet test tests/Nightglass.UI.Tests   # interface, driven by simulated controller input
     pwsh tests/Test-Deploy.ps1        # ISO builder logic
 
-[Make a theme](docs/THEMES.md) | [Architecture](docs/ARCHITECTURE.md) | [TODO](docs/TODO.md) | [Known limits](docs/KNOWN-LIMITS.md) | [First Windows test](docs/TEST-PLAN.md) | [Development log](docs/DEVLOG.md)
+[Make a theme](docs/THEMES.md) | [Music and sounds](docs/SOUNDS.md) | [Architecture](docs/ARCHITECTURE.md) | [TODO](docs/TODO.md) | [Known limits](docs/KNOWN-LIMITS.md) | [First Windows test](docs/TEST-PLAN.md) | [Development log](docs/DEVLOG.md)

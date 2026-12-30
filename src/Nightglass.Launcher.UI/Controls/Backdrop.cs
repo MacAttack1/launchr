@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Nightglass.Core.Library;
 namespace Nightglass.Launcher.UI.Controls;
 
@@ -20,7 +21,7 @@ public sealed class Backdrop : Panel
 {
     readonly Panel _room = new(), _full = new();
     readonly Lens _lens = new() { Opacity = 0 };
-    readonly Scenery _scene = new();
+    readonly Scenery _scene = new(), _dust = new(onlyDust: true) { IsHitTestVisible = false, IsVisible = false };
     readonly Border _shadeSide = new() { Opacity = 0 }, _shadeFoot = new();
     string? _key;
     View _view;
@@ -29,7 +30,7 @@ public sealed class Backdrop : Panel
     public Backdrop()
     {
         ClipToBounds = true;
-        Children.AddRange([_scene, _room, _full, _shadeSide, _shadeFoot, _lens]);
+        Children.AddRange([_scene, _room, _full, _shadeSide, _shadeFoot, _dust, _lens]);
         Paint();
         Sky.Changed += Paint;
         if (!Motion.Still) foreach (var c in new Control[] { _lens, _shadeSide, _full, _room, _scene }) c.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(260) }];
@@ -42,7 +43,7 @@ public sealed class Backdrop : Panel
         return b;
     }
     /// <summary>The user did something, so the background moves for a while.</summary>
-    public void Wake() => _scene.Wake();
+    public void Wake() { _scene.Wake(); if (_dust.IsVisible) _dust.Wake(); }
     void Paint()
     {
         var d = Sky.Current.Deep;
@@ -68,6 +69,8 @@ public sealed class Backdrop : Panel
         if (turn != _turn) return;
         (_key, _view) = (game?.Key, view);
         _scene.Covered = game is not null;
+        _dust.IsVisible = game is not null && view == View.Home && Sky.Current.Theme is { Layout: Core.Themes.Arrangement.Strip, Scene: Core.Themes.Scene.Drift }; // specks of light float in front of the picture, too
+        if (_dust.IsVisible) _dust.Wake();
         _scene.Opacity = view == View.Calm && (Sky.Current.Theme.Scene is Core.Themes.Scene.Rods or Core.Themes.Scene.Core) ? .2 : 1;
         if (game is null) { Replace(_room, null, 0); Replace(_full, null, 0); _lens.Opacity = _shadeSide.Opacity = 0; if (view == View.Glass) { _key = ""; _lens.Picture = NightScene.Get("setup open water", 800, 800); _lens.Opacity = 1; } return; }
         var picture = await art.BackgroundAsync(game, 1600) ?? await art.CoverAsync(game, 700) ?? NightScene.Get(game.Key, 1280, 800);
@@ -88,12 +91,15 @@ public sealed class Backdrop : Panel
             var image = new Image { Source = next, Stretch = Stretch.UniformToFill, Opacity = Motion.Still ? opacity : 0 };
             RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
             layer.Children.Add(image);
-            if (!Motion.Still)
+            if (!Motion.Still && Motion.Thrifty) { image.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(320) }]; Dispatcher.UIThread.Post(() => image.Opacity = opacity, DispatcherPriority.Loaded); }
+            else if (!Motion.Still)
             {
-                // A slow drift that ends by itself, so a resting screen costs no power.
+                // A slow drift, in and out again. On a battery it ends after the first time.
+                void Drift(bool near) => DispatcherTimer.RunOnce(() => { if (Motion.OnBattery || Motion.Still || !image.IsAttachedToVisualTree()) return; image.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse(near ? "scale(1.07)" : "scale(1)"); Drift(!near); }, TimeSpan.FromSeconds(14));
+                Drift(false);
                 image.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("scale(1)");
                 Dispatcher.UIThread.Post(() => image.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("scale(1.07)"), DispatcherPriority.Loaded);
-                image.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(320) }, new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromSeconds(14), Easing = new Avalonia.Animation.Easings.SineEaseOut() }];
+                image.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(320) }, new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromSeconds(14), Easing = new Avalonia.Animation.Easings.SineEaseInOut() }];
                 Dispatcher.UIThread.Post(() => image.Opacity = opacity, DispatcherPriority.Loaded);
             }
         }

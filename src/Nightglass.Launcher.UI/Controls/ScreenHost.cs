@@ -1,3 +1,4 @@
+using Nightglass.Core.Music;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;

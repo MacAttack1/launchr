@@ -478,7 +478,7 @@ public class UiTests
         if (layout == Arrangement.Blocks)
         {
             string[] groups = ["Sound and screen", "Connections", "Games", "System", "Appearance"]; foreach (var g in groups) { Nav(w, D); Assert.Equal(g, Focused(w)); } // the ring has no end
-            Nav(w, U, U); Assert.Equal("Games", Focused(w)); Nav(w, D, D, D, A); Assert.Equal("Volume", Focused(w)); Shot(w, $"console-{id}-setting"); Nav(w, U); Assert.Equal("Interface sounds", Focused(w)); Nav(w, A); Assert.Equal("Interface sounds", Focused(w)); Assert.False(w.State.S.Settings.Sounds); Nav(w, A, B); Assert.Equal("Sound and screen", Focused(w));
+            Nav(w, U, U); Assert.Equal("Games", Focused(w)); Nav(w, D, D, D, A); Assert.Equal("Volume", Focused(w)); Shot(w, $"console-{id}-setting"); Nav(w, U); Assert.Equal("Sounds for this theme", Focused(w)); Nav(w, A); Assert.Equal("Interface sounds", Focused(w)); Assert.False(w.State.S.Settings.Sounds); Nav(w, A, B); Assert.Equal("Sound and screen", Focused(w));
         }
         Nav(w, B, B); Assert.Equal(Frame.Home, frame.Page); Assert.True(Has());
         w.State.Raise(); Settle(); Assert.True(Has()); // a change in the library keeps the focus
@@ -558,6 +558,21 @@ public class UiTests
         for (var level = 1; level <= 4; level++) { w.State.S.Settings.OverlayItems = [.. HudConfig.Preset(level).Items]; w.State.S.Settings.OverlayHorizontal = level == 2; hud.Draw(); Shot(hud, "hud-" + level); }
         File.WriteAllText(Overlay.File, "gpu_text=RTX\ncpu_stats=0\ngpu_color=ff8800\nfont_size=30"); w.State.S.Settings.OverlayLevel = 5; hud.Draw(); Settle(); Assert.True(Shows(hud, "RTX")); Assert.False(Shows(hud, "CPU")); Shot(hud, "hud-5");
         w.State.S.Settings.ShowPerformanceOverlay = false; w.State.Raise(); Settle(); Assert.Null(w.Performance); Assert.False(_feed.Open);
+    }
+
+    [AvaloniaFact] public async Task Console_themes_have_music_and_take_own_sounds()
+    {
+        const Nav A = Nightglass.Launcher.UI.Nav.Accept;
+        var w = await OpenAsync(sky: "PS4"); w.Activate(); Tune? Heard() => MenuMusic.Wish?.Tune; await Until(() => Heard() == Tune.Tide);
+        w.State.UseTheme(BuiltInThemes.Colours[0]); await Until(() => Heard() is null); w.State.UseTheme(BuiltInThemes.Consoles.First(t => t.Id == "XboxSeries")); await Until(() => Heard() == Tune.Lounge);
+        var frame = (Frame)w.Host.Top!; w.State.SettingsGroup = 1; w.State.UseTheme(BuiltInThemes.Consoles.First(t => t.Id == "PS4")); Settle(); ((Frame)w.Host.Top!).Show(Frame.Settings); Settle();
+        FocusText(w, "Menu music"); Nav(w, Nightglass.Launcher.UI.Nav.Left); await Until(() => MenuMusic.Wish is { Loud: .65 }); Nav(w, A); await Until(() => MenuMusic.Wish is null); Assert.True(Shows(w, "Off")); Nav(w, A); await Until(() => Heard() == Tune.Tide); Shot(w, "settings-sound");
+        FocusText(w, "Music for this theme"); Nav(w, A); Shot(w, "music-choice"); FocusText(w, "Depths (PS2)"); Nav(w, A); await Until(() => Heard() == Tune.Depths); Assert.True(Shows(w, "Depths (PS2)"));
+        var down = Directory.CreateDirectory(Path.Combine(_dir, "down", "My pack")).FullName; foreach (var f in new[] { "cursor.wav", "music.mp3" }) File.WriteAllText(Path.Combine(down, f), "x");
+        FocusText(w, "Sounds for this theme"); Nav(w, A); FocusText(w, "Import My pack"); Nav(w, A); await Until(() => MenuMusic.Wish?.File is not null && Sounds.Pack is not null); Assert.True(Shows(w, "My pack")); Shot(w, "settings-sound-own");
+        FocusText(w, "Sounds for this theme"); Nav(w, A); FocusText(w, "Nightglass"); Nav(w, A); await Until(() => Sounds.Pack is null);
+        w.State.OnMessage(new GameStarted("x", "X")); await Until(() => MenuMusic.Wish is null); // never over a game
+        Sky.Use(BuiltInThemes.Colours[0]);
     }
 
     [Fact] public void Every_text_is_translated()

@@ -36,6 +36,7 @@ file's ending from `.zip` to `.ngtheme`. A `theme.json` by itself can be importe
 | `accent` | The chosen thing, progress and symbols |
 | `text`, `quiet` | Important and less important text |
 | `layout` | How the pages are laid out, see below. Left out: `nightglass` |
+| `music` | Menu music: `none`, `glimmer`, `tide`, `ribbon`, `depths`, `lounge`, `sunroom` or `reactor` |
 | `scene` | The drawing behind the pages: `rods`, `stars`, `waves`, `silk`, `drift`, `towers`, `core`, `blades`, `tiles` or `plain`. A picture replaces it |
 | `corners` | From 0, square, to 1.5, very round |
 | `tiles` | Games on Home: `tall` or `square` |
