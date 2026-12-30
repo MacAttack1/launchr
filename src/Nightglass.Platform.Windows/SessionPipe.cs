@@ -23,7 +23,7 @@ public static class StartConditions
 {
     public static bool SafeMode => Native.GetSystemMetrics(67) != 0;
     public static bool ShiftHeld => (Native.GetAsyncKeyState(0x10) & 0x8000) != 0;
-    public static void Tell(string message) => new Thread(() => Native.MessageBox(0, message, "Nightglass", 0x40 | 0x10000)) { IsBackground = true }.Start();
+    public static void Tell(string message) => new Thread(() => Native.MessageBox(0, message, Nightglass.Core.Infrastructure.Product.Name, 0x40 | 0x10000)) { IsBackground = true }.Start();
     public static void BringToFront(int pid)
     {
         nint found = 0;

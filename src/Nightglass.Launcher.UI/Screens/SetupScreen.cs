@@ -38,7 +38,7 @@ public sealed class SetupScreen : Screen
         _index = Math.Clamp(start, 0, _steps.Count - 1);
         _next = Ui.Button("", Next, "play"); _next.Background = Ui.Brush("Signal"); _next.MinWidth = 210; _next.HorizontalContentAlignment = HorizontalAlignment.Center;
         _back = Ui.Button("", Back, "solid"); _back.MinHeight = 66; _back.CornerRadius = Sky.Round(33); _back.Padding = new(28, 14);
-        var name = Ui.Line(14, new Mark(34), new TextBlock { Text = Product.Name, FontSize = 26, FontWeight = FontWeight.ExtraBold, VerticalAlignment = VerticalAlignment.Center });
+        var name = new Mark(38, name: true);
         var top = Ui.Split(name, _dots); top.Margin = new(56, 34, 56, 0);
         var foot = Ui.Split(_hints, Ui.Line(14, _back, _next)); foot.Margin = new(56, 0, 56, 34);
         var body = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 64, Margin = new(56, 0, 56, 0) };

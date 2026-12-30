@@ -1,6 +1,6 @@
 namespace Nightglass.Core.Infrastructure;
 
-/// <summary>Every location Nightglass writes to. Nothing outside these folders is touched at run time.</summary>
+/// <summary>Every location LAUNCHR writes to. Nothing outside these folders is touched at run time.</summary>
 public sealed class AppPaths(string userRoot)
 {
     public static AppPaths ForCurrentUser() =>
@@ -18,6 +18,8 @@ public sealed class AppPaths(string userRoot)
     public string Tools => Path.Combine(Root, "tools");
     public string PowerBackup => Path.Combine(Root, "power-backup.json");
     public string ArtCache => Path.Combine(Root, "art");
-    public string Captures => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Nightglass captures");
+    public string Captures { get; } = Earlier(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Product.Id + " captures")) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Product.Name + " captures");
+    /// <summary>A folder from before the product was renamed stays in use, so that nobody has two.</summary>
+    static string? Earlier(string folder) => Directory.Exists(folder) ? folder : null;
     public string Logs => Path.Combine(Root, "logs");
 }

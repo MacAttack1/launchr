@@ -71,6 +71,8 @@ public sealed class ProgressPanel : UserControl
         DetachedFromVisualTree += (_, _) => _state.DownloadMoved -= Draw;
     }
     public void Show(Game game) { _game = game; Draw(); }
+    /// <summary>For places with less room.</summary>
+    public double Wide { set => ((Border)Content!).Width = value; }
 
     void Draw()
     {

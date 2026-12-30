@@ -39,7 +39,7 @@ public interface IStoreWindows
     int Arrange(Box? area, bool mayRaise);
     /// <param name="minimise">False when the user goes on with the windows, on the desktop.</param>
     void End(bool minimise);
-    /// <summary>True when the window in front is neither Nightglass nor a program in this folder.</summary>
+    /// <summary>True when the window in front is neither LAUNCHR nor a program in this folder.</summary>
     bool OtherInFront(string? except);
     bool AnyRunning(string folder);
     void Start(LaunchSpec launch);

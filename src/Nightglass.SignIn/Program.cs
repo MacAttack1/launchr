@@ -67,7 +67,7 @@ sealed class SignInWindow : Window
     public SignInWindow(IStoreAccount account, Log log)
     {
         (_account, _log) = (account, log);
-        Title = "Nightglass sign-in"; Width = 1100; Height = 720; SystemDecorations = SystemDecorations.None; // and it stays in the taskbar: otherwise Avalonia gives it an owner, and it would count as a dialog
+        Title = "LAUNCHR sign-in"; Width = 1100; Height = 720; SystemDecorations = SystemDecorations.None; // and it stays in the taskbar: otherwise Avalonia gives it an owner, and it would count as a dialog
         // The launcher puts store windows aside when the user goes back. This one is then no longer needed.
         PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty && WindowState == WindowState.Minimized && !_taken) Close(); };
         KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape) Close(); };

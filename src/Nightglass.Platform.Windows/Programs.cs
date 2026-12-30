@@ -5,7 +5,7 @@ using Nightglass.Contracts;
 using Nightglass.Core.Downloads;
 namespace Nightglass.Platform.Windows;
 
-/// <summary>Programs that download or install for Nightglass.</summary>
+/// <summary>Programs that download or install for LAUNCHR.</summary>
 public sealed class Programs(StoreWindows windows, Action<string> log) : IPrograms
 {
     [StructLayout(LayoutKind.Sequential)] struct Limits { public long a, b; public uint Flags; public nuint c, d; public uint e; public nuint f; public uint g, h; public ulong i1, i2, i3, i4, i5, i6; public nuint j, k, l, m; }

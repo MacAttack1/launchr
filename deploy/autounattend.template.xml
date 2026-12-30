@@ -40,8 +40,8 @@
       <FirstLogonCommands>
         <SynchronousCommand wcm:action="add">
           <Order>1</Order>
-          <Description>Install Nightglass, then restart into Gaming Mode</Description>
-          <CommandLine>cmd /c C:\NightglassSetup\install.cmd auto</CommandLine>
+          <Description>Install LAUNCHR, then restart into Gaming Mode</Description>
+          <CommandLine>cmd /c C:\LaunchrSetup\install.cmd auto</CommandLine>
         </SynchronousCommand>
       </FirstLogonCommands>
     </component>

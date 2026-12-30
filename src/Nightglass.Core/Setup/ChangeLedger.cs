@@ -45,7 +45,7 @@ public sealed class ChangeLedger(string path, IRegistryStore registry)
             {
                 if (a.Before is { } b) registry.Write(a.Key, a.Name, b); else if (now is not null) registry.Delete(a.Key, a.Name);
             }
-            else if (now != a.Before) notes.Add($@"Left {a.Key}\{a.Name} as it is, because it was changed after Nightglass set it.");
+            else if (now != a.Before) notes.Add($@"Left {a.Key}\{a.Name} as it is, because it was changed after LAUNCHR set it.");
             _applied.Remove(a);
             JsonStore.Save(path, _applied);
         }

@@ -11,7 +11,7 @@ namespace Nightglass.Launcher.UI.Screens;
 
 /// <summary>
 /// A store's own window inside the launcher's frame, to sign in, buy or install. The page is typed into and drawn by the
-/// store itself, so Nightglass never sees a password. A controller moves the pointer, and a keyboard is one button away.
+/// store itself, so LAUNCHR never sees a password. A controller moves the pointer, and a keyboard is one button away.
 /// </summary>
 public sealed class StoreScreen : Screen
 {
@@ -131,7 +131,7 @@ public sealed class StoreKeyboard : Window
     public StoreKeyboard(LauncherState state)
     {
         _state = state;
-        Title = "Nightglass keyboard";
+        Title = "LAUNCHR keyboard";
         SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; Topmost = true; CanResize = false; ShowActivated = false; Focusable = false;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Opened += (_, _) => { if (TryGetPlatformHandle()?.Handle is { } h) state.S.StoreWindows.NeverActivate(h); };
@@ -217,7 +217,7 @@ public sealed class PointerWindow : Window
     const int Size = 48;
     public PointerWindow(LauncherState state)
     {
-        Title = "Nightglass pointer";
+        Title = "LAUNCHR pointer";
         SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; Topmost = true; CanResize = false; ShowActivated = false; Focusable = false;
         WindowStartupLocation = WindowStartupLocation.Manual; MinWidth = MinHeight = 0;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent]; Background = Brushes.Transparent;

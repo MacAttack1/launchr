@@ -9,7 +9,7 @@ static class MusicRows
     /// <summary>The pieces keep their names in every language.</summary>
     public static string Say(Tune t) => t switch
     {
-        Tune.Glimmer => "Glimmer (PS5)", Tune.Tide => "Tide (PS4)", Tune.Ribbon => "Ribbon (PS3)", Tune.Depths => "Depths (PS2)", Tune.Lounge => "Lounge (Xbox Series)", Tune.Sunroom => "Sunroom (Xbox 360)", Tune.Reactor => "Reactor (Xbox)", _ => T("None")
+        Tune.Glimmer => "Glimmer (PS5)", Tune.Tide => "Tide (PS4)", Tune.Ribbon => "Ribbon (PS3)", Tune.Depths => "Depths (PS2)", Tune.Lounge => "Lounge (Xbox Series)", Tune.Sunroom => "Sunroom (Xbox 360)", Tune.Reactor => "Reactor (Xbox)", Tune.Neon => "Neon", Tune.Coin => "Coin", Tune.Trail => "Trail", Tune.Lamplight => "Lamplight", _ => T("None")
     };
 
     public static ValueRow Loudness(LauncherState st)
@@ -42,7 +42,7 @@ static class MusicRows
         var theme = Now;
         void Own() { st.Packs.Remove(theme); st.S.SaveSettings(); Sounds.Use(null); done(); }
         var name = st.Packs.NameOf(theme);
-        List<(string, bool, Action)> all = [("Nightglass", name is null, Own)];
+        List<(string, bool, Action)> all = [(Core.Infrastructure.Product.Name, name is null, Own)];
         if (name is not null) all.Add((name, true, () => { }));
         var found = SoundPacks.Look(st.ShareFolders().Select(p => p.Path).Append(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)));
         all.AddRange(found.Take(40).Select(f => (T("Import {0}", f.Name), false, (Action)(() => Take(f.Path, f.Name)))));

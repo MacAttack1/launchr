@@ -68,7 +68,6 @@ public sealed class QuickMenuWindow : Window
         }
         void Build(LauncherState st, QuickMenuWindow w)
         {
-            var battery = st.S.System.Battery is { } b ? b.Charging ? T("{0}%, charging", b.Percent) : b.Remaining is { } r ? T("{0}%, {1} h {2} min left", b.Percent, r.Hours, r.Minutes) : $"{b.Percent}%" : "";
             var gaming = st.Mode == OperatingMode.Gaming;
             static Control Group(params Control?[] rows) => Ui.Glass(Ui.Stack(2, rows), 6);
             var rows = Ui.Stack(12);
@@ -84,7 +83,7 @@ public sealed class QuickMenuWindow : Window
                 ControlRows.Capture(st, () => { w._busy = true; w.Hide(); }, () => { w._busy = false; w.HideOnly(); if (w._before != 0) st.S.Windows.Activate(w._before); }),
                 Ui.Button(Ui.IconText(gaming ? "monitor" : "gamepad-2", gaming ? T("Switch to Desktop Mode") : T("Return to Gaming Mode")), () => { w.HideOnly(); st.Send(new SwitchModeRequest(gaming ? OperatingMode.Desktop : OperatingMode.Gaming)); }),
                 Ui.Button(Ui.IconText("power", T("Power")), () => Host.Push(new PowerDialog(st)))));
-            var top = Ui.Split(Ui.Text(DateTime.Now.ToString("t"), "heading"), Ui.Text(battery, "quiet"));
+            var top = Ui.Split(Ui.Text(DateTime.Now.ToString("t"), "heading"), Ui.Line(10, Ui.Text(BatterySign.Say(st.S.System.Battery), "quiet"), new BatterySign(st.S.System.Battery, 26)));
             var dock = new DockPanel { Margin = new(20, 28, 20, 12), Width = 440 };
             DockPanel.SetDock(top, Dock.Top); top.Margin = new(20, 0, 20, 14);
             dock.Children.AddRange([top, new ScrollViewer { Content = rows }]);

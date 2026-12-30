@@ -8,7 +8,7 @@ using Nightglass.Launcher.UI.Controls;
 namespace Nightglass.Launcher.UI.Screens;
 
 /// <summary>
-/// Installs stores and opens them to sign in. Signing in always happens in the store's own program, so Nightglass never
+/// Installs stores and opens them to sign in. Signing in always happens in the store's own program, so LAUNCHR never
 /// sees a password. Used by the Stores page and by setup.
 /// </summary>
 public sealed class StoresPanel : UserControl

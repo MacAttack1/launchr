@@ -11,7 +11,8 @@ namespace Nightglass.Launcher.UI.Controls;
 /// A list in which the chosen entry stays in its place and the others move past it. Where an entry lies, how large and how
 /// bright it is depends only on how far it is from the chosen one.
 /// </summary>
-public sealed class Wheel(Func<int, (double X, double Y, double Scale, double Light)> place) : Canvas
+/// <param name="lean">How far an entry is turned away: its slope in degrees and its width compared with the front. Entries nearer to the chosen one then cover the others.</param>
+public sealed class Wheel(Func<int, (double X, double Y, double Scale, double Light)> place, Func<int, (double Slope, double Narrow)>? lean = null) : Canvas
 {
     readonly List<Button> _items = [];
     public int Index { get; private set; }
@@ -54,7 +55,10 @@ public sealed class Wheel(Func<int, (double X, double Y, double Scale, double Li
             var b = _items[i];
             b.IsVisible = light > .01; b.Opacity = light;
             b.Classes.Set("chosen", i == Index); // the focus returns here after another page
-            b.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse(string.Create(CultureInfo.InvariantCulture, $"scale({scale:0.###}) translate({x:0.#}px,{y:0.#}px)"));
+            if (lean is not null) b.ZIndex = 100 - Math.Abs(i - Index);
+            var (slope, narrow) = lean?.Invoke(i - Index) ?? (0, 1);
+            b.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse(lean is null ? string.Create(CultureInfo.InvariantCulture, $"scale({scale:0.###}) translate({x:0.#}px,{y:0.#}px)")
+                : string.Create(CultureInfo.InvariantCulture, $"skew(0deg,{slope:0.#}deg) scale({scale * narrow:0.###},{scale:0.###}) translate({x:0.#}px,{y:0.#}px)"));
         }
     }
 }

@@ -4,7 +4,7 @@ namespace Nightglass.Core.Setup;
 /// <param name="AutoSignInUser">Set only for an account without a password, so no password is ever stored.</param>
 public sealed record InstallOptions(string InstallFolder, string UserSid, string? AutoSignInUser = null, string? AutoSignInDomain = null);
 
-/// <summary>Every registry change Nightglass makes, in one place. Windows services and security features are not touched.</summary>
+/// <summary>Every registry change LAUNCHR makes, in one place. Windows services and security features are not touched.</summary>
 public static class InstallPlan
 {
     const string WinlogonPath = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon";
@@ -29,7 +29,7 @@ public static class InstallPlan
             changes.Add(new($@"HKLM\{WinlogonPath}", "AutoAdminLogon", new(ValueKind.Text, "1"), "Start without the sign-in screen"));
         }
         // Last on purpose: until this is written, the machine still starts to the normal desktop.
-        changes.Add(new($@"{user}\{WinlogonPath}", "Shell", new(ValueKind.Text, $"\"{o.InstallFolder.TrimEnd('\\')}\\Nightglass.Session.exe\""), "Start Nightglass instead of the desktop, for this account only"));
+        changes.Add(new($@"{user}\{WinlogonPath}", "Shell", new(ValueKind.Text, $"\"{o.InstallFolder.TrimEnd('\\')}\\Nightglass.Session.exe\""), "Start LAUNCHR instead of the desktop, for this account only"));
         return changes;
     }
 }

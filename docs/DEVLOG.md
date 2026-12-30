@@ -95,3 +95,11 @@
   has listened to them during development.
 - Checked under Wine with recorded sound output: music, the start sound before it, and FLAC decoding.
 - Found on the way: Windows' decoders are used from a worker thread, and file patterns like `move.*` find nothing under Wine.
+
+## 2026-12-30, version 0.7.0
+- New name: LAUNCHR. An installed 0.6.0 only accepts a file `Nightglass-VERSION.zip` with programs of the old names from the address
+  MacAttack1/nightglass. So program files, folders and the service keep their names, and each release also has a file for old devices.
+- The repository may be renamed once all devices run 0.7.0: from then on both addresses are asked and accepted. Renamed earlier, a
+  device with 0.6.0 would refuse the update, because GitHub's answer names the new address.
+- Four themes with layouts of their own, and the logo and its animation, all drawn in code.
+- Battery: Windows reports none in many virtual machines, and then nothing was shown. Now the sign is always there.

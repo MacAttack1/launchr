@@ -6,7 +6,7 @@ public static class BlankScreen
     /// <summary>The launcher ends with this code to ask for a restart without GPU drawing. It is not a crash.</summary>
     public const int ExitCode = 75;
 
-    /// <summary>Nightglass's background is dark teal, so a screen that is pure black everywhere means nothing was drawn.</summary>
+    /// <summary>LAUNCHR's background is dark teal, so a screen that is pure black everywhere means nothing was drawn.</summary>
     public static bool IsBlank(IReadOnlyCollection<uint> pixels) => pixels.Count > 0 && pixels.All(p => (p & 0xFFFFFF) == 0);
 
     static readonly string[] Basic = ["Microsoft Basic", "VirtualBox", "VBox", "VMware SVGA", "Hyper-V", "QXL", "Red Hat VirtIO", "Remote Display"];

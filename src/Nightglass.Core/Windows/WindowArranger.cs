@@ -7,7 +7,7 @@ public readonly record struct Box(int X, int Y, int Width, int Height)
     public bool Holds(Box b) => b.X >= X && b.Y >= Y && b.Right <= Right && b.Bottom <= Bottom;
 }
 
-/// <param name="Ours">Belongs to Nightglass.</param>
+/// <param name="Ours">Belongs to LAUNCHR.</param>
 /// <param name="OfStore">Belongs to a program in the store's folder.</param>
 /// <param name="Owned">A dialog of another window.</param>
 public sealed record WindowFact(nint Id, bool Ours, bool OfStore, bool Owned, bool Resizable, bool Maximized, bool Minimized, Box Bounds);

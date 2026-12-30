@@ -67,7 +67,7 @@ public sealed class ModeManager(IShellPlatform platform, CrashPolicy crashes, Ac
         catch (Exception e)
         {
             log($"Launcher could not start: {e.Message}");
-            await FallBackAsync("The launcher could not start, so Nightglass opened the desktop.", ct);
+            await FallBackAsync("The launcher could not start, so LAUNCHR opened the desktop.", ct);
             return;
         }
         if (platform.IsDesktopShellRunning && !await platform.StopDesktopShellAsync(ct))
@@ -94,7 +94,7 @@ public sealed class ModeManager(IShellPlatform platform, CrashPolicy crashes, Ac
             finally { _gate.Release(); }
         }
         await _gate.WaitAsync(ct);
-        try { await FallBackAsync("The launcher kept closing, so Nightglass opened the desktop. Choose Gaming Mode on the desktop to try again.", ct); }
+        try { await FallBackAsync("The launcher kept closing, so LAUNCHR opened the desktop. Choose Gaming Mode on the desktop to try again.", ct); }
         finally { _gate.Release(); }
     }
 

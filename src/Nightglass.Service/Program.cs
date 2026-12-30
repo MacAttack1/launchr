@@ -9,7 +9,7 @@ using Nightglass.Core.Updates;
 ServiceBase.Run(new WatchdogService());
 
 /// <summary>
-/// Runs as LocalSystem with three jobs: give the user a desktop if Nightglass's own recovery has failed, fetch updates, and
+/// Runs as LocalSystem with three jobs: give the user a desktop if LAUNCHR's own recovery has failed, fetch updates, and
 /// report frame times to the performance overlay, see <see cref="FrameServer"/>.
 /// It decides the first two by itself. Other programs can only switch updates off or ask for an early check, see <see cref="UpdateFiles"/>.
 /// </summary>
@@ -23,7 +23,20 @@ sealed class WatchdogService : ServiceBase
     Updater? _updater;
 
     public WatchdogService() { ServiceName = "NightglassWatchdog"; }
-    protected override void OnStart(string[] args) { _log.Info("Watchdog started"); _timer = new(_ => Check(), null, 5000, 3000); _updates = new(_ => Update(), null, 10000, 5000); _ = Task.Run(() => new FrameServer(_log).RunAsync(_stop.Token)); }
+    /// <summary>An update replaces files only, so the name that people see in the list of services is put right here.</summary>
+    void NameItself()
+    {
+        try
+        {
+            using var me = new ServiceController(ServiceName); var name = Product.Name + " recovery watchdog";
+            if (me.DisplayName == name) return;
+            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "sc.exe")) { UseShellExecute = false, CreateNoWindow = true };
+            foreach (var a in new[] { "config", ServiceName, "DisplayName=", name }) start.ArgumentList.Add(a);
+            using var p = Process.Start(start); p?.WaitForExit(10000); _log.Info($"Service is now called {name}: {p?.ExitCode}");
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { _log.Error("Name of the service", e); }
+    }
+    protected override void OnStart(string[] args) { _log.Info("Watchdog started"); if (ServiceName == "NightglassWatchdog") _ = Task.Run(NameItself); _timer = new(_ => Check(), null, 5000, 3000); _updates = new(_ => Update(), null, 10000, 5000); _ = Task.Run(() => new FrameServer(_log).RunAsync(_stop.Token)); }
     protected override void OnStop() { _stop.Cancel(); _timer?.Dispose(); _updates?.Dispose(); _log.Info("Watchdog stopped"); }
 
     async void Update()
@@ -99,10 +112,14 @@ sealed class UpdatePlatform : IUpdatePlatform
 
     public async Task<string?> GetLatestReleaseAsync(CancellationToken ct)
     {
-        using var answer = await Http.GetAsync(Product.UpdateFeed, ct);
-        if (answer.StatusCode == System.Net.HttpStatusCode.NotFound) return null; // private or empty repository
-        answer.EnsureSuccessStatusCode();
-        return await answer.Content.ReadAsStringAsync(ct);
+        foreach (var repository in Product.Repositories)
+        {
+            using var answer = await Http.GetAsync(Product.UpdateFeed(repository), ct);
+            if (answer.StatusCode == System.Net.HttpStatusCode.NotFound) continue; // not renamed yet, private or empty
+            answer.EnsureSuccessStatusCode();
+            return await answer.Content.ReadAsStringAsync(ct);
+        }
+        return null;
     }
 
     public async Task DownloadAsync(Uri from, string to, long size, Action<double> progress, CancellationToken ct)

@@ -3,9 +3,9 @@
 Use VirtualBox 7 or later, or Hyper-V. Take a snapshot after each part.
 
 **VirtualBox**
-1. New machine: choose `Nightglass.iso`, type Microsoft Windows, version Windows 11 (64-bit). **Turn unattended installation off**
+1. New machine: choose `LAUNCHR.iso`, type Microsoft Windows, version Windows 11 (64-bit). **Turn unattended installation off**
    (tick "Skip Unattended Installation", or untick "Proceed with Unattended Installation", depending on the version).
-   Its own answers could erase the virtual disk without asking and replace Nightglass's.
+   Its own answers could erase the virtual disk without asking and replace LAUNCHR's.
 2. Hardware: 8 GB memory, 2 or more processors, EFI on. Disk: 80 GB.
 3. Settings, System: TPM 2.0, UEFI and Secure Boot on. Settings, Display: 128 MB video memory.
 4. Start it, click inside the window and press a key when it says "Press any key to boot from CD or DVD".
@@ -13,7 +13,7 @@ Use VirtualBox 7 or later, or Hyper-V. Take a snapshot after each part.
 5. The right Ctrl key releases the mouse and keyboard. Send Ctrl+Alt+Del from the Input, Keyboard menu.
 
 **Black screen in VirtualBox**
-- Before Windows Setup: run `Build-NightglassIso.ps1 -CheckIso C:\Nightglass.iso` on the PC. If it reports a good boot entry, look at the
+- Before Windows Setup: run `Build-LaunchrIso.ps1 -CheckIso C:\LAUNCHR.iso` on the PC. If it reports a good boot entry, look at the
   virtual machine: graphics controller VBoxSVGA, 128 MB video memory, 3D acceleration off, and press a key right after starting.
 - After installing: send Ctrl+Alt+Del. If Windows answers, open Task Manager, Run new task, `explorer`, and collect the logs.
 
@@ -24,9 +24,9 @@ arrows, Enter, Esc, F2 for options, F3 for favourite, Page Up and Page Down for 
 
 ## Steps
 
-1. **Build.** `Build-NightglassIso.ps1` finishes and the VM boots the ISO. If it fails, try again with the Windows ADK installed.
-2. **Install.** Setup asks for language, keyboard, product key, edition, licence and disk. After the restart no region, account, network or privacy questions. Setup restarts as usual, signs in once, restarts again, then Nightglass.
-   If the desktop appears instead, open "Install Nightglass" on it (or `C:\NightglassSetup\install.cmd`), and keep `C:\NightglassSetup\install.log` and `C:\ProgramData\Nightglass\logs\setup.log`.
+1. **Build.** `Build-LaunchrIso.ps1` finishes and the VM boots the ISO. If it fails, try again with the Windows ADK installed.
+2. **Install.** Setup asks for language, keyboard, product key, edition, licence and disk. After the restart no region, account, network or privacy questions. Setup restarts as usual, signs in once, restarts again, then LAUNCHR.
+   If the desktop appears instead, open "Install LAUNCHR" on it (or `C:\LaunchrSetup\install.cmd`), and keep `C:\LaunchrSetup\install.log` and `C:\ProgramData\Nightglass\logs\setup.log`.
 3. **Modes.** Ctrl+Alt+Shift+D ten times. Taskbar comes and goes, an open Notepad survives, no folder window appears.
 4. **Recovery.** From an elevated prompt, one at a time:
    - `taskkill /f /im Nightglass.Launcher.exe` four times quickly: ends on the desktop with a message.

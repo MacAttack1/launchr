@@ -54,7 +54,7 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 1. The launcher crashes: restart up to 3 times in 2 minutes, drawing without the GPU from the second crash. Then the desktop.
 2. The launcher never becomes ready in two starts running: the next start opens the desktop and says why.
 3. Safe Mode, or Shift held at sign-in: the desktop.
-4. Neither Nightglass nor Explorer runs for 20 seconds: the watchdog service removes the shell value and starts Explorer.
+4. Neither LAUNCHR nor Explorer runs for 20 seconds: the watchdog service removes the shell value and starts Explorer.
 
 ## Other decisions
 
@@ -76,8 +76,8 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 - **The answers go to `sources\$OEM$\$$\Panther\unattend.xml`, not the root of the disc.** Setup does not carry a file from the
   root into the installed Windows unless it has a windowsPE pass, and ours has none so that the disk stays your choice.
   [Rufus](https://github.com/pbatard/rufus/blob/master/src/wue.c) uses the same place for the same reason.
-- **If the answers are still skipped**, SetupComplete.cmd leaves an "Install Nightglass" icon on the desktop. A failed automatic
-  installation leaves it too, with its output in `C:\NightglassSetup\install.log`. A successful one removes it.
+- **If the answers are still skipped**, SetupComplete.cmd leaves an "Install LAUNCHR" icon on the desktop. A failed automatic
+  installation leaves it too, with its output in `C:\LaunchrSetup\install.log`. A successful one removes it.
 
 ## Security consequences to know
 
@@ -90,3 +90,8 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 
 Build a .NET 10 library that references `Nightglass.Contracts` and has a public class implementing `IStoreProvider`. Put it in
 `C:\Program Files\Nightglass\plugins\<Name>\<Name>.dll`. That folder is writable by administrators only, because plugins run with the user's rights.
+
+## Two names
+People see LAUNCHR (`Product.Name`). Files, folders, the service and the code are called Nightglass (`Product.Id`), the name up to
+0.6.0, because installed devices only accept an update that has those names. A release has `LAUNCHR-VERSION.zip` for people and
+`Nightglass-VERSION.zip` for devices, and the service asks each address in `Product.Repositories` until one answers.

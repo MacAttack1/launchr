@@ -35,7 +35,7 @@ public sealed class UpdateTests : IDisposable
 
     static string Json(string tag = "v0.3.0", string? name = null, string? url = null, string? digest = null, long size = 10, bool pre = false) => JsonSerializer.Serialize(new
     {
-        tag_name = tag, draft = false, prerelease = pre, body = "- New", assets = new[] { new { name = name ?? $"{Product.Name}-{tag.TrimStart('v')}.zip", size, digest = digest ?? "sha256:" + new string('a', 64), browser_download_url = url ?? $"https://github.com/{Product.Repository}/releases/download/{tag}/x.zip" } }
+        tag_name = tag, draft = false, prerelease = pre, body = "- New", assets = new[] { new { name = name ?? $"{Product.Name}-{tag.TrimStart('v')}.zip", size, digest = digest ?? "sha256:" + new string('a', 64), browser_download_url = url ?? $"https://github.com/{Product.Repositories[0]}/releases/download/{tag}/x.zip" } }
     });
     void Publish(bool complete = true, bool damaged = false)
     {
@@ -56,6 +56,8 @@ public sealed class UpdateTests : IDisposable
         Assert.Null(Release.Read(Json(pre: true), now));
         Assert.Null(Release.Read(Json(name: "other.zip"), now));
         Assert.Null(Release.Read(Json(digest: "md5:1"), now));
+        foreach (var home in new[] { "MacAttack1/nightglass", "MacAttack1/LAUNCHR", "macattack1/launchr" }) Assert.NotNull(Release.Read(Json(url: $"https://github.com/{home}/releases/download/v0.3.0/LAUNCHR-0.3.0.zip"), now)); // before and after the repository is renamed
+        Assert.Null(Release.Read(Json(name: "Nightglass-0.3.0.zip"), now)); // the one for devices from before the new name
         Assert.Null(Release.Read(Json(url: "https://github.com/someone/else/releases/download/v0.3.0/x.zip"), now));
         Assert.Null(Release.Read("{}", now));
     }

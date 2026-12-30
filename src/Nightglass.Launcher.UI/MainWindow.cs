@@ -25,7 +25,8 @@ public sealed class MainWindow : Window
     public PerformanceWindow? Performance => _performance;
 
     /// <param name="thrifty">True when drawing has no GPU.</param>
-    public MainWindow(LauncherServices services, bool thrifty = false)
+    /// <param name="greet">False to begin without the logo.</param>
+    public MainWindow(LauncherServices services, bool thrifty = false, bool greet = true)
     {
         Motion.Thrifty = thrifty;
         _state = new(services);
@@ -68,7 +69,7 @@ public sealed class MainWindow : Window
         _state.Launching += g => { Sounds.Play(Cue.Open); _host.Push(new LaunchScreen(_state, g)); StartWatch(g); };
         _state.Relabelled += () => { var page = _frame.Page; _frame = NewFrame(page); _host.ReplaceBottom(_frame); };
         Content = new Panel { Children = { _backdrop, _host } };
-        if (!Motion.Still) Opened += (_, _) => Greet();
+        if (greet) Opened += (_, _) => Greet();
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         services.Session.Received += m => Dispatcher.UIThread.Post(() => OnMessage(m));
         _state.Changed += () => Dispatcher.UIThread.Post(UpdateOverlay);
@@ -95,10 +96,11 @@ public sealed class MainWindow : Window
         if (ScreenHost.FromKey(e.Key) is { } nav) { Navigate(nav); e.Handled = true; }
     }
 
-    /// <summary>Controller input. Goes to whichever Nightglass window is in front, and nowhere while a game is.</summary>
+    /// <summary>Controller input. Goes to whichever LAUNCHR window is in front, and nowhere while a game is.</summary>
     public void Navigate(Nav nav)
     {
         _backdrop.Wake();
+        if (_curtain is { } c) { c.Skip(); return; } // the first press only ends the greeting
         if (_quick.IsVisible) _quick.Host.Navigate(nav);
         else if (_keys.IsVisible) _keys.Navigate(nav);
         else if (nav == Nav.Menu && _host.Top is not TextDialog) _quick.Toggle();
@@ -221,18 +223,17 @@ public sealed class MainWindow : Window
         _state.S.SaveSettings();
     }
 
-    /// <summary>The name appears over the night sky for a moment while the library loads.</summary>
+    LaunchCurtain? _curtain;
+    /// <summary>True until the greeting has gone.</summary>
+    public bool Greeting => _curtain is not null;
+    /// <summary>The logo takes off while the library loads.</summary>
     async void Greet()
     {
-        var name = new TextBlock { Text = Product.Name, FontSize = 64, FontWeight = FontWeight.ExtraBold, LetterSpacing = -1, VerticalAlignment = VerticalAlignment.Center };
-        var line = Ui.Line(26, new Mark(84), name); line.HorizontalAlignment = HorizontalAlignment.Center; line.VerticalAlignment = VerticalAlignment.Center;
-        var curtain = new Panel { Children = { new Scenery(), line }, IsHitTestVisible = false };
+        var curtain = _curtain = new LaunchCurtain();
         ((Panel)Content!).Children.Add(curtain);
-        await Task.Delay(900);
-        curtain.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(450) }];
-        curtain.Opacity = 0;
-        await Task.Delay(500);
+        await curtain.PlayAsync();
         ((Panel)Content!).Children.Remove(curtain);
+        _curtain = null;
     }
 }
 
@@ -299,10 +300,10 @@ public sealed class Frame : Screen
     /// <summary>A word, or in some arrangements only a sign.</summary>
     Button Tab(int index, Action go)
     {
-        var sign = _layout == Core.Themes.Arrangement.Mosaic || _layout == Core.Themes.Arrangement.Strip && index is Downloads or Settings;
+        var sign = _layout is Core.Themes.Arrangement.Mosaic or Core.Themes.Arrangement.Map || _layout == Core.Themes.Arrangement.Strip && index is Downloads or Settings;
         var b = Ui.Button(sign ? new Icon(Signs[index], 25) : index == Home && _layout == Core.Themes.Arrangement.Strip ? T("Games") : _names[index], go, "tab");
         if (sign) { b.Width = b.Height = 48; b.Padding = default; b.CornerRadius = new(24); b.HorizontalContentAlignment = HorizontalAlignment.Center; }
-        else if (_layout == Core.Themes.Arrangement.Strip) { b.FontSize = 24; b.Padding = new(14, 0); b.Classes.Add("word"); }
+        else if (_layout is Core.Themes.Arrangement.Strip or Core.Themes.Arrangement.Flow or Core.Themes.Arrangement.Scores or Core.Themes.Arrangement.Cases) { b.FontSize = 24; b.Padding = new(14, 0); b.Classes.Add("word"); }
         Avalonia.Automation.AutomationProperties.SetName(b, _names[index]);
         return b;
     }
@@ -317,7 +318,10 @@ public sealed class Frame : Screen
                 _tabs.Children.AddRange([_pages[Home], _pages[Library], _pages[News], _pages[Stores]]);
                 _tabs.Margin = new(-10, 0, 0, 0);
                 return _tabs;
-            case Core.Themes.Arrangement.Mosaic:
+            case Core.Themes.Arrangement.Flow or Core.Themes.Arrangement.Scores or Core.Themes.Arrangement.Cases:
+                _tabs.Children.AddRange(_pages);
+                return Ui.Line(18, new Mark(38), _tabs);
+            case Core.Themes.Arrangement.Mosaic or Core.Themes.Arrangement.Map:
                 _tabs.Children.AddRange(_pages); _tabs.Spacing = 10;
                 return Ui.Line(22, new Mark(38), _tabs);
             case Core.Themes.Arrangement.Nightglass:
@@ -371,7 +375,7 @@ public sealed class Frame : Screen
         var (x, y, small, time) = _layout switch
         {
             Core.Themes.Arrangement.Blades => (_index > from ? 420.0 : -420, 0.0, 0.0, 330), Core.Themes.Arrangement.Shelf => (140, 0, 0, 260), Core.Themes.Arrangement.Cross => (_index > from ? 70 : -70, 0, 0, 240),
-            Core.Themes.Arrangement.Blocks => (0, 0, .10, 420), Core.Themes.Arrangement.Orb => (0, 0, .16, 340), _ => (0, 36, 0, 220)
+            Core.Themes.Arrangement.Blocks => (0, 0, .10, 420), Core.Themes.Arrangement.Flow => (0, 0, .28, 320), Core.Themes.Arrangement.Scores => (0, _index > from ? 160 : -160, 0, 200), Core.Themes.Arrangement.Map => (_index > from ? 240 : -240, 0, 0, 380), Core.Themes.Arrangement.Cases => (0, -60, 0, 280), Core.Themes.Arrangement.Orb => (0, 0, .16, 340), _ => (0, 36, 0, 220)
         };
         _body.RenderTransformOrigin = RelativePoint.Center;
         Motion.Run(100, 0, time, v => { var k = v / 100; _body.Opacity = 1 - k; _body.RenderTransform = k <= 0 ? null : new MatrixTransform(Matrix.CreateScale(1 - small * k, 1 - small * k) * Matrix.CreateTranslation(x * k, y * k)); }, ref _coming);
@@ -420,7 +424,8 @@ public sealed class Frame : Screen
         _progress = null;
         if (_state.S.Downloads.Active is { } active) _status.Children.Add(Ui.Line(8, new Icon("download", 22), _progress = Label(Percent(active))));
         Motion.OnBattery = _state.S.System.Battery is { Charging: false };
-        if (_state.S.System.Battery is { } b) _status.Children.Add(Ui.Line(8, new Icon(b.Charging ? "battery-charging" : "battery-medium", 26), Label($"{b.Percent}%")));
+        var battery = _state.S.System.Battery;
+        _status.Children.Add(Ui.Line(8, new BatterySign(battery), battery is { } b ? Label($"{b.Percent}%") : null));
         _status.Children.Add(Label(DateTime.Now.ToString("t")));
     }
 

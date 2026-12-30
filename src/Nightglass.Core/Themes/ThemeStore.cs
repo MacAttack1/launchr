@@ -1,3 +1,4 @@
+using Nightglass.Core.Infrastructure;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -8,13 +9,16 @@ public enum ThemeProblem { NotATheme, TooNew, TooLarge, BadPicture }
 public sealed class ThemeException(ThemeProblem problem) : Exception(problem.ToString()) { public ThemeProblem Problem => problem; }
 
 /// <summary>
-/// The themes that the user made or got from somebody. A shared theme is one .ngtheme file: a zip with theme.json and at
+/// The themes that the user made or got from somebody. A shared theme is one .launchrtheme file: a zip with theme.json and at
 /// most one picture. Only those two entries are ever read, their size is limited, and nothing in them is a path or a program.
 /// </summary>
 public sealed class ThemeStore(string folder, Action<string> log)
 {
-    public const string Extension = ".ngtheme";
-    const string Mark = "nightglassTheme";
+    public const string Extension = ".launchrtheme";
+    /// <summary>Files from before the product had this name can still be imported.</summary>
+    const string EarlierExtension = ".ngtheme", EarlierMark = "nightglassTheme";
+    public static bool IsThemeFile(string file) => Path.GetExtension(file).ToLowerInvariant() is Extension or EarlierExtension;
+    const string Mark = "launchrTheme";
     const int Format = 1, MostText = 64 << 10, MostPicture = 20 << 20, MostPixels = 8192;
     static readonly string[] Pictures = [".jpg", ".png"];
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) } };
@@ -77,8 +81,9 @@ public sealed class ThemeStore(string folder, Action<string> log)
         try
         {
             var o = JsonNode.Parse(json.AsSpan().StartsWith("\uFEFF"u8) ? json.AsSpan(3) : json, documentOptions: new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) as JsonObject;
-            if (o?[Mark] is not JsonValue v || !v.TryGetValue(out int format)) throw new ThemeException(ThemeProblem.NotATheme);
+            if ((o?[Mark] ?? o?[EarlierMark]) is not JsonValue v || !v.TryGetValue(out int format)) throw new ThemeException(ThemeProblem.NotATheme);
             if (format > Format) throw new ThemeException(ThemeProblem.TooNew);
+            foreach (var word in new[] { "layout", "font" }) if (o![word] is JsonValue w && w.TryGetValue(out string? s) && s.Equals(Product.Name, StringComparison.OrdinalIgnoreCase)) o[word] = Product.Id; // its own style has two names
             return o.Deserialize<Theme>(Json)!.Repaired();
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException) { throw new ThemeException(ThemeProblem.NotATheme); }
@@ -137,7 +142,7 @@ public sealed class ThemeStore(string folder, Action<string> log)
     {
         var found = new List<FileInfo>();
         foreach (var f in folders.Distinct(StringComparer.OrdinalIgnoreCase))
-            try { if (Directory.Exists(f)) found.AddRange(new DirectoryInfo(f).EnumerateFiles("*" + Extension)); if (File.Exists(Path.Combine(f, "theme.json"))) found.Add(new(Path.Combine(f, "theme.json"))); }
+            try { if (Directory.Exists(f)) found.AddRange(new DirectoryInfo(f).EnumerateFiles().Where(i => IsThemeFile(i.Name))); if (File.Exists(Path.Combine(f, "theme.json"))) found.Add(new(Path.Combine(f, "theme.json"))); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // a drive that was taken out
         return [.. found.OrderByDescending(f => f.LastWriteTimeUtc).Take(60).Select(f => f.FullName)];
     }

@@ -21,11 +21,11 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
 
 ## Downloads and direct starts
 
-- **Steam has no official way to download without a window.** Nightglass writes the small file with which Steam notes a game
+- **Steam has no official way to download without a window.** LAUNCHR writes the small file with which Steam notes a game
   that is to be downloaded, and the hidden Steam client does the rest with your account. Valve does not document or support this.
   Others use it on Windows with success, but a Steam update can end it. Steam reads the file for certain only when it starts,
   so it may be restarted in the background, never while a game runs. When Steam does not take the download, nothing is left
-  behind and Nightglass offers Steam's own window.
+  behind and LAUNCHR offers Steam's own window.
 - Pausing a Steam download closes Steam, because Steam has no command for it.
 - Steam itself always has to run for Steam games. It stays without a window, but may show its own questions, such as a licence.
 - **Epic Games and GOG** work through Legendary and gogdl, see [LICENSES](../LICENSES.md). They use the stores' servers with your
@@ -37,9 +37,9 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
   fetch are kept in `%LOCALAPPDATA%\Nightglass\stores\epic\save-copies`.
 - Runtimes that a game needs are installed before its first start. Windows asks for permission, which a controller cannot answer.
 - A game that must run as administrator may not start directly. Choose the store in Manage.
-- **Ubisoft, EA, Battle.net, Rockstar, Amazon, itch.io and Xbox** games still download in their own programs, in Nightglass'
+- **Ubisoft, EA, Battle.net, Rockstar, Amazon, itch.io and Xbox** games still download in their own programs, in LAUNCHR'
   frame. Ubisoft, EA, Battle.net and Rockstar games also need those programs to start.
-- Uninstalling Nightglass leaves downloaded games in the "Nightglass Games" folder of each drive.
+- Uninstalling LAUNCHR leaves downloaded games in the "LAUNCHR Games" folder of each drive ("Nightglass Games" where games were downloaded before 0.7.0).
 
 - The loading bar for Steam reads Steam's own log, because Steam says nothing else during a download. If its wording changes, the bar
   falls back to the size of the files on the drive.
@@ -47,23 +47,23 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
 ## Performance overlay
 
 - **It is not MangoHud itself.** MangoHud runs on Linux. A community version for Windows loads a DLL into every game, which anti-cheat
-  programs can take for cheating, so Nightglass has its own overlay with MangoHud's look and reads its configuration file.
+  programs can take for cheating, so LAUNCHR has its own overlay with MangoHud's look and reads its configuration file.
 - It is a window above the game. A game in **exclusive full screen** covers it: choose borderless or windowed full screen in the game.
-- **The processor's temperature needs a driver.** Windows gives it only to a kernel driver. Nightglass brings none, and offers PawnIO on the
+- **The processor's temperature needs a driver.** Windows gives it only to a kernel driver. LAUNCHR brings none, and offers PawnIO on the
   overlay's page: signed, open source, used by fan control programs. The consequence: any administrator program can use an installed driver to
   reach deep into the hardware, and an anti-cheat program may refuse to run next to it. Remove it on the same page. Without it the overlay
   shows the device's own sensor as SYS, if there is one that moves.
 - In a virtual machine there are no temperatures: it has no sensors.
 - Graphics temperature, power and fan come from the graphics driver, through Libre Hardware Monitor. Drivers that do not report them leave the value out, and so do many built-in graphics chips.
-- Frame rates come from Intel's PresentMon, run by Nightglass's service while the overlay is on. It counts the frames a game hands to Windows.
+- Frame rates come from Intel's PresentMon, run by LAUNCHR's service while the overlay is on. It counts the frames a game hands to Windows.
 - These MangoHud settings have no effect: limits (`fps_limit`), key shortcuts, logging, media player, Vulkan and Wine details, per-core lists.
 
 ## Risks
 
-- **Smart App Control.** Nightglass is not code-signed. Clean Windows 11 installs start with Smart App Control in evaluation, and
+- **Smart App Control.** LAUNCHR is not code-signed. Clean Windows 11 installs start with Smart App Control in evaluation, and
   it blocks unsigned programs if Windows turns it on. That would stop both the shell and the watchdog. The way out is
   Ctrl+Alt+Del, Task Manager, Run new task, `explorer`. Setup refuses to install when it is already on. The real fix is a code-signing certificate.
-- **Packaged (Xbox, Game Pass) games may need Explorer.** Nightglass tries without it, then retries with Explorer hidden in the background.
+- **Packaged (Xbox, Game Pass) games may need Explorer.** LAUNCHR tries without it, then retries with Explorer hidden in the background.
 - **Vendor apps** started from Windows' startup list do not run in Gaming Mode unless chosen in Settings.
 
 ## Limits by design or by Windows
@@ -72,15 +72,15 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
 - An update is applied by a restart. Shutting down with Windows' fast startup is not a restart.
 - Installing stores needs one Windows permission prompt, which a controller cannot answer. Use touch, a mouse or a keyboard.
   Windows' package manager may take up to an hour to arrive on a new installation.
-- Signing in happens in each store's own window, which Nightglass places inside its frame. It is not a rebuilt sign-in page,
+- Signing in happens in each store's own window, which LAUNCHR places inside its frame. It is not a rebuilt sign-in page,
   because a password must only be typed into the store itself. For Epic Games and GOG it is their web page. A store that signs in through a web browser opens the browser there.
 - A window that runs as administrator cannot be moved, clicked or typed into by a controller. Windows forbids it.
 - Under Wine a stand-in for Steam was placed, clicked and typed into. The controller part ran only as a simulation.
-- The language setting covers Nightglass, not Windows, whose language comes from the ISO.
+- The language setting covers LAUNCHR, not Windows, whose language comes from the ISO.
 - News, screenshots, genres and player numbers come from Steam's public pages, so other stores' games do not have them.
   Achievements come from a file of the Steam client. Its format is not documented and could change.
 - The console themes follow each console's layout and movement from public pictures and descriptions. Drawings, icons and letters are
-  Nightglass's own, no console sounds are included (you can import your own), and smaller pages such as Library, Downloads and a game's page keep Nightglass's shape in most of them.
+  LAUNCHR's own, no console sounds are included (you can import your own), and smaller pages such as Library, Downloads and a game's page keep LAUNCHR's shape in most of them.
 - Own music and sounds need Windows' media functions. The N editions of Windows lack them until the Media Feature Pack is installed.
 - There are no trailers and no "time to beat". The sources for play lengths need a developer key or have no public interface.
 

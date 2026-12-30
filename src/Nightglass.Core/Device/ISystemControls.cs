@@ -50,7 +50,7 @@ public interface ISystemControls
 
     PerformanceProfile? ActiveProfile { get; }
     bool ApplyProfile(PerformanceProfile profile);
-    /// <summary>Puts back the power settings that were in place before Nightglass changed them.</summary>
+    /// <summary>Puts back the power settings that were in place before LAUNCHR changed them.</summary>
     bool RestoreOriginalPower();
     PerformanceSample Sample();
 

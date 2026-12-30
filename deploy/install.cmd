@@ -1,9 +1,9 @@
 @echo off
-rem Installs Nightglass from C:\NightglassSetup, then restarts into Gaming Mode.
+rem Installs LAUNCHR from C:\LaunchrSetup, then restarts into Gaming Mode.
 rem "auto" is used by the first sign-in of a fresh installation. Without it, you are asked before anything changes.
 setlocal
 set "setup=%~dp0Nightglass.Setup.exe"
-set "icon=%PUBLIC%\Desktop\Install Nightglass.cmd"
+set "icon=%PUBLIC%\Desktop\Install LAUNCHR.cmd"
 if /i "%~1"=="auto" goto auto
 
 fltmc >nul 2>&1
@@ -14,7 +14,7 @@ if errorlevel 1 (
 "%setup%" install
 if errorlevel 1 (
   echo.
-  echo Nightglass was not installed. The log is C:\ProgramData\Nightglass\logs\setup.log
+  echo LAUNCHR was not installed. The log is C:\ProgramData\Nightglass\logs\setup.log
   pause
   exit /b 1
 )
@@ -27,7 +27,7 @@ exit /b 0
 :auto
 "%setup%" install --quiet --auto-sign-in >"%~dp0install.log" 2>&1
 if errorlevel 1 (
-  echo Nightglass setup ended with an error. >>"%~dp0install.log"
+  echo LAUNCHR setup ended with an error. >>"%~dp0install.log"
   >"%icon%" echo @"%~f0"
   exit /b 1
 )

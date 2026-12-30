@@ -114,7 +114,7 @@ public sealed class LauncherState
 
     public void Visit(IStoreProvider store, LaunchSpec launch) => StoreWanted?.Invoke(store, launch, null);
     public static string SignInProgram { get; } = Path.Combine(AppContext.BaseDirectory, "Nightglass.SignIn.exe");
-    /// <summary>Shows the store's own sign-in page. For stores that Nightglass uses without their program.</summary>
+    /// <summary>Shows the store's own sign-in page. For stores that LAUNCHR uses without their program.</summary>
     public void SignIn(IStoreProvider store, Action? then = null)
     {
         if (services.Account(store.Id) is not { } account) { OpenStore(store); return; }

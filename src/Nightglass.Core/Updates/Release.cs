@@ -27,7 +27,7 @@ public sealed record Release(Version Version, string Notes, Uri Package, long Si
             var size = a.GetProperty("size").GetInt64();
             if (Text(a, "digest") is not { } digest || !digest.StartsWith("sha256:", StringComparison.Ordinal) || digest.Length != 71 || size is <= 0 or > MaxSize) return null;
             var url = Text(a, "browser_download_url") ?? "";
-            if (!url.StartsWith($"https://github.com/{Product.Repository}/releases/download/", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!Product.Repositories.Any(r => url.StartsWith($"https://github.com/{r}/releases/download/", StringComparison.OrdinalIgnoreCase))) return null;
             return new(version, Text(r, "body")?.Trim() ?? "", new(url), size, digest[7..].ToUpperInvariant());
         }
         return null;

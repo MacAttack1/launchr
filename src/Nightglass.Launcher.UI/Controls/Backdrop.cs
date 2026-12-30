@@ -71,7 +71,7 @@ public sealed class Backdrop : Panel
         _scene.Covered = game is not null;
         _dust.IsVisible = game is not null && view == View.Home && Sky.Current.Theme is { Layout: Core.Themes.Arrangement.Strip, Scene: Core.Themes.Scene.Drift }; // specks of light float in front of the picture, too
         if (_dust.IsVisible) _dust.Wake();
-        _scene.Opacity = view == View.Calm && (Sky.Current.Theme.Scene is Core.Themes.Scene.Rods or Core.Themes.Scene.Core) ? .2 : 1;
+        _scene.Opacity = view == View.Calm && Sky.Current.Theme.Scene is Core.Themes.Scene.Rods or Core.Themes.Scene.Core or Core.Themes.Scene.Arcade ? .2 : view == View.Calm && Sky.Current.Theme.Scene is Core.Themes.Scene.Road or Core.Themes.Scene.Window ? .35 : 1;
         if (game is null) { Replace(_room, null, 0); Replace(_full, null, 0); _lens.Opacity = _shadeSide.Opacity = 0; if (view == View.Glass) { _key = ""; _lens.Picture = NightScene.Get("setup open water", 800, 800); _lens.Opacity = 1; } return; }
         var picture = await art.BackgroundAsync(game, 1600) ?? await art.CoverAsync(game, 700) ?? NightScene.Get(game.Key, 1280, 800);
         var soft = await art.BackgroundAsync(game, 12) ?? await art.CoverAsync(game, 8) ?? NightScene.Get(game.Key, 10, 6);

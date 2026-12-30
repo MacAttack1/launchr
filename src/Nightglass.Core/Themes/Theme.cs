@@ -2,14 +2,14 @@ using System.Globalization;
 using System.Text.Json.Serialization;
 namespace Nightglass.Core.Themes;
 
-/// <summary>What is drawn behind the pages. All of these are drawn by Nightglass itself.</summary>
-public enum Scene { Stars, Waves, Silk, Drift, Towers, Core, Blades, Tiles, Plain, Rods }
+/// <summary>What is drawn behind the pages. All of these are drawn by LAUNCHR itself.</summary>
+public enum Scene { Stars, Waves, Silk, Drift, Towers, Core, Blades, Tiles, Plain, Rods, Road, Arcade, Contours, Window }
 /// <summary>The shape of the games on Home.</summary>
 public enum TileShape { Tall, Square }
 /// <summary>How the pages are arranged and how one moves between them.</summary>
 public enum Arrangement
 {
-    /// <summary>Nightglass's own: tabs above a row of large covers.</summary>
+    /// <summary>LAUNCHR's own: tabs above a row of large covers.</summary>
     Nightglass,
     /// <summary>Small squares along the top, the chosen game fills the screen.</summary>
     Strip,
@@ -24,7 +24,15 @@ public enum Arrangement
     /// <summary>Pages that slide over each other like fans.</summary>
     Blades,
     /// <summary>A glowing ball with the menu around it.</summary>
-    Orb
+    Orb,
+    /// <summary>Covers that stand along a road and turn towards the viewer in the middle.</summary>
+    Flow,
+    /// <summary>A table of high scores next to the screen of an arcade cabinet.</summary>
+    Scores,
+    /// <summary>A path across a map, with a stop for every game.</summary>
+    Map,
+    /// <summary>Game cases side by side on a shelf. The chosen one is taken out.</summary>
+    Cases
 }
 /// <summary>Quiet music for the menus. None of it is a recording of a console.</summary>
 public enum Tune
@@ -43,9 +51,17 @@ public enum Tune
     /// <summary>Light wood and warm chords.</summary>
     Sunroom,
     /// <summary>A machine that hums, with signals.</summary>
-    Reactor
+    Reactor,
+    /// <summary>A road at night, with a pulse and a bright, running pattern.</summary>
+    Neon,
+    /// <summary>Square waves from an arcade, played softly.</summary>
+    Coin,
+    /// <summary>A walk outside: plucked strings and a flute-like tune.</summary>
+    Trail,
+    /// <summary>An old piano in a warm room with rain outside.</summary>
+    Lamplight
 }
-public enum Lettering { Nightglass, Plain, Technical }
+public enum Lettering { Nightglass, Plain, Technical, Pixel, Round, Book }
 
 /// <summary>
 /// How the whole interface looks. A theme is only a description: colours, a few choices and at most one picture. It can
@@ -69,7 +85,7 @@ public sealed record Theme
     /// <summary>Less important text.</summary>
     public string Quiet { get; init; } = "#B4BBD8";
     public Scene Scene { get; init; }
-    /// <summary>0 for square corners, 1 for Nightglass's own.</summary>
+    /// <summary>0 for square corners, 1 for LAUNCHR's own.</summary>
     public double Corners { get; init; } = 1;
     public TileShape Tiles { get; init; }
     public Lettering Font { get; init; }
@@ -126,7 +142,7 @@ public readonly record struct Rgb(byte R, byte G, byte B)
     public Rgb Towards(Rgb o, double t) => new((byte)Math.Round(R + (o.R - R) * t), (byte)Math.Round(G + (o.G - G) * t), (byte)Math.Round(B + (o.B - B) * t));
 }
 
-/// <summary>The themes that come with Nightglass.</summary>
+/// <summary>The themes that come with LAUNCHR.</summary>
 public static class BuiltInThemes
 {
     static Theme Sky(string id, string back, string surface, string accent, string top, string glow, Scene scene = Scene.Stars) => new() { Id = id, Name = id, Background = back, Surface = surface, Accent = accent, Top = top, Glow = glow, Scene = scene };
@@ -148,7 +164,7 @@ public static class BuiltInThemes
 
     /// <summary>
     /// In the manner of consoles that people remember: their colours, shapes and kind of background. Everything in them is
-    /// drawn for Nightglass. They hold no logo, picture, sound or font of any console maker.
+    /// drawn for LAUNCHR. They hold no logo, picture, sound or font of any console maker.
     /// </summary>
     public static readonly IReadOnlyList<Theme> Consoles =
     [
@@ -160,5 +176,14 @@ public static class BuiltInThemes
         new() { Id = "Xbox360", Layout = Arrangement.Blades, Music = Tune.Sunroom, Name = "Xbox 360 style", Background = "#E6EAE3", Top = "#FAFBF8", Glow = "#A9D65A", Surface = "#CBD3C6", Accent = "#3E7D0E", Text = "#1B2117", Quiet = "#48523F", Scene = Scene.Blades, Corners = .7, Tiles = TileShape.Tall, Font = Lettering.Plain, SceneOnHome = true },
         new() { Id = "XboxFirst", Layout = Arrangement.Orb, Music = Tune.Reactor, Name = "First Xbox style", Background = "#020702", Top = "#061206", Glow = "#4FA80F", Surface = "#12300F", Accent = "#B6F23A", Text = "#EFFFE0", Quiet = "#A3C68C", Scene = Scene.Core, Corners = .3, Tiles = TileShape.Tall, Font = Lettering.Technical, SceneOnHome = true },
     ];
-    public static IEnumerable<Theme> All => Colours.Concat(Consoles);
+
+    /// <summary>LAUNCHR's own worlds: each has its own arrangement, background, letters and music.</summary>
+    public static readonly IReadOnlyList<Theme> Worlds =
+    [
+        new() { Id = "NightDrive", Layout = Arrangement.Flow, Music = Tune.Neon, Name = "Night Drive", Background = "#12061F", Top = "#1A0A3C", Glow = "#FF3D8B", Surface = "#3A1763", Accent = "#2CE8E0", Text = "#FFFFFF", Quiet = "#D9BFEF", Scene = Scene.Road, Corners = .35, Tiles = TileShape.Tall, Font = Lettering.Technical, SceneOnHome = true },
+        new() { Id = "Arcade", Layout = Arrangement.Scores, Music = Tune.Coin, Name = "Arcade", Background = "#07071A", Top = "#0B0B2A", Glow = "#5B3BFF", Surface = "#20205A", Accent = "#FFE14A", Text = "#F2F5FF", Quiet = "#A9B4F0", Scene = Scene.Arcade, Corners = 0, Tiles = TileShape.Square, Font = Lettering.Pixel, SceneOnHome = true },
+        new() { Id = "Overworld", Layout = Arrangement.Map, Music = Tune.Trail, Name = "Overworld", Background = "#BFE0DC", Top = "#D8EFEA", Glow = "#6FB9B4", Surface = "#F6EBCB", Accent = "#C8401A", Text = "#1E2F33", Quiet = "#46585A", Scene = Scene.Contours, Corners = 1.3, Tiles = TileShape.Square, Font = Lettering.Round, SceneOnHome = true },
+        new() { Id = "GameRoom", Layout = Arrangement.Cases, Music = Tune.Lamplight, Name = "Game Room", Background = "#1B100A", Top = "#2E1C11", Glow = "#E09A4E", Surface = "#4A2D1B", Accent = "#FFC67E", Text = "#FFF2E0", Quiet = "#DDBF9E", Scene = Scene.Window, Corners = .4, Tiles = TileShape.Tall, Font = Lettering.Book, SceneOnHome = true },
+    ];
+    public static IEnumerable<Theme> All => Worlds.Concat(Colours).Concat(Consoles);
 }

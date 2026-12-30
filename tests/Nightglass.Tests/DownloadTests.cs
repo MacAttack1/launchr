@@ -259,13 +259,13 @@ public sealed class AccountTests : IDisposable
     {
         if (OperatingSystem.IsWindows()) return;
         _d.Write("local/Nightglass/stores/epic/user.json", EpicUser);
-        var games = Path.Combine(_d.Path, "Nightglass Games", "Fox");
+        var games = Path.Combine(_d.Path, "LAUNCHR Games", "Fox");
         var installed = JsonSerializer.Serialize(new Dictionary<string, object> { ["Fox"] = new { title = "Fox Game", install_path = games, version = "2", egl_guid = "" } });
         var tool = Script(HelperTool.Epic, $"mkdir -p '{games}'; echo '[cli] INFO: Install path: {games}' >&2; [ -n \"$FAIL\" ] || echo '{installed}' > \"$LEGENDARY_CONFIG_PATH/installed.json\"");
         var epic = new EpicAccount(_h, new ToolRunner(Tools, new(), _ => { }, _ => { }) { Accept = tool.Sha256 }, _p);
         var item = new DownloadItem { StoreId = "epic", GameId = "Fox", Title = "Fox Game", Drive = _d.Path };
         await epic.RunAsync(item, _ => { }, default);
-        Assert.Equal(games, item.Folder); Assert.Contains($"-y install Fox --skip-sdl --with-dlcs --base-path {Path.Combine(_d.Path, "Nightglass Games")}", File.ReadAllText(_d.File("asked")));
+        Assert.Equal(games, item.Folder); Assert.Contains($"-y install Fox --skip-sdl --with-dlcs --base-path {Path.Combine(_d.Path, "LAUNCHR Games")}", File.ReadAllText(_d.File("asked")));
         await epic.DiscardAsync(item); Assert.True(Directory.Exists(games)); // finished, so it stays
         File.Delete(_d.File("local/Nightglass/stores/epic/installed.json")); await epic.DiscardAsync(item); Assert.False(Directory.Exists(games));
         item.Folder = _d.Folder("Documents"); await Assert.ThrowsAsync<InvalidOperationException>(() => epic.DiscardAsync(item)); Assert.True(Directory.Exists(item.Folder));
@@ -290,7 +290,7 @@ public sealed class AccountTests : IDisposable
         _d.Write("local/Nightglass/stores/gog/account.json", """{"46899977096215655":{"access_token":"not real","refresh_token":"x"}}""");
         var web = new Web(u => u.Contains("getFilteredProducts") ? """{"totalPages":1,"products":[{"id":11,"title":"Old Game","image":"//i.gog.com/abc","worksOn":{"Windows":true}},{"id":12,"title":"Mac only","image":"","worksOn":{"Windows":false}}]}"""u8.ToArray()
             : u.EndsWith("/11") ? """{"game":{"vertical_cover":{"url_format":"https://i/v{formatter}.{ext}"},"background":null}}"""u8.ToArray() : null);
-        var games = Path.Combine(_d.Path, "Nightglass Games"); var folder = Path.Combine(games, "Old Game");
+        var games = Path.Combine(_d.Path, "LAUNCHR Games"); var folder = Path.Combine(games, "Old Game");
         var tool = Script(HelperTool.Gog, $$$"""
             case "$*" in *" info "*) echo '{"folder_name":"Old Game","versionName":"1.0","dependencies":["MSVC"]}';;
             *" download "*) mkdir -p '{{{folder}}}/bin'; touch '{{{folder}}}/bin/old.exe'; printf '%s' '{"playTasks":[{"type":"URLTask","link":"x"},{"type":"FileTask","isPrimary":true,"path":"bin\\old.exe","arguments":"-x","workingDir":"bin"}]}' > '{{{folder}}}/goggame-11.info';;

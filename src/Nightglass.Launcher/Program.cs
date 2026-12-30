@@ -177,7 +177,7 @@ static class Speaker
     }
     static nint Keep(byte[] wave) { var p = Marshal.AllocHGlobal(wave.Length); Marshal.Copy(wave, 0, p, wave.Length); return p; }
 
-    /// <summary>Reads a pack at once: these files are short. One that cannot be read leaves Nightglass's own sound in place.</summary>
+    /// <summary>Reads a pack at once: these files are short. One that cannot be read leaves LAUNCHR's own sound in place.</summary>
     static void Load(string? pack, Log log)
     {
         PlaySound(0, 0, 0); Long.Stop();

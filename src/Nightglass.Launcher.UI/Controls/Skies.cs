@@ -46,10 +46,11 @@ public sealed class Sky(Theme theme)
         Set("Canvas", now.Ink); Set("Mist", Color.Parse(theme.Quiet)); Set("Flare", Color.Parse(now.Light ? "#B3261E" : "#FF8F80")); Set("Track", A(now.Ink, 0x38));
         if (app.FindResource("Edge") is LinearGradientBrush edge) { var c = now.Light ? Colors.Black : Colors.White; byte[] strength = now.Light ? [0x24, 0x14, 0x20] : [0x59, 0x14, 0x26]; for (var i = 0; i < 3; i++) edge.GradientStops[i].Color = A(c, strength[i]); }
         foreach (var (name, size) in new[] { ("RoundKey", 10.0), ("RoundRow", 14), ("RoundPanel", 22), ("RoundTab", 22), ("RoundPill", 33) }) app.Resources[name] = Round(size);
-        app.Resources["Face"] = new FontFamily(theme.Font switch { Lettering.Plain => "Segoe UI Variable Display, Segoe UI Variable, Segoe UI, sans-serif", Lettering.Technical => "Bahnschrift, Segoe UI, sans-serif", _ => "avares://Nightglass.Launcher.UI/Assets#Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif" });
+        app.Resources["Face"] = new FontFamily(theme.Font switch { Lettering.Plain => "Segoe UI Variable Display, Segoe UI Variable, Segoe UI, sans-serif", Lettering.Technical => "Bahnschrift, Segoe UI, sans-serif",
+            Lettering.Pixel => "avares://Nightglass.Launcher.UI/Assets#Jersey 15, Segoe UI", Lettering.Round => "avares://Nightglass.Launcher.UI/Assets#Fredoka, Segoe UI", Lettering.Book => "avares://Nightglass.Launcher.UI/Assets#Fraunces, Georgia", _ => "avares://Nightglass.Launcher.UI/Assets#Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif" });
         Changed?.Invoke();
     }
 
-    /// <summary>A corner that is <paramref name="size"/> wide in Nightglass's own shape.</summary>
+    /// <summary>A corner that is <paramref name="size"/> wide in LAUNCHR's own shape.</summary>
     public static CornerRadius Round(double size) => new(Math.Round(size * Current.Theme.Corners, 1));
 }

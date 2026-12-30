@@ -17,7 +17,7 @@ public interface IPrograms
 }
 
 /// <summary>
-/// An open source command line program that Nightglass uses for one store. It is fetched from its own project when it is
+/// An open source command line program that LAUNCHR uses for one store. It is fetched from its own project when it is
 /// first needed, and only the exact file that was checked for this release is accepted.
 /// </summary>
 public sealed record HelperTool(string Name, string Version, string Address, string Sha256)

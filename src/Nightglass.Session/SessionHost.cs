@@ -58,7 +58,7 @@ sealed class SessionHost
         {
             _log.Error("Gaming Mode failed to start twice in a row; starting on the desktop");
             await _modes.StartAsync(OperatingMode.Desktop);
-            _shell.NotifyUser("Gaming Mode did not start properly the last two times, so Nightglass opened the desktop.\n\nTo try again, open \"Gaming Mode\" on the desktop or restart.\nLogs are in " + _paths.Logs);
+            _shell.NotifyUser("Gaming Mode did not start properly the last two times, so LAUNCHR opened the desktop.\n\nTo try again, open \"Gaming Mode\" on the desktop or restart.\nLogs are in " + _paths.Logs);
         }
         else
         {

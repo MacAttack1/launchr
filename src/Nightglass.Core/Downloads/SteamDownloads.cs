@@ -6,7 +6,7 @@ namespace Nightglass.Core.Downloads;
 
 /// <summary>
 /// Lets the Steam client download a game while it stays in the background. Steam has no command for that: its install link
-/// always opens a window. So Nightglass writes the small file with which Steam itself notes a game that has to be
+/// always opens a window. So LAUNCHR writes the small file with which Steam itself notes a game that has to be
 /// downloaded (appmanifest_ID.acf), and Steam does the rest with the signed-in account. Steam refuses games that the
 /// account does not own. Valve does not document this. An existing file is never changed, and the new one is removed again
 /// when Steam does not take it up.

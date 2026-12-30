@@ -18,8 +18,8 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
 
     public void Start()
     {
-        new Thread(Poll) { IsBackground = true, Name = "Nightglass input" }.Start();
-        new Thread(HidLoop) { IsBackground = true, Name = "Nightglass HID" }.Start();
+        new Thread(Poll) { IsBackground = true, Name = "LAUNCHR input" }.Start();
+        new Thread(HidLoop) { IsBackground = true, Name = "LAUNCHR HID" }.Start();
     }
 
     /// <summary>Only bound keys are looked at, so ordinary typing is never observed.</summary>

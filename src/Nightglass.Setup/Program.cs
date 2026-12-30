@@ -29,11 +29,11 @@ try
         case StorePackages.SensorDriver: return SensorDriver(args.Contains("remove"));
         default:
             Console.WriteLine("""
-                Nightglass setup
+                LAUNCHR setup
 
                   plan        Show every change without making any
-                  install     Install Nightglass and use Gaming Mode for the signed-in account
-                  uninstall   Undo every change and remove Nightglass
+                  install     Install LAUNCHR and use Gaming Mode for the signed-in account
+                  uninstall   Undo every change and remove LAUNCHR
                   status      Show what is installed and which changes are active
                   rollback    Go back to the version before the last update, at the next restart
                   install-stores steam epic ...
@@ -59,7 +59,7 @@ InstallOptions Options()
     var (domain, name) = SignedInUser();
     var sid = ((SecurityIdentifier)new NTAccount(domain, name).Translate(typeof(SecurityIdentifier))).Value;
     var auto = args.Contains("--auto-sign-in");
-    if (auto && !HasNoPassword(domain, name)) throw new InvalidOperationException($"{name} has a password. Nightglass does not store passwords, so automatic sign-in was not set up. Microsoft's free Autologon tool can do it with an encrypted password.");
+    if (auto && !HasNoPassword(domain, name)) throw new InvalidOperationException($"{name} has a password. LAUNCHR does not store passwords, so automatic sign-in was not set up. Microsoft's free Autologon tool can do it with an encrypted password.");
     return new(target, sid, auto ? name : null, auto ? domain : null);
 }
 
@@ -72,12 +72,12 @@ void ShowPlan(InstallOptions o)
 
 int Install()
 {
-    if (Environment.OSVersion.Version.Build < 22000) throw new PlatformNotSupportedException("Nightglass needs Windows 11.");
-    // Nightglass is not code-signed yet, and Smart App Control blocks unsigned programs. As the shell, that would be a black screen.
+    if (Environment.OSVersion.Version.Build < 22000) throw new PlatformNotSupportedException("LAUNCHR needs Windows 11.");
+    // LAUNCHR is not code-signed yet, and Smart App Control blocks unsigned programs. As the shell, that would be a black screen.
     switch (Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\CI\Policy", "VerifiedAndReputablePolicyState", 0))
     {
-        case 1: throw new InvalidOperationException("Smart App Control is on and would block Nightglass, which is not code-signed. Nothing was changed.");
-        case 2: Console.WriteLine("Note: Smart App Control is in evaluation. If Windows later turns it on, it will block this unsigned version of Nightglass.\n"); log.Info("Smart App Control is in evaluation"); break;
+        case 1: throw new InvalidOperationException("Smart App Control is on and would block LAUNCHR, which is not code-signed. Nothing was changed.");
+        case 2: Console.WriteLine("Note: Smart App Control is in evaluation. If Windows later turns it on, it will block this unsigned version of LAUNCHR.\n"); log.Info("Smart App Control is in evaluation"); break;
     }
     var options = Options();
     ShowPlan(options);
@@ -91,7 +91,7 @@ int Install()
         if (!File.Exists(Path.Combine(AppContext.BaseDirectory, needed))) throw new FileNotFoundException($"{needed} is missing next to the setup program.");
 
     RemoveService(Service); // releases files during an upgrade
-    StopPrograms(Product.Name);
+    StopPrograms(Product.Id);
     MoveFromVela();
     CopyFiles(AppContext.BaseDirectory, target);
     AddService();
@@ -109,17 +109,17 @@ int Uninstall()
 {
     if (!quiet)
     {
-        Console.Write("Remove Nightglass and restore the previous settings? Your games and saved library stay.\nIf you use a performance profile, first set Performance to Windows default in Nightglass, which puts your power settings back.\nType yes: ");
+        Console.Write("Remove LAUNCHR and restore the previous settings? Your games and saved library stay.\nIf you use a performance profile, first set Performance to Windows default in LAUNCHR, which puts your power settings back.\nType yes: ");
         if (Console.ReadLine()?.Trim().ToLowerInvariant() != "yes") { Console.WriteLine("Nothing was changed."); return 1; }
     }
     foreach (var note in ledger.RevertAll()) { Console.WriteLine(note); log.Info(note); }
     RemoveService(Service);
-    StopPrograms(Product.Name);
+    StopPrograms(Product.Id);
     File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "Gaming Mode.lnk"));
     DeleteFolder(target);
     DeleteFolder(UpdateFiles.ForThisDevice().Folder);
     log.Info("Uninstalled");
-    Console.WriteLine("Nightglass is removed. Restart to return to the normal Windows desktop.\nIf you used a performance profile, reset it with: powercfg /restoredefaultschemes (this also removes custom power plans).");
+    Console.WriteLine("LAUNCHR is removed. Restart to return to the normal Windows desktop.\nIf you used a performance profile, reset it with: powercfg /restoredefaultschemes (this also removes custom power plans).");
     return 0;
 }
 
@@ -139,7 +139,7 @@ void MoveFromVela()
     if (Registry.GetValue($@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\{sid}", "ProfileImagePath", null) is string profile)
     {
         // Favourites, playtime, buttons and settings move along.
-        var (from, to) = (Path.Combine(profile, "AppData", "Local", old), Path.Combine(profile, "AppData", "Local", Product.Name));
+        var (from, to) = (Path.Combine(profile, "AppData", "Local", old), Path.Combine(profile, "AppData", "Local", Product.Id));
         if (Directory.Exists(from) && !Directory.Exists(to)) try { Directory.Move(from, to); } catch (IOException e) { log.Error("Moving the library", e); Console.WriteLine($"The old library stays in {from}."); }
     }
     DeleteFolder(oldTarget);
@@ -221,7 +221,7 @@ static void CopyFiles(string from, string to)
 
 void AddService()
 {
-    Sc("create", Service, "binPath=", $"\"{Path.Combine(target, "Nightglass.Service.exe")}\"", "start=", "auto", "DisplayName=", "Nightglass recovery watchdog");
+    Sc("create", Service, "binPath=", $"\"{Path.Combine(target, "Nightglass.Service.exe")}\"", "start=", "auto", "DisplayName=", "LAUNCHR recovery watchdog");
     Sc("description", Service, "Opens the Windows desktop if Gaming Mode and its own recovery have both failed.");
     Sc("failure", Service, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/30000");
     Sc("start", Service);
@@ -269,7 +269,7 @@ void RestorePoint()
     {
         using var restore = new ManagementClass(@"\\.\root\default", "SystemRestore", null);
         using var p = restore.GetMethodParameters("CreateRestorePoint");
-        (p["Description"], p["RestorePointType"], p["EventType"]) = ("Before installing Nightglass", 0u, 100u);
+        (p["Description"], p["RestorePointType"], p["EventType"]) = ("Before installing LAUNCHR", 0u, 100u);
         var result = Convert.ToUInt32(restore.InvokeMethod("CreateRestorePoint", p, null)["ReturnValue"]);
         Console.WriteLine(result == 0 ? "A restore point was created." : "No restore point was created, because System Restore is off. Uninstall still works.");
     }

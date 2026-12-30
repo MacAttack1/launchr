@@ -75,6 +75,8 @@
   <!-- For layouts that show what is chosen by its place, size and brightness. -->
   <Style Selector="Button.bare"><Setter Property="Padding" Value="0"/><Setter Property="MinHeight" Value="0"/><Setter Property="CornerRadius" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Left"/></Style>
   <Style Selector="Button.bare:focus"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{StaticResource Canvas}"/></Style>
+  <Style Selector="Button.bare"><Setter Property="ClipToBounds" Value="False"/></Style>
+  <Style Selector="Button.bare /template/ ContentPresenter"><Setter Property="ClipToBounds" Value="False"/></Style>
   <Style Selector="Button.bare:pointerover"><Setter Property="Background" Value="Transparent"/></Style>
   <Style Selector="Button.bare:focus TextBlock.quiet"><Setter Property="Foreground" Value="{StaticResource Mist}"/></Style>
   <Style Selector="Button.bare.chosen"><Setter Property="Background" Value="Transparent"/></Style>

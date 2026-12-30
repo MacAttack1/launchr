@@ -2,8 +2,8 @@ using Nightglass.Core.Themes;
 namespace Nightglass.Core.Music;
 
 /// <summary>
-/// Quiet music for the menus, written for Nightglass and made by calculation, so no recording comes with the program. Each
-/// piece has the mood of the console that a layout reminds of, and none of them quotes its melody. The end runs into the beginning.
+/// Quiet music for the menus, written for LAUNCHR and made by calculation, so no recording comes with the program. Each
+/// piece has the mood of a theme or of the console that a layout reminds of, and none of them quotes a melody. The end runs into the beginning.
 /// </summary>
 public static class Composer
 {
@@ -15,7 +15,8 @@ public static class Composer
         var s = tune switch
         {
             Tune.Depths => Depths(stop), Tune.Ribbon => Ribbon(stop), Tune.Tide => Tide(stop), Tune.Glimmer => Glimmer(stop),
-            Tune.Lounge => Lounge(stop), Tune.Sunroom => Sunroom(stop), Tune.Reactor => Reactor(stop), _ => new Studio(1, 1, stop)
+            Tune.Lounge => Lounge(stop), Tune.Sunroom => Sunroom(stop), Tune.Reactor => Reactor(stop),
+            Tune.Neon => Neon(stop), Tune.Coin => Coin(stop), Tune.Trail => Trail(stop), Tune.Lamplight => Lamplight(stop), _ => new Studio(1, 1, stop)
         };
         return s.Finish();
     }
@@ -130,6 +131,84 @@ public static class Composer
         return s;
     }
 
+    // Night Drive: a pulse that does not stop, wide chords and a pattern that runs above them.
+    static Studio Neon(CancellationToken stop)
+    {
+        const double beat = 60 / 90.0; // 90 beats a minute, 28 bars
+        var s = new Studio(28 * 4 * beat, 104, stop) { Room = .34, Tail = .82 };
+        int[][] chords = [[45, 57, 60, 64, 71], [41, 57, 60, 65, 69], [48, 55, 60, 64, 71], [43, 55, 59, 62, 69]];
+        for (var bar = 0; bar < 28; bar++)
+        {
+            var (at, c) = (bar * 4 * beat, chords[bar / 2 % 4]);
+            if (bar % 2 == 0) for (var k = 1; k < 5; k++) s.Pad(at - .3, 8 * beat + 1, c[k], .075, (k - 2.5) * .45, .62, .9, 1.4);
+            for (var k = 0; k < 8; k++) s.Pad(at + k * beat / 2, .30, c[0] - (k % 4 == 3 ? 0 : 12), .24, 0, .45, .012, .16);
+            for (var k = 0; k < 4; k++) { s.Drum(at + k * beat, k % 2 == 0 ? .30 : .20); s.Shaker(at + (k + .5) * beat, .020, k % 2 == 0 ? .35 : -.35); }
+            if (bar % 14 < 2) continue; // the pattern takes a breath
+            int[] run = [1, 2, 3, 4, 3, 2, 4, 3];
+            for (var k = 0; k < 16; k++) s.Pluck(at + k * beat / 4, c[run[(k + bar) % 8]] + (k % 8 > 5 ? 24 : 12), .050 + (k % 4 == 0 ? .018 : 0), Math.Sin(k * .8) * .7, .42);
+        }
+        return s;
+    }
+
+    // Arcade: four plain waves, as the small chips had. Soft, because it runs for hours.
+    static Studio Coin(CancellationToken stop)
+    {
+        const double step = .14;
+        var s = new Studio(28 * 16 * step, 115, stop) { Room = .16, Tail = .66 };
+        int[][] chords = [[48, 60, 64, 67], [45, 57, 60, 64], [41, 57, 60, 65], [43, 59, 62, 67]];
+        int[] tune = [2, 0, 3, 2, 0, 1, 0, 2, 3, 0, 1, 0, 2, 0, 0, 0];
+        for (var bar = 0; bar < 28; bar++)
+        {
+            var (at, c) = (bar * 16 * step, chords[bar % 4]); var part = bar / 4 % 7;
+            for (var k = 0; k < 16; k++)
+            {
+                if (k % 4 is 0 or 2) s.Chip(at + k * step, step * 1.5, c[0] - 12 + (k % 8 == 6 ? 7 : 0), .10, 0, 4);
+                s.Chip(at + k * step, step * .7, c[1 + k % 3] + 12, .026, k % 2 == 0 ? -.5 : .5, 8);
+                if (part is not (0 or 4) && tune[(k + bar % 2 * 3) % 16] is > 0 and var n) s.Chip(at + k * step, step * 1.8, c[n] + (part > 4 && k > 7 ? 24 : 12), .060, .1, 2);
+                if (k % 8 == 4) s.Shaker(at + k * step, .034, .1); else if (k % 2 == 0) s.Shaker(at + k * step, .012, -.2);
+            }
+        }
+        return s;
+    }
+
+    // Overworld: a walk in three-four time.
+    static Studio Trail(CancellationToken stop)
+    {
+        const double beat = .5;
+        var s = new Studio(48 * 3 * beat, 126, stop) { Room = .26, Tail = .76 };
+        int[][] chords = [[50, 62, 66, 69], [43, 59, 62, 67], [47, 62, 66, 71], [45, 61, 64, 69]];
+        int[] tune = [81, 78, 74, 76, 79, 83, 81, 78, 71, 73, 76, 69, 74, 78, 81, 83, 79, 76, 78, 74, 71, 73, 69, 74];
+        for (var bar = 0; bar < 48; bar++)
+        {
+            var (at, c) = (bar * 3 * beat, chords[bar / 2 % 4]);
+            s.Pad(at, 1.3, c[0], .15, 0, .2, .03, .7);
+            for (var k = 1; k < 6; k++) s.Pluck(at + k * beat / 2, c[1 + (k * 2 + bar) % 3] + (k == 3 ? 12 : 0), .085, k % 2 == 0 ? -.45 : .45, .9);
+            if (bar % 2 == 0) for (var k = 1; k < 4; k++) s.Pad(at - .2, 3.5, c[k], .040, (k - 2) * .5, .25, .8, 1.2);
+            if (bar % 16 < 4) continue;
+            var note = tune[(bar * 2 / 3 + bar) % tune.Length]; note = c.Skip(1).SelectMany(n => new[] { n, n + 12, n + 24 }).MinBy(n => Math.Abs(n - note)); // on the chord
+            s.Flute(at, bar % 4 == 3 ? 1.4 : .9, note, .070, .15); if (bar % 4 != 3) s.Flute(at + 2 * beat, .5, note + (bar % 3 == 0 ? 2 : -2), .055, .15);
+        }
+        return s;
+    }
+
+    // Game Room: a piano that somebody plays for themselves, and rain on the window.
+    static Studio Lamplight(CancellationToken stop)
+    {
+        const double beat = .82;
+        var s = new Studio(24 * 4 * beat, 137, stop) { Room = .24, Tail = .74 };
+        int[][] chords = [[41, 57, 60, 64, 67], [46, 57, 62, 65, 69], [43, 58, 62, 65, 69], [36, 58, 62, 64, 69], [45, 60, 64, 67, 71], [38, 60, 64, 65, 69]];
+        for (var bar = 0; bar < 24; bar++)
+        {
+            var (at, c) = (bar * 4 * beat, chords[bar % 6]);
+            s.Keys(at, c[0], .19, -.2, 3.4); s.Keys(at + 2 * beat + .02, c[0] + 7, .10, -.2, 2.6);
+            for (var k = 1; k < 5; k++) { s.Keys(at + beat + k * .018, c[k], .060, -.3 + k * .15, 2.6); if (bar % 2 == 0) s.Keys(at + 2.66 * beat + k * .015, c[k], .042, -.3 + k * .15, 2); }
+            for (var k = 0; k < 4; k++) if ((bar * 3 + k * 5) % 7 < 4) s.Keys(at + (k + (k % 2 == 0 ? 0 : .66)) * beat + s.Chance() * .03, c[1 + (k * 3 + bar) % 4] + 12, .080 - k * .008, .3, 2.8);
+        }
+        s.Wind(.012, 5200, 6800, 26, -.3); s.Wind(.012, 4200, 6000, 39, .4);
+        for (var t = .5; t < 24 * 4 * beat - 1; t += .10 + s.Chance() * .32) s.Shaker(t, .003 + s.Chance() * .006, s.Chance() * 1.6 - .8);
+        return s;
+    }
+
     // First Xbox: a machine that is awake. Hum, distant metal and signals.
     static Studio Reactor(CancellationToken stop)
     {
@@ -229,6 +308,37 @@ sealed class Studio(double seconds, int seed, CancellationToken stop)
     public void Keys(double at, double note, double loud, double pan, double length) { var f = Hz(note); Struck(at, length, loud, pan, .006, (f, 1, length / 4), (f * 2.001, .28, length / 6), (f * 3.003, .10, length / 9), (f * 4.01, .05, length / 14), (f * 14, .03, .05)); }
     public void Ping(double at, double note, double loud, double pan) { var f = Hz(note); Struck(at, .5, loud, pan, .004, (f, 1, .09), (f * 1.5, .3, .05)); }
     public void Metal(double at, double note, double loud, double pan) { var f = Hz(note); Struck(at, 6, loud, pan, .02, (f, 1, 1.6), (f * 1.41, .7, 1.3), (f * 2.23, .5, 1.0), (f * 3.67, .3, .7), (f * 5.13, .2, .4)); }
+
+    /// <summary>A soft drum: a low tone that falls.</summary>
+    public void Drum(double at, double loud)
+    {
+        var (begin, phase) = (At(at), 0.0);
+        for (int i = 0, p = begin; i < R * .28; i++) { var t = (double)i / R; phase += 2 * Math.PI * (52 + 70 * Math.Exp(-t * 38)) / R; var s = (float)(loud * Math.Sin(phase) * Math.Exp(-t * 13) * Math.Min(1, t / .003)); _l[p] += s; _r[p] += s; if (++p == _n) p = 0; }
+    }
+    /// <summary>A pulse wave as from an early sound chip, without the overtones that would hiss. The pulse lasts one part in <paramref name="duty"/>.</summary>
+    public void Chip(double at, double length, double note, double loud, double pan, int duty)
+    {
+        stop.ThrowIfCancellationRequested();
+        var hz = Hz(note); var (l, r) = Pan(pan); var top = Math.Clamp((int)(R * .20 / hz), 1, 11); var count = (int)(length * R);
+        for (var h = 1; h <= top; h++)
+        {
+            var g = loud * .8 * Math.Sin(Math.PI * h / duty) / h * Math.Exp(-h * .10); if (Math.Abs(g) < 1e-5) continue;
+            var (ss, cc) = Math.SinCos(2 * Math.PI * hz * h / R); double x = 1, y = 0;
+            for (int i = 0, p = At(at); i < count; i++) { (x, y) = (x * cc - y * ss, x * ss + y * cc); var s = (float)(y * g * Math.Min(1, i / (.004 * R)) * Math.Min(1, (count - i) / (.02 * R)) * Math.Exp(-2.2 * i / count)); _l[p] += s * l; _r[p] += s * r; if (++p == _n) p = 0; }
+        }
+    }
+    /// <summary>A tone that is blown, with a little breath and a slow tremble.</summary>
+    public void Flute(double at, double length, double note, double loud, double pan)
+    {
+        stop.ThrowIfCancellationRequested();
+        var (hz, count, phase) = (Hz(note), (int)(length * R), 0.0); var (l, r) = Pan(pan);
+        for (int i = 0, p = At(at); i < count; i++)
+        {
+            var t = (double)i / R; phase += 2 * Math.PI * hz * (1 + .004 * Math.Min(1, t * 2) * Math.Sin(t * 32)) / R;
+            var s = (float)(loud * (Math.Sin(phase) + .22 * Math.Sin(2 * phase) + .10 * Math.Sin(3 * phase)) * Ease(t / .07) * Ease((length - t) / .16));
+            _l[p] += s * l; _r[p] += s * r; if (++p == _n) p = 0;
+        }
+    }
 
     /// <summary>A low tone that beats. The number of beats fits the length, so that the tape has no seam.</summary>
     public void Hum(double note, double loud, double beats)

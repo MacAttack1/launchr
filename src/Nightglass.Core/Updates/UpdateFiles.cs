@@ -15,8 +15,8 @@ public sealed record UpdateStatus(UpdateState State, string? Version = null, str
 public sealed class UpdateFiles(string shared, string protectedFolder)
 {
     public static UpdateFiles ForThisDevice() => new(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Product.Name, "updates"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Product.Name + " Update"));
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Product.Id, "updates"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Product.Id + " Update"));
 
     string Off => Path.Combine(shared, "off");
     string Now => Path.Combine(shared, "check-now");

@@ -1,15 +1,15 @@
 <#
 .SYNOPSIS
-  Turns your own Windows 11 ISO into an installer for Nightglass.
+  Turns your own Windows 11 ISO into an installer for LAUNCHR.
 .DESCRIPTION
-  Copies the contents of a Windows 11 ISO, adds Nightglass and an answer file, and writes a new UEFI-bootable ISO.
+  Copies the contents of a Windows 11 ISO, adds LAUNCHR and an answer file, and writes a new UEFI-bootable ISO.
   The Windows files are not modified, and the source ISO is not changed. The result installs on any 64-bit
   PC that meets the Windows 11 requirements: desktops, laptops, handhelds and mini PCs.
 .EXAMPLE
-  .\Build-NightglassIso.ps1 -WindowsIso D:\Win11.iso -OutputIso D:\Nightglass.iso
+  .\Build-LaunchrIso.ps1 -WindowsIso D:\Win11.iso -OutputIso D:\LAUNCHR.iso
 .EXAMPLE
-  .\Build-NightglassIso.ps1 -WindowsIso D:\Win11.iso -OutputIso D:\Nightglass.iso -DriverFolder D:\Drivers
-  .\Build-NightglassIso.ps1 -CheckIso D:\Nightglass.iso
+  .\Build-LaunchrIso.ps1 -WindowsIso D:\Win11.iso -OutputIso D:\LAUNCHR.iso -DriverFolder D:\Drivers
+  .\Build-LaunchrIso.ps1 -CheckIso D:\LAUNCHR.iso
   Checks that an ISO has a working UEFI boot entry. Changes nothing and needs no administrator rights.
 .NOTES
   D:\Drivers can hold one subfolder per device. Windows Setup picks the drivers that match.
@@ -25,14 +25,14 @@ param(
     [string]$Region,
     [string]$Keyboard,
     [string]$TimeZone,
-    [string]$WorkFolder = (Join-Path ([IO.Path]::GetTempPath()) 'NightglassIso')
+    [string]$WorkFolder = (Join-Path ([IO.Path]::GetTempPath()) 'LaunchrIso')
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 # Not a parameter default: Windows PowerShell 5.1 leaves $PSScriptRoot empty there when a script runs with -File.
 if (-not $AppFolder) { $AppFolder = Join-Path $PSScriptRoot 'app' }
 
-function New-NightglassUnattend {
+function New-LaunchrUnattend {
     param([string]$Template, [string]$UserName, [string]$Language, [string]$Region, [string]$Keyboard, [string]$TimeZone)
     if ($UserName -notmatch '^[^"/\\\[\]:;|=,+*?<>@]{1,20}$' -or $UserName.Trim(' .') -ne $UserName) { throw "'$UserName' is not a valid Windows account name." }
     if ($UserName -in 'Administrator', 'Guest', 'DefaultAccount', 'WDAGUtilityAccount', 'SYSTEM', 'NONE') { throw "'$UserName' is reserved by Windows." }
@@ -46,9 +46,9 @@ function New-NightglassUnattend {
     $text
 }
 
-function Add-NightglassToMedia {
+function Add-LaunchrToMedia {
     param([string]$Media, [string]$AppFolder, [string]$Unattend, [string]$DriverFolder)
-    $payload = [IO.Path]::Combine($Media, 'sources', '$OEM$', '$1', 'NightglassSetup')
+    $payload = [IO.Path]::Combine($Media, 'sources', '$OEM$', '$1', 'LaunchrSetup')
     New-Item -ItemType Directory -Force -Path $payload | Out-Null
     Copy-Item -Path (Join-Path $AppFolder '*') -Destination $payload -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.cmd') -Destination $payload
@@ -110,14 +110,14 @@ function Mount-WindowsIso([string]$Path, [string]$TempFolder) {
 function Assert-WindowsMedia([string]$Root) {
     $wim = 'install.wim', 'install.esd' | ForEach-Object { [IO.Path]::Combine($Root, 'sources', $_) } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $wim) { throw 'This is not a Windows installation ISO.' }
-    # Such answers could win over Nightglass's. An ISO made by an older version of this script has one too.
+    # Such answers could win over LAUNCHR's. An ISO made by an older version of this script has one too.
     if (Test-Path -LiteralPath (Join-Path $Root 'autounattend.xml')) { throw 'This ISO already has its own setup answers. Use the original Windows ISO from microsoft.com.' }
     $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $Root 'setup.exe')
     if ("$($signature.Status)" -eq 'NotSigned') { Write-Warning 'setup.exe has no signature inside the file, so its origin could not be checked. Only continue with an ISO from microsoft.com.' }
     elseif ("$($signature.Status)" -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "setup.exe is not signed by Microsoft ($($signature.Status)). Use an unmodified ISO." }
     $info = Get-WindowsImage -ImagePath $wim -Index 1
-    if ([Version]"$($info.Version)" -lt [Version]'10.0.22000') { throw "This ISO holds Windows build $($info.Version). Nightglass needs Windows 11." }
-    if ("$($info.Architecture)" -notin '9', 'x64', 'amd64') { throw "This ISO is for $($info.Architecture) PCs. Nightglass needs the 64-bit x86 version." }
+    if ([Version]"$($info.Version)" -lt [Version]'10.0.22000') { throw "This ISO holds Windows build $($info.Version). LAUNCHR needs Windows 11." }
+    if ("$($info.Architecture)" -notin '9', 'x64', 'amd64') { throw "This ISO is for $($info.Architecture) PCs. LAUNCHR needs the 64-bit x86 version." }
     $language = "$(@($info.Languages)[0])" -replace '\s.*$', ''
     if ($language -notmatch '^[A-Za-z]{2,3}(-[A-Za-z0-9]+)+$') { throw "Could not read the language of this ISO (got '$language')." }
     $language
@@ -171,10 +171,10 @@ function Write-BootableIso([string]$Folder, [string]$Path) {
         return
     }
     # Without the Windows ADK, use the disc-image writer built into Windows.
-    if (-not ('NightglassIsoWriter' -as [type])) {
+    if (-not ('LaunchrIsoWriter' -as [type])) {
         Add-Type -TypeDefinition @'
 using System; using System.IO; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
-public static class NightglassIsoWriter {
+public static class LaunchrIsoWriter {
     public static void Save(object source, string path, int blockSize, int blocks) {
         var input = (IStream)source; var buffer = new byte[blockSize * 1024]; var got = Marshal.AllocHGlobal(4);
         try { using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20)) {
@@ -203,12 +203,12 @@ public static class NightglassIsoWriter {
         $image.BootImageOptions = $options
         $image.Root.AddTree($Folder, $false)
         $result = $image.CreateResultImage()
-        [NightglassIsoWriter]::Save($result.ImageStream, $Path, $result.BlockSize, $result.TotalBlocks)
+        [LaunchrIsoWriter]::Save($result.ImageStream, $Path, $result.BlockSize, $result.TotalBlocks)
     }
     finally { $stream.Close(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($image) }
 }
 
-function Invoke-NightglassIsoBuild {
+function Invoke-LaunchrIsoBuild {
     if ($env:OS -ne 'Windows_NT') { throw 'Building the ISO needs Windows.' }
     if (-not (Test-Administrator)) { throw 'Open PowerShell as administrator. Reading the Windows image needs it.' }
     if (-not $WindowsIso -or -not (Test-Path -LiteralPath $WindowsIso)) { throw 'Give the path of a Windows 11 ISO with -WindowsIso. Download one from https://www.microsoft.com/software-download/windows11' }
@@ -220,7 +220,7 @@ function Invoke-NightglassIsoBuild {
     }
     $WindowsIso = (Resolve-Path -LiteralPath $WindowsIso).ProviderPath
     $OutputIso = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputIso)
-    if (Test-InOneDrive $OutputIso) { Write-Warning 'The new ISO will be inside OneDrive, which will start uploading about 8 GB. A folder such as C:\Nightglass avoids that.' }
+    if (Test-InOneDrive $OutputIso) { Write-Warning 'The new ISO will be inside OneDrive, which will start uploading about 8 GB. A folder such as C:\LAUNCHR avoids that.' }
     $work = Join-Path $WorkFolder ([Guid]::NewGuid().ToString('N'))   # a new folder every time, so nothing of yours is overwritten
     $media = Join-Path $work 'media'
     New-Item -ItemType Directory -Force -Path $media | Out-Null
@@ -239,10 +239,10 @@ function Invoke-NightglassIsoBuild {
         robocopy $mounted.Root $media /E /DCOPY:T /A-:RSH /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "Copying failed with robocopy code $LASTEXITCODE." }
 
-        Write-Host 'Adding Nightglass'
-        $unattend = New-NightglassUnattend -Template (Join-Path $PSScriptRoot 'autounattend.template.xml') -UserName $UserName -Language $language `
+        Write-Host 'Adding LAUNCHR'
+        $unattend = New-LaunchrUnattend -Template (Join-Path $PSScriptRoot 'autounattend.template.xml') -UserName $UserName -Language $language `
             -Region $(if ($Region) { $Region } else { $language }) -Keyboard $(if ($Keyboard) { $Keyboard } else { $language }) -TimeZone $(if ($TimeZone) { $TimeZone } else { (Get-TimeZone).Id })
-        Add-NightglassToMedia -Media $media -AppFolder $AppFolder -Unattend $unattend -DriverFolder $DriverFolder
+        Add-LaunchrToMedia -Media $media -AppFolder $AppFolder -Unattend $unattend -DriverFolder $DriverFolder
 
         Write-Host 'Writing the new ISO. This takes a few minutes'
         try {
@@ -267,5 +267,5 @@ if ($MyInvocation.InvocationName -ne '.') {
         if ($problem) { Write-Host "This ISO will not start on a UEFI PC. $problem"; exit 1 }
         Write-Host 'The UEFI boot entry of this ISO is good.'
     }
-    else { Invoke-NightglassIsoBuild }
+    else { Invoke-LaunchrIsoBuild }
 }

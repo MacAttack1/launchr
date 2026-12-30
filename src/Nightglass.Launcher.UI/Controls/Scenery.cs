@@ -46,7 +46,7 @@ public sealed class Scenery : Control
         if (Motion.Thrifty) DrawSmall();
         InvalidateVisual();
     }
-    static double Pace(Scene s) => s switch { Scene.Silk => 2.4, Scene.Waves => 2, Scene.Rods => 2, Scene.Core => 2, Scene.Blades => 2.4, Scene.Tiles => 2, Scene.Drift => 1.8, _ => 1.2 };
+    static double Pace(Scene s) => s switch { Scene.Silk => 2.4, Scene.Waves => 2, Scene.Rods => 2, Scene.Core => 2, Scene.Blades => 2.4, Scene.Tiles => 2, Scene.Drift => 1.8, Scene.Road or Scene.Arcade or Scene.Window => 1, _ => 1.2 };
 
     /// <summary>Without a graphics card a picture of half the size is drawn and enlarged, and only as often as leaves the processor most of its time.</summary>
     void DrawSmall()
@@ -137,12 +137,47 @@ public sealed class Scenery : Control
                     c.DrawRectangle(i == 0 ? lamp : new SolidColorBrush(A(s.Raised, .95)), null, new Rect(x, y - 11, 150, 22), 11, 11);
                 }
                 break;
+            case Arrangement.Flow:
+                for (var i = 3; i >= 1; i--) foreach (var side in new[] { -1, 1 })
+                {
+                    var (x, tall, wide) = (w / 2 + side * (52 + i * 36), 104.0 - i * 13, 34.0); double lean = side * 6;
+                    c.DrawGeometry(new SolidColorBrush(Mix(s.Raised, s.Horizon, .12 * i)), new Pen(new SolidColorBrush(A(s.Deep, .7)), 1.5), Shape([new(x - wide / 2, 96 - tall / 2 - lean), new(x + wide / 2, 96 - tall / 2 + lean), new(x + wide / 2, 96 + tall / 2 + lean), new(x - wide / 2, 96 + tall / 2 - lean)], true));
+                }
+                Tile(w / 2 - 40, 36, 80, 120, true); Words(w / 2 - 70, 186, 140); Words(w / 2 - 48, 204, 96, false); break;
+            case Arrangement.Scores:
+                for (var i = 0; i < 6; i++) { if (i == 1) c.FillRectangle(lamp, new(26, 44 + i * 29, 206, 22)); IBrush on = i == 1 ? new SolidColorBrush(s.OnLamp) : ink; c.FillRectangle(on, new(34, 51 + i * 29, 16, 8)); c.FillRectangle(on, new(62, 51 + i * 29, 70 + i * 23 % 50, 8)); c.FillRectangle(on, new(196, 51 + i * 29, 28, 8)); }
+                c.DrawRectangle(new SolidColorBrush(Mix(s.Deep, s.Raised, .7)), new Pen(new SolidColorBrush(s.Raised), 6), new Rect(262, 42, 146, 104), 10, 10); Words(284, 164, 102); c.FillRectangle(lamp, new(300, 184, 70, 9)); break;
+            case Arrangement.Map:
+            {
+                double Y(double x) => h * .46 + h * .13 * Math.Sin(x / w * 7 + .4);
+                var way = Shape(Enumerable.Range(-2, 30).Select(i => new Point(i * w / 24, Y(i * w / 24))), false);
+                foreach (var (colour, thick) in new[] { (Color.Parse("#D9B377"), 104.0), (s.Raised, 96), (Color.Parse("#A9C98A"), 78) }) c.DrawGeometry(null, new Pen(new SolidColorBrush(colour), thick, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), way);
+                c.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#B98A54")), 7, lineJoin: PenLineJoin.Round), way);
+                for (var i = 0; i < 5; i++) { var x = 50 + i * 88; var r = i == 1 ? 25 : 18; c.DrawRectangle(Brushes.White, i == 1 ? new Pen(lamp, 5) : null, new Rect(x - r, Y(x) - r, r * 2, r * 2), 9, 9); c.DrawRectangle(new SolidColorBrush(Mix(s.Horizon, s.Lamp, i * .22)), null, new Rect(x - r + 5, Y(x) - r + 5, r * 2 - 10, r * 2 - 10), 6, 6); }
+                Words(34, 208, 150); Words(34, 226, 96, false); break;
+            }
+            case Arrangement.Cases:
+            {
+                double[] tints = [.1, .7, .35, .9, .5, .2, .8, .4, .6, .15, .75, .3]; var x = 34.0;
+                for (var i = 0; i < 12; i++) { var open = i == 3; c.DrawRectangle(new SolidColorBrush(Mix(s.Raised, i % 3 == 0 ? Color.Parse("#4E7A9A") : i % 3 == 1 ? Color.Parse("#B5533C") : s.Lamp, tints[i])), null, new Rect(x, open ? 42 : 52, 17, 116), 2, 2); x += 19; if (open) { c.DrawRectangle(new SolidColorBrush(Mix(s.Lamp, s.Horizon, .4)), new Pen(lamp, 3), new Rect(x - 1, 42, 80, 116), 3, 3); x += 88; } }
+                c.FillRectangle(new SolidColorBrush(Mix(s.Raised, s.Horizon, .3)), new(0, 168, w, 11)); Words(34, 200, 150); Words(34, 218, 96, false); break;
+            }
             default:
                 var (tw, th) = square ? (74.0, 74.0) : (62.0, 93.0);
                 for (var i = 0; i < 4; i++) { var grow = i == 0 ? 6 : 0; Tile(34 + i * (tw + 13) - grow, 178 - th - grow, tw + grow * 2, th + grow * 2, i == 0); }
                 Words(34, 206, 150); Words(34, 223, 96, false); break;
         }
     }
+
+    // Eleven by eight points. "a" and "b" belong to one of the two steps of their walk.
+    static readonly string[][] Visitors =
+    [
+        ["  #     #  ", " ###   ### ", " ######### ", " ## ### ## ", " ######### ", "  #### ##  ", "a  #   #  a", " b #   # b "], // a cat
+        ["    ###    ", "  #######  ", " ######### ", "## # # # ##", "###########", "  #######  ", "  a  b  a  ", " a  b    a "], // a saucer
+        ["   #####   ", "  #######  ", " ## ### ## ", " ######### ", " ######### ", " # # # # # ", " a b a b a ", " b a b a b "], // a jellyfish
+        ["     #     ", " #  ###  # ", "  #######  ", " ## ### ## ", "###########", "  #######  ", " aa     aa ", "b         b"], // a beetle
+    ];
+    static readonly string[] Ship = ["     #     ", "    ###    ", "    # #    ", "   #####   ", "  #######  ", " ######### ", "### ### ###", "#    #    #"];
 
     static void Draw(DrawingContext c, double w, double h, Sky s, double t, bool onlyDust = false, double? parts = null)
     {
@@ -316,6 +351,132 @@ public sealed class Scenery : Control
                     c.DrawEllipse(Round((A(s.Lamp, .8), 0), (A(s.Lamp, 0), 1)), null, head, h * .026, h * .026);
                     c.DrawEllipse(Brushes.White, null, head, h * .0055, h * .0055);
                 }
+                break;
+            }
+
+            case Scene.Road: // a road to a low sun, over a net of light
+            {
+                var level = h * .56; // the horizon
+                c.FillRectangle(Line(0, 0, 0, 1, (s.High, 0), (Mix(s.Deep, s.Horizon, .30), .72), (Mix(s.Horizon, Color.Parse("#FFB347"), .35), 1)), new(0, 0, w, level));
+                for (var i = 0; i < 90 * many; i++) { var y = random.NextDouble(); var r = h * R(.0007, .0019); c.DrawEllipse(new SolidColorBrush(A(Colors.White, (1 - y) * R(.2, .9) * (.7 + .3 * Math.Sin(t * R(.6, 2) + i)))), null, new(random.NextDouble() * w, y * level * .8), r, r); }
+                var (sx, sy, sr) = (w * .5, level - h * .13, h * .24);
+                c.DrawEllipse(Round((A(s.Horizon, .55), 0), (A(s.Horizon, 0), 1)), null, new(sx, sy), sr * 2.3, sr * 1.9);
+                using (c.PushClip(new Rect(0, 0, w, level)))
+                {
+                    var sun = new StreamGeometry(); // with gaps that sink through it
+                    using (var d = sun.Open())
+                        for (var i = 0; i < 9; i++)
+                        {
+                            double part = (i + t * .10 % 1.0) / 9, y0 = sy - sr + 2 * sr * part, thick = 2 * sr / 9 * (1 - part * .62);
+                            for (var k = 0; k < 4; k++) { var (a, b) = (y0 + thick * k / 4, y0 + thick * (k + 1) / 4); double X(double y) => Math.Sqrt(Math.Max(0, sr * sr - (y - sy) * (y - sy))); d.BeginFigure(new(sx - X(a), a), true); d.LineTo(new(sx + X(a), a)); d.LineTo(new(sx + X(b), b)); d.LineTo(new(sx - X(b), b)); d.EndFigure(true); }
+                        }
+                    c.DrawGeometry(Line(0, 0, 0, 1, (Color.Parse("#FFE27A"), 0), (Mix(s.Horizon, Color.Parse("#FF8A3D"), .4), .55), (s.Horizon, 1)), null, sun);
+                    foreach (var (tall, seed, dark) in new[] { (.13, 3, .45), (.075, 8, .72) })
+                    {
+                        var m = new Random(seed); var points = new List<Point> { new(-2, level + 2) };
+                        for (var i = 0; i <= 26; i++) { var x = i / 26.0; points.Add(new(x * w, level - h * tall * Math.Pow(Math.Abs(x - .5) * 2, .8) * (.35 + .65 * m.NextDouble()))); }
+                        points.Add(new(w + 2, level + 2));
+                        c.DrawGeometry(new SolidColorBrush(Mix(s.Raised, s.Deep, dark)), new Pen(new SolidColorBrush(A(s.Lamp, .35)), Math.Max(.6, h / 900)), Shape(points, true));
+                    }
+                }
+                c.FillRectangle(Line(0, 0, 0, 1, (Mix(s.Deep, s.Horizon, .34), 0), (s.Deep, .5), (Mix(s.Deep, Colors.Black, .3), 1)), new(0, level, w, h - level));
+                using (c.PushClip(new Rect(0, level, w, h - level)))
+                {
+                    var road = Shape([new(w * .5 - h * .012, level), new(w * .5 + h * .012, level), new(w * .5 + h * .62, h), new(w * .5 - h * .62, h)], true);
+                    for (var i = -16; i <= 16; i++) c.DrawLine(new Pen(new SolidColorBrush(A(s.Horizon, .55)), Math.Max(.7, h / 620)), new(w * .5 + i * h * .012, level), new(w * .5 + i * h * .62, h * 1.0));
+                    for (var i = 0; i < 16; i++) { var z = 1 - (i + t * .55 % 1.0) / 16; var y = level + (h - level) * (.10 / (z + .10) - .0909) / .909; c.DrawLine(new Pen(new SolidColorBrush(A(s.Horizon, .15 + .5 * (1 - z))), Math.Max(.7, h / 620 * (1.4 - z))), new(0, y), new(w, y)); }
+                    c.DrawGeometry(new SolidColorBrush(Mix(s.Deep, Colors.Black, .35)), new Pen(new SolidColorBrush(s.Lamp), Math.Max(1, h / 380)), road);
+                    for (var i = 0; i < 12; i++)
+                    {
+                        double Down(double z) => level + (h - level) * (.10 / (z + .10) - .0909) / .909; double Half(double y) => h * .016 * (y - level) / (h - level) + .4;
+                        var near = 1 - (i + t * .8 % 1.0) / 12; var (a, b) = (Down(near), Down(Math.Max(0, near - .035))); c.DrawGeometry(new SolidColorBrush(A(Colors.White, .38)), null, Shape([new(w * .5 - Half(a), a), new(w * .5 + Half(a), a), new(w * .5 + Half(b), b), new(w * .5 - Half(b), b)], true));
+                    }
+                }
+                break;
+            }
+
+            case Scene.Arcade: // small visitors that march in step over a field of square stars
+            {
+                var p = Math.Max(1, Math.Round(h / 200)); // one large pixel
+                Glow(w * .5, h * 1.02, w * .8, h * .45, .40);
+                for (var i = 0; i < 80 * many; i++) { var layer = i % 3 + 1; var y = (R(0, 1) + t * .012 * layer) % 1.0; c.FillRectangle(new SolidColorBrush(A(i % 7 == 0 ? s.Lamp : Colors.White, .15 + .2 * layer)), new(Math.Floor(R(0, 1) * w / p) * p, Math.Floor(y * h / p) * p, p, p)); }
+                var step = (int)(t * 2.2); // they move in jumps, never smoothly
+                var (columns, size) = (Math.Max(4, (int)(w / (p * 17))), p * 17);
+                var swing = Math.Abs(step % 16 - 8) - 4;
+                Color[] paints = [s.Horizon, Color.Parse("#FF5C8A"), Color.Parse("#3FE0C5"), s.Lamp];
+                for (var row = 0; row < 4; row++)
+                    for (var i = 0; i < columns; i++)
+                    {
+                        if ((i * 7 + row * 5) % 11 == 0) continue; // somebody got these
+                        Visitor(Visitors[row], (step + row) % 2, i * size + (size - 11 * p) / 2 + swing * p, h * .10 + row * p * 14, p, A(paints[row], .15));
+                    }
+                var ship = w * (.5 + .36 * Math.Sin(t * .31)); ship = Math.Floor(ship / p) * p;
+                Visitor(Ship, 0, ship, h - p * 12, p, A(s.Lamp, .8));
+                for (var i = 0; i < 2; i++) { var fly = (t * .55 + i * .5) % 1.0; c.FillRectangle(new SolidColorBrush(A(Colors.White, .7)), new(Math.Floor(w * (.5 + .36 * Math.Sin((t - fly / .55) * .31)) / p) * p + p * 5, h - p * 14 - Math.Floor(fly * h * .5 / p) * p, p, p * 4)); }
+                break;
+                void Visitor(string[] rows, int pose, double x, double y, double dot, Color colour)
+                {
+                    var g = new StreamGeometry(); using (var d = g.Open())
+                        for (var r = 0; r < rows.Length; r++) for (var k = 0; k < rows[r].Length; k++)
+                            if (rows[r][k] is var ch && (ch == '#' || ch == (pose == 0 ? 'a' : 'b'))) { d.BeginFigure(new(x + k * dot, y + r * dot), true); d.LineTo(new(x + (k + 1) * dot, y + r * dot)); d.LineTo(new(x + (k + 1) * dot, y + (r + 1) * dot)); d.LineTo(new(x + k * dot, y + (r + 1) * dot)); d.EndFigure(true); }
+                    c.DrawGeometry(new SolidColorBrush(colour), null, g);
+                }
+            }
+
+            case Scene.Contours: // the depths of a sea, as on a chart
+            {
+                Glow(w * .25, h * .2, w * .5, h * .5, .28); Glow(w * .85, h * .9, w * .6, h * .5, .35);
+                var (nx, ny) = (w > 500 ? 60 : 34, w > 500 ? 36 : 20);
+                var f = new double[nx + 1, ny + 1]; Span<Point> cut = stackalloc Point[4]; var wide = w / h;
+                for (var i = 0; i <= nx; i++) for (var k = 0; k <= ny; k++)
+                    { double x = (double)i / nx * wide * 3.1, y = (double)k / ny * 3.1; f[i, k] = Math.Sin(x * 1.3 + t * .10 + Math.Sin(y * 1.1 - t * .06)) + .8 * Math.Sin(y * 1.7 - t * .08 + 1.4 * Math.Sin(x * .7 + .5)) + .45 * Math.Sin((x + y) * 1.9 + t * .05); }
+                for (var level = 0; level < 9; level++)
+                {
+                    var at = -1.8 + level * .45; var g = new StreamGeometry();
+                    using (var d = g.Open())
+                        for (var i = 0; i < nx; i++) for (var k = 0; k < ny; k++)
+                        {
+                            double a = f[i, k] - at, b = f[i + 1, k] - at, e = f[i + 1, k + 1] - at, l = f[i, k + 1] - at; var n = 0;
+                            if (a * b < 0) cut[n++] = new(i + a / (a - b), k); if (b * e < 0) cut[n++] = new(i + 1, k + b / (b - e)); if (l * e < 0) cut[n++] = new(i + l / (l - e), k + 1); if (a * l < 0) cut[n++] = new(i, k + a / (a - l));
+                            for (var j = 0; j + 1 < n; j += 2) { d.BeginFigure(new(cut[j].X * w / nx, cut[j].Y * h / ny), false); d.LineTo(new(cut[j + 1].X * w / nx, cut[j + 1].Y * h / ny)); d.EndFigure(false); }
+                        }
+                    c.DrawGeometry(null, new Pen(new SolidColorBrush(A(s.Light ? Mix(s.Horizon, s.Ink, .15) : white, level % 3 == 0 ? .55 : .28)), Math.Max(.7, h / (level % 3 == 0 ? 480 : 800)), lineCap: PenLineCap.Round), g);
+                }
+                break;
+            }
+
+            case Scene.Window: // a warm room in the evening, with rain on the window
+            {
+                c.FillRectangle(Line(0, 0, 0, 1, (s.High, 0), (Mix(s.Deep, s.High, .5), .6), (s.Deep, 1)), new(0, 0, w, h));
+                for (var i = 0; i < 40 * Math.Max(many, .5); i++) c.FillRectangle(new SolidColorBrush(A(Colors.Black, .05)), new(i * w / (40 * Math.Max(many, .5)), 0, w / 260, h)); // boards on the wall
+                Rect hole = new(w * .55, h * .11, w * .38, h * .40);
+                c.DrawRectangle(new SolidColorBrush(A(Colors.Black, .35)), null, hole.Inflate(h * .03).Translate(new(h * .008, h * .012)));
+                c.DrawRectangle(new SolidColorBrush(Mix(s.Raised, s.Horizon, .14)), null, hole.Inflate(h * .022));
+                c.FillRectangle(Line(0, 0, 0, 1, (Color.Parse("#141B3A"), 0), (Color.Parse("#2B3A66"), .6), (Color.Parse("#54507A"), 1)), hole);
+                using (c.PushClip(hole))
+                {
+                    for (var i = 0; i < 30; i++)
+                    {
+                        var warm = i % 3 == 0 ? Color.Parse("#FF9E6B") : i % 3 == 1 ? Color.Parse("#FFD98A") : Color.Parse("#7FC4FF"); var r = h * R(.008, .030);
+                        c.DrawEllipse(new SolidColorBrush(A(warm, R(.10, .38) * (.8 + .2 * Math.Sin(t * R(.3, 1.2) + i)))), null, new(hole.X + R(0, 1) * hole.Width + Math.Sin(t * .06 + i) * h * .01, hole.Y + hole.Height * R(.52, 1.0)), r, r);
+                    }
+                    for (var i = 0; i < 46; i++)
+                    {
+                        var x = hole.X + R(0, 1) * hole.Width; var pace = R(.05, .22); var y = hole.Y + (R(0, 1) + t * pace) % 1.0 * hole.Height * 1.1; var tail = h * R(.02, .08);
+                        c.FillRectangle(Line(0, 0, 0, 1, (A(Colors.White, 0), 0), (A(Colors.White, .30), 1)), new(x, y - tail, Math.Max(.8, h / 700), tail)); c.DrawEllipse(new SolidColorBrush(A(Colors.White, .5)), null, new(x + h / 1400, y), h * .0022, h * .0032);
+                    }
+                    c.FillRectangle(Line(0, 0, 1, 1, (A(Colors.White, .10), 0), (A(Colors.White, 0), .4)), hole);
+                }
+                var bar = new SolidColorBrush(Mix(s.Raised, s.Horizon, .10));
+                c.FillRectangle(bar, new(hole.X + hole.Width * .5 - h * .006, hole.Y, h * .012, hole.Height)); c.FillRectangle(bar, new(hole.X, hole.Y + hole.Height * .46, hole.Width, h * .012));
+                c.FillRectangle(new SolidColorBrush(Mix(s.Raised, s.Horizon, .24)), new(hole.X - h * .045, hole.Bottom + h * .016, hole.Width + h * .09, h * .020));
+                // A lamp hangs at the left. Its light is never quite still.
+                var (lx, ly, flame) = (w * .27, h * .15, 1 + .04 * Math.Sin(t * 1.7) + .03 * Math.Sin(t * 4.1));
+                c.DrawEllipse(Round((A(s.Horizon, .62 * flame), 0), (A(s.Horizon, .22 * flame), .4), (A(s.Horizon, 0), 1)), null, new(lx, ly + h * .10), w * .42, h * .62);
+                c.DrawLine(new Pen(new SolidColorBrush(Mix(s.Deep, Colors.Black, .4)), h * .004), new(lx, 0), new(lx, ly - h * .03));
+                c.DrawGeometry(new SolidColorBrush(Mix(s.Raised, Colors.Black, .25)), null, Shape([new(lx - h * .022, ly - h * .035), new(lx + h * .022, ly - h * .035), new(lx + h * .085, ly + h * .02), new(lx - h * .085, ly + h * .02)], true));
+                c.DrawEllipse(new SolidColorBrush(Color.Parse("#FFF0CC")), null, new(lx, ly + h * .022), h * .040, h * .012);
+                for (var i = 0; i < 36 * many; i++) { var (x, y) = ((R(0, 1) + t * R(-.004, .004) + 1) % 1.0, (R(0, 1) - t * R(.002, .008) + 100) % 1.0); var r = h * R(.0008, .0020); c.DrawEllipse(new SolidColorBrush(A(Color.Parse("#FFE2B0"), R(.15, .6) * Math.Max(0, 1 - Math.Abs(x - .27) * 2.4))), null, new(x * w, y * h), r, r); }
                 break;
             }
 

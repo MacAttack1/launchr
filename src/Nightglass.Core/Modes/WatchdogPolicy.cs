@@ -1,7 +1,7 @@
 namespace Nightglass.Core.Modes;
 
 /// <summary>
-/// The outermost safety net. If a signed-in user has neither Nightglass nor Explorer for long enough,
+/// The outermost safety net. If a signed-in user has neither LAUNCHR nor Explorer for long enough,
 /// the user is looking at a black screen and needs a desktop.
 /// </summary>
 public sealed class WatchdogPolicy(TimeSpan? limit = null)

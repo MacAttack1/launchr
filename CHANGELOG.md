@@ -2,6 +2,14 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.7.0
+- Nightglass is now called LAUNCHR, with a logo of its own: an L at the moment of a launch. Settings, library, themes, sound packs and downloaded games stay.
+- Four new themes, each with its own Home, background, letters and music: Night Drive (covers along a road into the sunset), Arcade (a table of high scores beside a cabinet), Overworld (a path across a map with a stop for every game) and Game Room (game cases on a shelf by a rainy window).
+- The start has a longer animation, in which the logo takes off. Any button skips it. With Reduce motion the finished logo is shown for a moment.
+- The battery is in every theme and in the quick menu, with its real level, a bolt while it charges and red when it is low. A device without a battery shows it with a plug.
+- Themes are shared as `.launchrtheme` files. Older `.ngtheme` files can still be imported.
+- This release has two downloads. LAUNCHR-0.7.0.zip is the one to take. Nightglass-0.7.0.zip is only for the automatic update of devices with 0.6.0 or older.
+
 ## 0.6.0
 - Fixed: nothing moved on devices without a graphics driver, such as virtual machines. Everything moves there now, too, drawn in a way that spares the processor.
 - The console themes move more, and do not stop after a while when the device is plugged in. Pages come in the way each console shows them, and specks of light float over the game's picture in the PS5 theme.

@@ -143,7 +143,7 @@ public sealed class SettingsScreen : Screen
     ];
     Control?[] SoundAndScreen() => [ControlRows.Volume(_state), ControlRows.Brightness(_state), ControlRows.Display(_state, Host), Toggle("bell", T("Interface sounds"), () => S.Sounds, v => Sounds.On = S.Sounds = v),
         MusicRows.Loudness(_state), Pick("music", T("Music for this theme"), () => MusicRows.Chosen(_state), () => MusicRows.Choose(_state, Host, () => Open(_group))),
-        Pick("bell", T("Sounds for this theme"), () => _state.Packs.NameOf(Sky.Current.Theme) ?? "Nightglass", () => MusicRows.ChooseSounds(_state, Host, () => Open(_group)))];
+        Pick("bell", T("Sounds for this theme"), () => _state.Packs.NameOf(Sky.Current.Theme) ?? Product.Name, () => MusicRows.ChooseSounds(_state, Host, () => Open(_group)))];
     Control?[] Connections() =>
     [
         ControlRows.Network(_state, RadioKind.WiFi, () => Host.Push(new WifiScreen(_state))),

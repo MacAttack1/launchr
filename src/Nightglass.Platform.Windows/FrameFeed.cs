@@ -3,7 +3,7 @@ using System.Text;
 using Nightglass.Core.Performance;
 namespace Nightglass.Platform.Windows;
 
-/// <summary>Asks Nightglass's service for a program's frame times, for as long as the overlay is open.</summary>
+/// <summary>Asks LAUNCHR's service for a program's frame times, for as long as the overlay is open.</summary>
 public sealed class FrameFeed(Action<string> log) : IFrameFeed
 {
     readonly Lock _gate = new();

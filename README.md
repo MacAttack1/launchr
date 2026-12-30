@@ -1,11 +1,13 @@
-# Nightglass
+![LAUNCHR](docs/images/launchr.svg)
 
 A console-style gaming system built on Windows 11. The device starts straight into a controller-first launcher, a
 button opens a quick menu over games, and a full Windows desktop is one press away without a restart.
 
 ![Home](docs/images/home.png)
 
-**Status: 0.4, early.** It was installed from its ISO in Hyper-V, and a Steam game was downloaded with it. Real handhelds and controllers are untested, so use
+![Night Drive, Arcade, Overworld and Game Room](docs/images/themes.png)
+
+**Status: 0.7, early.** LAUNCHR was called Nightglass up to 0.6.0. Its program files, folders and service keep that name, so that updates and settings carry over. It was installed from its ISO in Hyper-V, and a Steam game was downloaded with it. Real handhelds and controllers are untested, so use
 a virtual machine or a spare device.
 See [Known limits](docs/KNOWN-LIMITS.md) before installing.
 
@@ -18,11 +20,11 @@ You need a Windows 11 PC with about 20 GB free (30 GB if the ISO is in OneDrive)
 2. Open PowerShell **as administrator** in that folder.
 3. Run:
 
-       powershell -ExecutionPolicy Bypass -File .\Build-NightglassIso.ps1 -WindowsIso C:\path\Win11.iso -OutputIso C:\Nightglass.iso
+       powershell -ExecutionPolicy Bypass -File .\Build-LaunchrIso.ps1 -WindowsIso C:\path\Win11.iso -OutputIso C:\LAUNCHR.iso
 
-4. Try `Nightglass.iso` in a virtual machine first. In VirtualBox, turn its unattended installation off. The [test plan](docs/TEST-PLAN.md) has the settings.
+4. Try `LAUNCHR.iso` in a virtual machine first. In VirtualBox, turn its unattended installation off. The [test plan](docs/TEST-PLAN.md) has the settings.
 5. For a real device, write it to a USB stick with Rufus. If Rufus offers to customise the installation, clear every
-   box, because its answers would replace Nightglass's.
+   box, because its answers would replace LAUNCHR's.
 
 For handhelds, add `-DriverFolder` with the maker's unpacked drivers, one subfolder per device. Wi-Fi drivers matter most.
 Other options: `-UserName`, `-Region`, `-Keyboard`, `-TimeZone`.
@@ -40,10 +42,10 @@ The background service looks for a new release every 12 hours, checks the downlo
 installs it at the next restart. Settings, Updates has the switch and a "Check now" button.
 `Nightglass.Setup.exe rollback` as administrator goes back one version.
 
-Devices read this repository's public releases. The source is one line, `Repository` in
+Devices read this repository's public releases. The source is one line, `Repositories` in
 `src/Nightglass.Core/Infrastructure/Product.cs`. Never put an access token in the app.
 
-To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.6.0`,
+To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.7.0`,
 or make a release with that tag on GitHub's website. GitHub then tests, builds and attaches the download, which takes a few minutes.
 
 ## Getting out
@@ -52,9 +54,9 @@ or make a release with that tag on GitHub's website. GitHub then tests, builds a
 |---|---|
 | Go to the desktop | Quick menu, Switch to Desktop Mode. Or hold the guide button. Or Ctrl+Alt+Shift+D |
 | Start on the desktop once | Hold Shift while Windows signs in |
-| Launcher keeps failing | Nightglass opens the desktop by itself after repeated crashes or two failed starts |
+| Launcher keeps failing | LAUNCHR opens the desktop by itself after repeated crashes or two failed starts |
 | Black screen | Wait 30 seconds for the recovery service. Or Ctrl+Alt+Del, Task Manager, Run new task, `explorer` |
-| Remove Nightglass | `"C:\Program Files\Nightglass\Nightglass.Setup.exe" uninstall` as administrator |
+| Remove LAUNCHR | `"C:\Program Files\Nightglass\Nightglass.Setup.exe" uninstall` as administrator |
 
 Logs: `%LOCALAPPDATA%\Nightglass\logs` and `C:\ProgramData\Nightglass\logs`.
 

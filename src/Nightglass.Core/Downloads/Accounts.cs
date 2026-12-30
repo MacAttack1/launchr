@@ -5,7 +5,7 @@ using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Stores;
 namespace Nightglass.Core.Downloads;
 
-/// <summary>A store that Nightglass can use without the store's own program, once the user has signed in on the store's web page.</summary>
+/// <summary>A store that LAUNCHR can use without the store's own program, once the user has signed in on the store's web page.</summary>
 public interface IStoreAccount
 {
     string StoreId { get; }
@@ -43,13 +43,15 @@ static class AccountFiles
     public static List<OwnedGame> ReadOwned(IStoreHost host, string store) => File.Exists(Owned(host, store)) ? JsonStore.Load(Owned(host, store), () => new List<OwnedGame>()) : [];
     public static bool Fresh(string file) => File.Exists(file) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < TimeSpan.FromHours(6);
     /// <summary>Games go into a folder of their own on the chosen drive.</summary>
-    public static string Games(string drive) => Path.Combine(drive, "Nightglass Games");
+    public static string Games(string drive) => Path.Combine(drive, Folders.FirstOrDefault(f => Directory.Exists(Path.Combine(drive, f))) ?? $"{Product.Name} Games");
+    /// <summary>The earlier name stays in use on drives that have it, because the stores remember where a game lies.</summary>
+    static readonly string[] Folders = [$"{Product.Id} Games", $"{Product.Name} Games"];
     /// <summary>Deletes a game's folder only when it is really one inside the games folder, never the games folder or a drive.</summary>
     public static void DeleteGame(string? folder)
     {
         if (folder is null || !Directory.Exists(folder)) return;
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        if (Path.GetFileName(Path.GetDirectoryName(full)) != "Nightglass Games") throw new InvalidOperationException("Not a folder that Nightglass made: " + full);
+        if (!Folders.Contains(Path.GetFileName(Path.GetDirectoryName(full)))) throw new InvalidOperationException("Not a folder that LAUNCHR made: " + full);
         if (new DirectoryInfo(full).LinkTarget is not null) throw new InvalidOperationException("Links are not followed: " + full);
         Directory.Delete(full, true);
     }
@@ -269,7 +271,7 @@ public sealed class GogAccount(IStoreHost host, ToolRunner tools, IPrograms prog
         return (P("vertical_cover"), P("background"));
     }
 
-    /// <summary>A game that Nightglass installed. GOG's installer keeps such notes in the registry, gogdl keeps none.</summary>
+    /// <summary>A game that LAUNCHR installed. GOG's installer keeps such notes in the registry, gogdl keeps none.</summary>
     public sealed record Installed(string Id, string Title, string Folder) { public List<string> Extras { get; init; } = []; public string? Version { get; init; } }
     static string List(IStoreHost host) => Path.Combine(AccountFiles.Folder(host, "gog"), "installed.json");
     internal static List<Installed> ReadInstalled(IStoreHost host) => File.Exists(List(host)) ? [.. JsonStore.Load(List(host), () => new List<Installed>()).Where(g => Directory.Exists(g.Folder))] : [];

@@ -3,7 +3,7 @@ namespace Nightglass.Core.Infrastructure;
 
 public sealed class AppSettings
 {
-    /// <summary>Null until chosen. Nightglass then leaves Windows' own power settings alone.</summary>
+    /// <summary>Null until chosen. LAUNCHR then leaves Windows' own power settings alone.</summary>
     public PerformanceProfile? Profile { get; set; }
     public bool ReduceMotion { get; set; }
     public bool ShowPerformanceOverlay { get; set; }
@@ -20,7 +20,7 @@ public sealed class AppSettings
     public List<string> GamingStartupApps { get; set; } = [];
     /// <summary>Two-letter interface language, or null to follow Windows.</summary>
     public string? Language { get; set; }
-    /// <summary>The theme in use: the name of one that comes with Nightglass, or the number of one of the user's own.</summary>
+    /// <summary>The theme in use: the name of one that comes with LAUNCHR, or the number of one of the user's own.</summary>
     public string Sky { get; set; } = "Midwatch";
     /// <summary>True for the theme's background on Home, false for the game's picture, null for what the theme says.</summary>
     public bool? SceneOnHome { get; set; }

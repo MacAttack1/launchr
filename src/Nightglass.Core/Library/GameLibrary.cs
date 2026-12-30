@@ -10,7 +10,7 @@ public sealed class GameRecord
     public bool Favorite { get; set; }
     public bool Hidden { get; set; }
     public string LaunchArguments { get; set; } = "";
-    /// <summary>Start through the store's own program although Nightglass could start the game directly.</summary>
+    /// <summary>Start through the store's own program although LAUNCHR could start the game directly.</summary>
     public bool ThroughStore { get; set; }
     public string? PreferredStore { get; set; }
     public string? CoverOverride { get; set; }
@@ -52,7 +52,7 @@ public sealed record Game(string Key, string Title, IReadOnlyList<StoreGame> Sou
     public string? SteamId => Sources.FirstOrDefault(s => s.StoreId == "steam")?.GameId;
     public string? Description => First(s => s.Description);
     public DateTimeOffset? LastPlayed => Sources.Select(s => s.LastPlayed).Append(Record.LastPlayed).Max();
-    /// <summary>Store totals already include sessions Nightglass tracked, so the larger number is used, never the sum.</summary>
+    /// <summary>Store totals already include sessions LAUNCHR tracked, so the larger number is used, never the sum.</summary>
     public TimeSpan Playtime
     {
         get

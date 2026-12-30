@@ -10,7 +10,7 @@ public enum Cue { Move, Select, Back, Open, /// <summary>The launcher appears.</
 
 /// <summary>
 /// Sounds of the user's own for a theme. A pack is a folder or a zip with sound files, and their names say what each is
-/// for. Nightglass brings no such pack and never sends one anywhere.
+/// for. LAUNCHR brings no such pack and never sends one anywhere.
 /// </summary>
 public sealed class SoundPacks(AppSettings settings, string folder, MusicChoice music)
 {
@@ -45,7 +45,7 @@ public sealed class SoundPacks(AppSettings settings, string folder, MusicChoice 
     string Home(Theme theme) => Path.Combine(folder, string.Concat(theme.Id.Select(c => char.IsAsciiLetterOrDigit(c) || c == '-' ? c : '_')));
     public string? NameOf(Theme theme) => FolderOf(theme) is not null ? settings.ThemeSounds.GetValueOrDefault(theme.Id) : null;
     public string? FolderOf(Theme theme) => settings.ThemeSounds.ContainsKey(theme.Id) && Directory.Exists(Home(theme)) ? Home(theme) : null;
-    /// <summary>The file for a moment, or null where Nightglass's own sound is used.</summary>
+    /// <summary>The file for a moment, or null where LAUNCHR's own sound is used.</summary>
     public static string? File(string pack, Cue cue) => Named(pack, cue.ToString()).FirstOrDefault();
     static List<string> Named(string folder, string stem) => [.. Directory.EnumerateFiles(folder).Where(f => Path.GetFileNameWithoutExtension(f).Equals(stem, StringComparison.OrdinalIgnoreCase))];
 
@@ -57,7 +57,7 @@ public sealed class SoundPacks(AppSettings settings, string folder, MusicChoice 
             try
             {
                 if (!Directory.Exists(place)) continue;
-                foreach (var f in Directory.EnumerateFiles(place).Where(f => Path.GetExtension(f).ToLowerInvariant() is ".ngsounds" or ".zip")) if (Path.GetExtension(f).Equals(".ngsounds", StringComparison.OrdinalIgnoreCase) || IsPack(f)) found.Add((Path.GetFileName(f), f));
+                foreach (var f in Directory.EnumerateFiles(place).Where(f => Path.GetExtension(f).ToLowerInvariant() is ".launchrsounds" or ".ngsounds" or ".zip")) if (!Path.GetExtension(f).Equals(".zip", StringComparison.OrdinalIgnoreCase) || IsPack(f)) found.Add((Path.GetFileName(f), f));
                 foreach (var d in Directory.EnumerateDirectories(place).Prepend(place)) try { if (Match(Directory.EnumerateFiles(d), f => f).Count >= 1) found.Add((Path.GetFileName(Path.TrimEndingDirectorySeparator(d)) is { Length: > 0 } n ? n : d, d)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }

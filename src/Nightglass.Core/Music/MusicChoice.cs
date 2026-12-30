@@ -2,7 +2,7 @@ using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Themes;
 namespace Nightglass.Core.Music;
 
-/// <summary>What is to be heard: a piece of Nightglass or a file of the user's own.</summary>
+/// <summary>What is to be heard: a piece of LAUNCHR or a file of the user's own.</summary>
 public sealed record MusicWish(Tune Tune, string? File, double Loud);
 
 /// <summary>Which music belongs to a theme. A theme names its own, and the user can choose something else for it.</summary>

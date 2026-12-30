@@ -82,7 +82,7 @@ public sealed record HudConfig
     }
     public IEnumerable<HudItem> Items => Enum.GetValues<HudItem>().Where(i => Switches[i].Get(this));
 
-    /// <summary>Reads a MangoHud.conf. Settings that Nightglass has no answer to are skipped, so any file works.</summary>
+    /// <summary>Reads a MangoHud.conf. Settings that LAUNCHR has no answer to are skipped, so any file works.</summary>
     public static HudConfig Parse(string text)
     {
         var pairs = new List<(string Key, string? Value)>();

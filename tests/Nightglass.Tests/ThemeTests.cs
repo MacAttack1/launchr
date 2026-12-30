@@ -20,7 +20,7 @@ public sealed class ThemeTests : IDisposable
 
     [Fact] public void Every_built_in_theme_can_be_read_as_it_is()
     {
-        Assert.Equal(18, BuiltInThemes.All.Count());
+        Assert.Equal(22, BuiltInThemes.All.Count());
         Assert.Equal(BuiltInThemes.All.Count(), BuiltInThemes.All.DistinctBy(t => t.Id).Count());
         foreach (var t in BuiltInThemes.All) Assert.Equal(t, t.Repaired());
     }
@@ -29,7 +29,7 @@ public sealed class ThemeTests : IDisposable
         var picture = Path.Combine(_d.Folder("pics"), "a.jpeg"); File.WriteAllBytes(picture, Png); // named wrongly on purpose
         var mine = _s.Save(BuiltInThemes.Consoles[1] with { Name = "Bay: *Blue*", Author = "Sam", Corners = .7 }, picture);
         Assert.True(mine.Own); Assert.EndsWith(".png", mine.Picture); Assert.Equal(mine, Assert.Single(_s.List()));
-        var file = _s.Export(mine, _d.Folder("out")); Assert.Equal("Bay Blue.ngtheme", Path.GetFileName(file)); Assert.EndsWith("Bay Blue 2.ngtheme", _s.Export(mine, _d.Folder("out")));
+        var file = _s.Export(mine, _d.Folder("out")); Assert.Equal("Bay Blue.launchrtheme", Path.GetFileName(file)); Assert.EndsWith("Bay Blue 2.launchrtheme", _s.Export(mine, _d.Folder("out")));
         Assert.Equal(2, ThemeStore.Look([_d.Folder("out"), _d.Folder("out"), "/not/there"]).Count);
         var other = new ThemeStore(_d.Folder("other"), _log.Add); var got = other.Import(file);
         Assert.Equal(mine with { Id = "", Picture = null }, got with { Id = "", Picture = null }); Assert.Equal(Png, File.ReadAllBytes(got.Picture!));
@@ -42,6 +42,8 @@ public sealed class ThemeTests : IDisposable
         Assert.Equal(Arrangement.Nightglass, _s.Import(Pack("""{ "nightglassTheme": 1, "name": "B" }""")).Layout);
         Assert.Equal(ThemeProblem.NotATheme, Refused(Pack("""{ "nightglassTheme": 1, "name": "C", "layout": "something else" }""")));
         Assert.Equal(7, BuiltInThemes.Consoles.Select(t => t.Layout).Distinct().Count());
+        foreach (var kind in new Func<Theme, object>[] { t => t.Layout, t => t.Scene, t => t.Font, t => t.Music }) Assert.Equal(4, BuiltInThemes.Worlds.Select(kind).Distinct().Count()); // each world has its own of everything
+        Assert.Equal((Arrangement.Nightglass, Lettering.Nightglass), _s.Import(Pack("""{ "launchrTheme": 1, "name": "C", "layout": "launchr", "font": "LAUNCHR" }""", file: "c.launchrtheme")) is var own ? (own.Layout, own.Font) : default);
     }
     [Fact] public void Built_in_themes_are_copied_and_never_changed()
     {
@@ -78,6 +80,8 @@ public sealed class ThemeTests : IDisposable
         var dir = Directory.CreateTempSubdirectory().FullName; var file = Path.Combine(dir, "theme.json"); File.WriteAllText(file, guide[from..guide.IndexOf("```", from)]);
         var t = new ThemeStore(Path.Combine(dir, "themes"), _ => { }).Import(file);
         Assert.Equal(("Low Tide", "#FFC27A", Scene.Waves, .6, TileShape.Square, true), (t.Name, t.Accent, t.Scene, t.Corners, t.Tiles, t.SceneOnHome));
+        foreach (var layout in Enum.GetNames<Arrangement>().Skip(1)) Assert.Contains($"| `{layout.ToLowerInvariant()}` |", guide);
+        foreach (var word in Enum.GetNames<Tune>().Concat(Enum.GetNames<Lettering>().Skip(1))) Assert.Contains($"`{word.ToLowerInvariant()}`", guide);
         foreach (var scene in Enum.GetNames<Scene>()) Assert.Contains($"`{scene.ToLowerInvariant()}`", guide);
         Directory.Delete(dir, true);
     }
