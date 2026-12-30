@@ -40,6 +40,7 @@ public sealed class SettingsScreen : Screen
         Grid.SetColumn(_panel, 1);
         g.Children.AddRange([rail, _panel]);
         Content = g;
+        _panel.GotFocus += (_, _) => { var i = SpatialFocus.Targets(_panel).ToList().FindIndex(b => b.IsFocused); if (i >= 0) _row = i; };
         Open(_group);
     }
 
@@ -52,6 +53,14 @@ public sealed class SettingsScreen : Screen
         rows.MaxWidth = 860; rows.HorizontalAlignment = HorizontalAlignment.Stretch; rows.Margin = new(0, 0, 0, 40);
         _panel.Content = rows;
     }
+    /// <summary>Builds the rows again after a choice and returns to the same one.</summary>
+    void Reopen()
+    {
+        var at = _row;
+        Open(_group);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Host.Top is Frame or SettingsScreen && SpatialFocus.Targets(_panel).ToList() is { Count: > 0 } all) all[Math.Clamp(at, 0, all.Count - 1)].Focus(Avalonia.Input.NavigationMethod.Directional); });
+    }
+    int _row;
     public void OpenUpdates() { OnShown(); Open(6); }
 
     /// <summary>Returns to the rail first, and only then leaves the page.</summary>
@@ -77,7 +86,8 @@ public sealed class SettingsScreen : Screen
     Control?[] Appearance() =>
     [
         Pick("globe", T("Language"), () => L.Current.Name, () => Host.Push(new PickerDialog(T("Language"), L.All.Select(l => (l.Name, l == L.Current, (Action)(() => _state.UseLanguage(l.Code))))))),
-        Pick("moon", T("Night sky"), () => T(Sky.Current.Name), () => Host.Push(new PickerDialog(T("Night sky"), Sky.All.Select(k => (T(k.Name), k == Sky.Current, (Action)(() => { _state.UseSky(k.Id); Open(_group); })))))),
+        Pick("palette", T("Theme"), () => ThemesScreen.NameOf(Sky.Current.Theme), () => Host.Push(new ThemesScreen(_state))),
+        Pick("image", T("Behind the games on Home"), () => _state.SceneOnHome ? T("The theme's background") : T("The game's picture"), () => { S.SceneOnHome = !_state.SceneOnHome; _state.S.SaveSettings(); Reopen(); }),
         Pick("search", T("Interface size"), () => $"{S.InterfaceScale:P0}", () => Host.Push(new PickerDialog(T("Interface size"), new[] { 0.85, 1, 1.15, 1.3 }.Select(v => ($"{v:P0}", Math.Abs(v - S.InterfaceScale) < .01, (Action)(() => { S.InterfaceScale = v; _state.S.SaveSettings(); Open(_group); _state.Tell(T("The new size is used the next time Gaming Mode starts.")); })))))),
         Toggle("activity", T("Reduce motion"), () => S.ReduceMotion, v => S.ReduceMotion = v),
     ];
@@ -87,7 +97,23 @@ public sealed class SettingsScreen : Screen
         ControlRows.Radio(_state, RadioKind.WiFi), Ui.Button(Ui.IconText("wifi", T("Wi-Fi networks")), () => Host.Push(new WifiScreen(_state))),
         ControlRows.Radio(_state, RadioKind.Bluetooth), Ui.Button(Ui.IconText("bluetooth", T("Bluetooth devices")), () => Host.Push(new BluetoothScreen(_state)))
     ];
-    Control?[] Performance() => [ControlRows.Profile(_state, Host), Toggle("activity", T("Performance overlay"), () => S.ShowPerformanceOverlay, v => S.ShowPerformanceOverlay = v)];
+    Control?[] Performance()
+    {
+        // The user's own MangoHud file has its own place, size and background.
+        var own = !S.ShowPerformanceOverlay || Overlay.UsesFile(S);
+        return
+        [
+            ControlRows.Profile(_state, Host), ControlRows.Overlay(_state, Host, Reopen),
+            own ? null : Choice("monitor", T("Place of the overlay"), Overlay.Places.Select(p => (Overlay.NameOf(p), p)), () => S.OverlayPlace, v => S.OverlayPlace = v),
+            own ? null : Choice("search", T("Size of the overlay"), new[] { 0.75, 1, 1.25, 1.5 }.Select(v => ($"{v:P0}", v)), () => S.OverlayScale, v => S.OverlayScale = v),
+            own ? null : Choice("image", T("Background of the overlay"), new[] { (T("None"), 0.0), (T("Light"), 0.3), (T("Medium"), 0.5), (T("Dark"), 0.8) }, () => S.OverlayOpacity, v => S.OverlayOpacity = v),
+        ];
+    }
+    ValueRow Choice<V>(string icon, string label, IEnumerable<(string Name, V Value)> all, Func<V> get, Action<V> set) where V : notnull
+    {
+        var options = all.ToList();
+        return Pick(icon, label, () => options.FirstOrDefault(o => o.Value.Equals(get())).Name ?? "", () => Host.Push(new PickerDialog(label, options.Select(o => (o.Name, o.Value.Equals(get()), (Action)(() => { set(o.Value); _state.S.SaveSettings(); _state.Raise(); Reopen(); }))))));
+    }
     Control?[] Library() =>
     [
         Ui.Button(Ui.IconText("refresh-cw", T("Look for games again")), async () => { await _state.RefreshAsync(); _state.Tell(T("{0} games found", _state.S.Library.Games.Count)); }),

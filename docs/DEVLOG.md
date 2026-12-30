@@ -59,3 +59,12 @@
   the final answer page, are looked at.
 - Found by tests, and fixed: removing a GOG game stopped half way when gogdl had left no notes; the sign-in window counted as a
   dialog and did not fill the frame; covers kept an old percentage when the page was opened again.
+
+## 2026-12-30, version 0.4.0
+- Reported from Windows: Steam downloaded a game, and its artwork was gone from Home afterwards.
+- Cause: while a game was not installed its pictures came from Steam's servers. Once installed only Steam's local picture folder was
+  used, and a Steam client that never shows its library does not fill that folder. Installed games now have both.
+- Asked for: a loading bar with what is going on, MangoHud, more themes, themes that people make themselves, console themes.
+- Steam does not update its `appmanifest` during a download, so progress is read from `content_log.txt`.
+- MangoHud does not run on Windows. Its community port was looked at and not used: it loads into every game. See ARCHITECTURE.
+- Checked under Wine: the service's pipe and the overlay window, with a stand-in for PresentMon, which cannot work there.

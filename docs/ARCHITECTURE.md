@@ -24,7 +24,8 @@ Winlogon
        ├─ Nightglass.Launcher.exe    interface and quick menu (JSON lines over a pipe only this user can open)
        ├─ explorer.exe         Desktop Mode only
        └─ games
-Nightglass.Service.exe          LocalSystem watchdog and updater
+Nightglass.Service.exe          LocalSystem watchdog, updater, frame times
+  └─ PresentMon.exe          only while the performance overlay is on
 Nightglass.Setup.exe            install, uninstall, plan, status
 ```
 
@@ -39,6 +40,8 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 | Operating Mode Manager | `Nightglass.Core/Modes`, `Nightglass.Session` |
 | Hardware Input Manager | `Nightglass.Core/Input`, `Nightglass.Platform.Windows/InputSources.cs` |
 | Performance Manager | `Nightglass.Core/Performance`, `Nightglass.Platform.Windows/Power.cs` |
+| Performance overlay | `Nightglass.Launcher.UI/Overlay.cs`, `Hud.cs` and `Frames.cs` in `Nightglass.Core/Performance`, `Nightglass.Service/FrameServer.cs`, `Counters.cs` in `Nightglass.Platform.Windows` |
+| Themes | `Nightglass.Core/Themes`, see [THEMES](THEMES.md) |
 | Windows Shell Integration | `Nightglass.Platform.Windows/ExplorerShell.cs` |
 | Recovery and Diagnostics | `BootGuard`, `CrashPolicy`, `WatchdogPolicy`, `Nightglass.Service`, logs |
 | Background Service Manager | Startup program choice only. See TODO |
@@ -61,7 +64,10 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
   arrives when you press one, instead of relying on a list of devices.
 - **Performance profiles use documented processor power settings**, with the originals saved. No services are disabled and no
   security feature is weakened, so there is little to break. Vendor power limits (TDP) and fans are not touched.
-- **The service takes no commands**, so it adds no way in. The launcher can only leave two empty files: "no automatic updates"
+- **The overlay measures from outside.** MangoHud's way, code inside the game, risks bans in games with anti-cheat. Windows records
+  every frame a program shows, but only administrators may read that, so the service does it and hands on nothing but times.
+- **The service takes no commands**, so it adds little to attack. A signed-in user can ask it for the frame times of one process id, over a
+  pipe that is closed to the network. For updates the launcher can only leave two empty files: "no automatic updates"
   and "check now". What to download is fixed in the program, and the checksum must match.
 - **Unattended setup leaves licence, edition and disk to you.** It answers only the questions after that.
   It uses first-sign-in commands because Windows [ignores SetupComplete.cmd](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup?view=windows-11) with a manufacturer's product key, which handhelds have.

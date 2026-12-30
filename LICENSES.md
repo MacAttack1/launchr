@@ -8,6 +8,7 @@
 | Microsoft.Data.Sqlite, SQLitePCLRaw | MIT, Apache 2.0 (SQLite: public domain) |
 | Bricolage Grotesque font | SIL Open Font License 1.1, text in `src/Nightglass.Launcher.UI/Assets` |
 | Microsoft Edge WebView2 SDK | BSD 3-Clause, text in `WebView2.txt` and `src/Nightglass.SignIn/licenses` |
+| Intel PresentMon 2.6.1 (`PresentMon.exe`, unchanged) | MIT, text in `PresentMon.txt` and `src/Nightglass.Service/licenses` |
 | Lucide icons | ISC, text in `src/Nightglass.Launcher.UI/Assets/licenses` |
 
 Two open source command line programs are not part of Nightglass. It downloads them from their own projects the first time
@@ -19,6 +20,12 @@ you sign in to the store they are for, checks that they are exactly the expected
 | gogdl 1.4.1 | GOG | GPL 3.0 | https://github.com/Heroic-Games-Launcher/heroic-gogdl |
 
 Neither is made or approved by Epic Games or GOG.
+
+The performance overlay follows the presets, default colours and configuration file of [MangoHud](https://github.com/flightlessmango/MangoHud)
+(MIT). It contains no MangoHud code, and MangoHud's authors are not involved.
+
+The themes in the style of consoles are own drawings. Nightglass is not made or approved by Sony or Microsoft, and contains none of
+their logos, pictures, sounds or fonts. PlayStation and Xbox are trademarks of their owners.
 
 Nightglass contains no Microsoft Windows files. The ISO builder uses the Windows 11 ISO that you supply, and the result
 is for your own licensed devices. Do not publish or share a built ISO, because it contains Windows itself.

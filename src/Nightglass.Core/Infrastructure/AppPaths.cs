@@ -12,6 +12,7 @@ public sealed class AppPaths(string userRoot)
     public string Settings => Path.Combine(Root, "settings.json");
     public string Library => Path.Combine(Root, "library.json");
     public string Downloads => Path.Combine(Root, "downloads.json");
+    public string Themes => Path.Combine(Root, "themes");
     public string Tools => Path.Combine(Root, "tools");
     public string PowerBackup => Path.Combine(Root, "power-backup.json");
     public string ArtCache => Path.Combine(Root, "art");

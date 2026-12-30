@@ -1,12 +1,20 @@
 using Nightglass.Core.Performance;
 namespace Nightglass.Core.Device;
 
-public sealed record BatteryInfo(int Percent, bool Charging, TimeSpan? Remaining);
+/// <param name="Watts">What the battery gives or takes right now.</param>
+public sealed record BatteryInfo(int Percent, bool Charging, TimeSpan? Remaining, double? Watts = null);
 public sealed record DisplayModeInfo(int Width, int Height, int RefreshRate) { public override string ToString() => $"{Width} × {Height}, {RefreshRate} Hz"; }
 public enum RadioKind { WiFi, Bluetooth }
 public sealed record WifiNetwork(string Name, int Bars, bool Secured, bool Connected);
 public sealed record BluetoothDevice(string Id, string Name, bool Paired);
-public sealed record PerformanceSample(double CpuPercent, double? GpuPercent, double MemoryUsedGb, double MemoryTotalGb);
+/// <summary>Null for what the device or its driver does not report. The processor's temperature is missing on purpose: reading it takes a kernel driver.</summary>
+public sealed record PerformanceSample(double CpuPercent, double? GpuPercent, double MemoryUsedGb, double MemoryTotalGb)
+{
+    public double? CpuMhz { get; init; }
+    public double? GpuCelsius { get; init; }
+    public double? GpuFanRpm { get; init; }
+    public double? VramUsedGb { get; init; }
+}
 public sealed record StartupApp(string Name, string Command);
 public sealed record DeviceSummary(string Model, string Processor, string Graphics, string Memory, string Windows, string Storage);
 

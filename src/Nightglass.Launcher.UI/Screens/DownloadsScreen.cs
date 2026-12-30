@@ -77,20 +77,10 @@ public sealed class DownloadsScreen : Screen
     }
     async void Load(Game game, Panel into, int width) { if ((await _state.Art.BackgroundAsync(game, width) ?? await _state.Art.CoverAsync(game, width)) is { } b) into.Children.Add(new Image { Source = b, Stretch = Stretch.UniformToFill }); }
 
-    static (Border Track, Action<double?> Set) Bar(double height)
-    {
-        var fill = new Border { Background = Ui.Brush("Signal"), CornerRadius = new(height / 2), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
-        var track = new Border { Height = height, CornerRadius = new(height / 2), Background = new SolidColorBrush(Color.Parse("#40FFFFFF")), Child = fill };
-        double part = 0;
-        void Fill() => fill.Width = Math.Max(0, track.Bounds.Width * part);
-        track.SizeChanged += (_, _) => Fill();
-        return (track, f => { part = Math.Clamp(f ?? 0, 0, 1); Fill(); });
-    }
-
     Button Framed(DownloadItem item, Control inside, double radius)
     {
-        var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = new(radius + 5), Margin = new(-6) }; halo.Classes.Add("halo");
-        var b = Ui.Button(new Panel { Children = { halo, new Border { Child = inside, CornerRadius = new(radius), ClipToBounds = true, Background = Ui.Brush("Raised") } } }, () => Open(item), "cover", "wide");
+        var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = Sky.Round(radius + 5), Margin = new(-6) }; halo.Classes.Add("halo");
+        var b = Ui.Button(new Panel { Children = { halo, new Border { Child = inside, CornerRadius = Sky.Round(radius), ClipToBounds = true, Background = Ui.Brush("Raised") } } }, () => Open(item), "cover", "wide");
         b.Tag = item.Id; b.HorizontalAlignment = HorizontalAlignment.Stretch; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Margin = new(0, 6);
         Avalonia.Automation.AutomationProperties.SetName(b, $"{item.Title}, {_state.Say(item)}");
         return b;
@@ -101,21 +91,18 @@ public sealed class DownloadsScreen : Screen
         var title = Ui.Text(item.Title, "title"); title.FontSize = item.Title.Length > 24 ? 34 : 44; title.LineHeight = title.FontSize * 1.1; title.MaxLines = 2; title.TextWrapping = TextWrapping.Wrap;
         var percent = new TextBlock { FontSize = 44, FontWeight = FontWeight.ExtraBold, Foreground = Ui.Brush("Signal"), VerticalAlignment = VerticalAlignment.Bottom };
         var facts = Ui.Text("", "strong"); var left = Ui.Text("", "strong");
-        var (track, set) = Bar(10);
+        var track = new LoadingBar(10) { Background = new SolidColorBrush(Color.Parse("#40FFFFFF")) };
         void Show()
         {
-            percent.Text = item.Fraction is { } f ? $"{Math.Floor(f * 100):0}%" : "";
-            set(item.Fraction);
-            var parts = new List<string>();
-            if (item is { Total: { } all, Fraction: { } p }) parts.Add(T("{0} of {1}", LauncherState.Size(all * p), LauncherState.Size(all)));
-            if (item.Speed is { } s) parts.Add(T("{0} each second", LauncherState.Size(s)));
-            facts.Text = parts.Count > 0 ? string.Join(", ", parts) : item.Fraction is null ? T("Preparing the download") : _state.StoreName(item.StoreId);
-            left.Text = item.Left is not { } t ? "" : t.TotalHours >= 1 ? T("{0} h {1} min left", (int)t.TotalHours, t.Minutes) : T("{0} min left", Math.Max(1, (int)Math.Ceiling(t.TotalMinutes)));
+            var (what, share) = ProgressPanel.Now(_state, item);
+            percent.Text = share is { } f ? $"{Math.Floor(f * 100):0}%" : "";
+            track.Share = share;
+            facts.Text = what; left.Text = ProgressPanel.Facts(item) is { Length: > 0 } more ? more : _state.StoreName(item.StoreId);
         }
         Show(); _live.Add(Show);
         var words = Ui.Stack(12, Ui.Split(title, percent), track, Ui.Split(facts, left)); words.VerticalAlignment = VerticalAlignment.Bottom; words.Margin = new(28, 0, 28, 24);
         var shade = new Border { Background = new LinearGradientBrush { StartPoint = new(0, 1, RelativeUnit.Relative), EndPoint = new(0, 0, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#F2000008"), 0), new(Color.Parse("#A6000008"), .5), new(Color.Parse("#00000008"), 1) } } };
-        return Framed(item, new Panel { Height = 290, Children = { Picture(item, 1000, 380), shade, words } }, 24);
+        return Framed(item, OnPicture.Bright(new Panel { Height = 290, Children = { Picture(item, 1000, 380), shade, words } }), 24);
     }
 
     Button Row(DownloadItem item)
@@ -147,8 +134,7 @@ public sealed class DownloadsScreen : Screen
         var chosen = drives.FirstOrDefault(d => d.Root == settings.DownloadDrive) ?? drives.FirstOrDefault();
         if (chosen is not null)
         {
-            var (track, set) = Bar(8);
-            set(1 - (double)chosen.Free / chosen.Total);
+            var track = new LoadingBar(8) { Share = 1 - (double)chosen.Free / chosen.Total };
             var space = Ui.Stack(10, Ui.Text(T("{0} free on {1}", LauncherState.Size(chosen.Free), chosen.Name), "strong"), track); space.Margin = new(14, 12, 14, 14);
             _side.Children.Add(space);
             var where = new ValueRow(T("Download to"), chosen.Name, icon: "folder") { Tag = "drive" };

@@ -20,6 +20,8 @@ public sealed class MainWindow : Window
     readonly QuickMenuWindow _quick;
     readonly Backdrop _backdrop;
     PerformanceWindow? _performance;
+    /// <summary>The performance overlay, while it is on.</summary>
+    public PerformanceWindow? Performance => _performance;
 
     /// <param name="still">True when drawing has no GPU: moving pictures would only stutter.</param>
     public MainWindow(LauncherServices services, bool still = false)
@@ -31,7 +33,7 @@ public sealed class MainWindow : Window
         Motion.Still = still || services.Settings.ReduceMotion;
         Classes.Set("still", Motion.Still);
         L.Use(services.Settings.Language);
-        Sky.Use(services.Settings.Sky);
+        Sky.Use(services.Themes.Find(services.Settings.Sky) ?? Core.Themes.BuiltInThemes.Colours[0]);
         _backdrop = new();
         _state.BackdropWanted += (g, v) => _backdrop.Show(g, _state.Art, v);
         _host = new(services.Settings.InterfaceScale);
@@ -78,6 +80,7 @@ public sealed class MainWindow : Window
     /// <summary>Controller input. Goes to whichever Nightglass window is in front, and nowhere while a game is.</summary>
     public void Navigate(Nav nav)
     {
+        _backdrop.Wake();
         if (_quick.IsVisible) _quick.Host.Navigate(nav);
         else if (_keys.IsVisible) _keys.Navigate(nav);
         else if (nav == Nav.Menu && _host.Top is not TextDialog) _quick.Toggle();
@@ -205,7 +208,7 @@ public sealed class MainWindow : Window
     {
         var name = new TextBlock { Text = Product.Name, FontSize = 64, FontWeight = FontWeight.ExtraBold, LetterSpacing = -1, VerticalAlignment = VerticalAlignment.Center };
         var line = Ui.Line(26, new Mark(84), name); line.HorizontalAlignment = HorizontalAlignment.Center; line.VerticalAlignment = VerticalAlignment.Center;
-        var curtain = new Panel { Children = { new Starfield(), line }, IsHitTestVisible = false };
+        var curtain = new Panel { Children = { new Scenery(), line }, IsHitTestVisible = false };
         ((Panel)Content!).Children.Add(curtain);
         await Task.Delay(900);
         curtain.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(450) }];
@@ -243,7 +246,7 @@ public sealed class Frame : Screen
         _library = new(state); _downloads = new(state); _news = new(state); _stores = new(state); _settings = new(state);
         string[] names = [T("Home"), T("Library"), T("Downloads"), T("News"), T("Stores"), T("Settings")];
         for (var i = 0; i < names.Length; i++) { var index = i; _tabs.Children.Add(Ui.Button(names[i], () => Show(index), "tab")); }
-        var pill = Ui.Glass(_tabs, 4); pill.CornerRadius = new(27);
+        var pill = Ui.Glass(_tabs, 4); pill.CornerRadius = Sky.Round(27);
         var left = Ui.Line(20, new Mark(38), pill);
         var top = Ui.Split(left, _status); top.Margin = new(56, 24, 56, 14);
         _hints.HorizontalAlignment = HorizontalAlignment.Left; _hints.Margin = new(56, 14, 0, 22);
@@ -262,7 +265,7 @@ public sealed class Frame : Screen
     /// <summary>Stops listening, for a frame that a new one replaces.</summary>
     public void Retire() { _state.Changed -= OnChanged; _state.Notice -= OnNotice; _state.DownloadMoved -= OnMoved; _downloads.Retire(); }
     void OnMoved() { if (_progress is not null && _state.S.Downloads.Active is { } a) _progress.Text = Percent(a); }
-    static string Percent(Core.Downloads.DownloadItem i) => i.Fraction is { } f ? $"{Math.Floor(f * 100):0}%" : "…";
+    static string Percent(Core.Downloads.DownloadItem i) => (i.Phase == Core.Downloads.DownloadPhase.Installing ? i.Installed : i.Fraction) is { } f ? $"{Math.Floor(f * 100):0}%" : "…";
 
     void OnNotice(string text) => Dispatcher.UIThread.Post(() => ShowNotice(text));
     void OnChanged() => Dispatcher.UIThread.Post(() =>

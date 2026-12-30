@@ -7,13 +7,20 @@ public sealed class AppSettings
     public PerformanceProfile? Profile { get; set; }
     public bool ReduceMotion { get; set; }
     public bool ShowPerformanceOverlay { get; set; }
+    /// <summary>1 to 4, from only the frame rate to everything, or 5 for the user's own MangoHud.conf.</summary>
+    public int OverlayLevel { get; set; } = 3;
+    public HudPlace OverlayPlace { get; set; } = HudPlace.TopLeft;
+    public double OverlayScale { get; set; } = 1;
+    public double OverlayOpacity { get; set; } = 0.5;
     public double InterfaceScale { get; set; } = 1.0;
     /// <summary>Startup programs to run in Gaming Mode. Explorer normally starts these, and it is not running there.</summary>
     public List<string> GamingStartupApps { get; set; } = [];
     /// <summary>Two-letter interface language, or null to follow Windows.</summary>
     public string? Language { get; set; }
-    /// <summary>Colour theme of the interface.</summary>
+    /// <summary>The theme in use: the name of one that comes with Nightglass, or the number of one of the user's own.</summary>
     public string Sky { get; set; } = "Midwatch";
+    /// <summary>True for the theme's background on Home, false for the game's picture, null for what the theme says.</summary>
+    public bool? SceneOnHome { get; set; }
     public bool SetupDone { get; set; }
     /// <summary>Where setup continues if the device restarts halfway.</summary>
     public int SetupStep { get; set; }

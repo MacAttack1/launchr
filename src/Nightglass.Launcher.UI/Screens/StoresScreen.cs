@@ -40,7 +40,7 @@ public sealed class StoresPanel : UserControl
     public static Border Plate(IStoreProvider store, double size)
     {
         var (letter, colour) = Plates.GetValueOrDefault(store.Id, (store.DisplayName[..1], "#44506E"));
-        return new Border { Width = size, Height = size, CornerRadius = new(14), Background = new SolidColorBrush(Color.Parse(colour)), BorderBrush = Ui.Brush("Edge"), BorderThickness = new(1.2),
+        return new Border { Width = size, Height = size, CornerRadius = Sky.Round(14), Background = new SolidColorBrush(Color.Parse(colour)), BorderBrush = Ui.Brush("Edge"), BorderThickness = new(1.2),
             Child = new TextBlock { Text = letter, FontSize = 24, FontWeight = FontWeight.ExtraBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
     }
     void OnChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(Build);

@@ -22,7 +22,7 @@ public static class Ui
     public static StackPanel Hint(string button, string text)
     {
         var colour = button switch { "A" => "#7FE08A", "B" => "#FF8A80", "X" => "#7DB9FF", "Y" => "#FFD666", _ => "#F5F3EC" };
-        var cap = new Border { Background = new SolidColorBrush(Color.Parse("#66000000")), BorderBrush = new SolidColorBrush(Color.Parse(colour), .55), BorderThickness = new(1.5), CornerRadius = new(15), MinWidth = 30, Height = 30, Padding = new(9, 0),
+        var cap = new Border { Background = new SolidColorBrush(Color.Parse(Sky.Current.Light ? "#E6161A22" : "#66000000")), BorderBrush = new SolidColorBrush(Color.Parse(colour), .55), BorderThickness = new(1.5), CornerRadius = new(15), MinWidth = 30, Height = 30, Padding = new(9, 0),
             Child = new TextBlock { Text = button, FontSize = 16, FontWeight = FontWeight.ExtraBold, Foreground = new SolidColorBrush(Color.Parse(colour)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         if (button.Length == 1) { cap.Width = 30; cap.Padding = default; }
         var label = Text(text, "small"); label.VerticalAlignment = VerticalAlignment.Center;
@@ -75,4 +75,10 @@ public sealed class ValueRow : Button
     public double Percent { get => _percent; set { _percent = Math.Clamp(value, 0, 100); Fill(); } }
     void Fill() { if (_fill is not null) _fill.Width = _width * _percent / 100; }
     void PointerAdjust(double x) { if (_width > 0) Adjust?.Invoke((int)Math.Round(x / _width * 100 - _percent)); }
+}
+
+/// <summary>Sets white letters inside a dark label that lies on a picture, whatever the theme's own text colour is.</summary>
+public static class OnPicture
+{
+    public static T Bright<T>(T control) where T : Control { Avalonia.Controls.Documents.TextElement.SetForeground(control, Brushes.White); return control; }
 }

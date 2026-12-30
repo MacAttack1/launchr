@@ -81,7 +81,6 @@ System	Sistema	Système	System	Sistema
 On	Activado	Activé	Ein	Ligado
 Off	Desactivado	Désactivé	Aus	Desligado
 Language	Idioma	Langue	Sprache	Idioma
-Night sky	Cielo nocturno	Ciel nocturne	Nachthimmel	Céu noturno
 Interface size	Tamaño de la interfaz	Taille de l'interface	Größe der Oberfläche	Tamanho da interface
 The new size is used the next time Gaming Mode starts.	El nuevo tamaño se usa la próxima vez que empiece el modo juego.	La nouvelle taille s'applique au prochain démarrage du mode Jeu.	Die neue Größe gilt beim nächsten Start des Spielmodus.	O novo tamanho vale na próxima vez que o modo jogo iniciar.
 Reduce motion	Reducir el movimiento	Réduire les animations	Bewegung reduzieren	Reduzir movimento
@@ -195,8 +194,6 @@ Use another network	Usar otra red	Utiliser un autre réseau	Anderes Netzwerk ver
 Connect to the internet	Conéctate a internet	Connectez-vous à Internet	Mit dem Internet verbinden	Conecte-se à internet
 This device already has a connection.	Este dispositivo ya tiene conexión.	Cet appareil est déjà connecté.	Dieses Gerät ist bereits verbunden.	Este dispositivo já tem conexão.
 Stores, artwork and updates need it. A network cable works too.	Las tiendas, las imágenes y las actualizaciones la necesitan. Un cable de red también sirve.	Les boutiques, les images et les mises à jour en ont besoin. Un câble réseau convient aussi.	Stores, Bilder und Updates brauchen es. Ein Netzwerkkabel geht auch.	Lojas, imagens e atualizações precisam dela. Um cabo de rede também serve.
-Choose your night sky	Elige tu cielo nocturno	Choisissez votre ciel nocturne	Wähle deinen Nachthimmel	Escolha seu céu noturno
-The colours of the whole interface. You can change them later in Settings.	Los colores de toda la interfaz. Puedes cambiarlos después en Ajustes.	Les couleurs de toute l'interface. Vous pourrez les changer dans Réglages.	Die Farben der ganzen Oberfläche. Du kannst sie später in den Einstellungen ändern.	As cores de toda a interface. Você pode mudá-las depois em Ajustes.
 Add your game libraries	Añade tus bibliotecas de juegos	Ajoutez vos bibliothèques de jeux	Füge deine Spielebibliotheken hinzu	Adicione suas bibliotecas de jogos
 Holding the guide button always works as well.	Mantener pulsado el botón Guía también funciona siempre.	Maintenir le bouton Guide fonctionne aussi à tout moment.	Die Guide-Taste gedrückt zu halten geht immer.	Segurar o botão Guia também sempre funciona.
 Now: {0}	Ahora: {0}	Actuellement : {0}	Jetzt: {0}	Agora: {0}
@@ -368,3 +365,115 @@ While you play	Mientras juegas	Pendant que vous jouez	Während du spielst	Enquan
 {0} min left	Quedan {0} min	Reste {0} min	Noch {0} Min.	Restam {0} min
 {0} of {1}	{0} de {1}	{0} sur {1}	{0} von {1}	{0} de {1}
 {0} was uninstalled	{0} se desinstaló	{0} a été désinstallé	{0} wurde deinstalliert	{0} foi desinstalado
+Adjust	Ajustar	Régler	Anpassen	Ajustar
+Background	Fondo	Arrière-plan	Hintergrund	Fundo
+Background drawing	Dibujo del fondo	Dessin de l'arrière-plan	Zeichnung im Hintergrund	Desenho do fundo
+Background, upper edge	Fondo, borde superior	Arrière-plan, bord supérieur	Hintergrund, oberer Rand	Fundo, borda superior
+Behind the games on Home	Detrás de los juegos en Inicio	Derrière les jeux de l'accueil	Hinter den Spielen auf der Startseite	Atrás dos jogos no Início
+Buttons and panels	Botones y paneles	Boutons et panneaux	Knöpfe und Flächen	Botões e painéis
+Change	Cambiar	Modifier	Ändern	Alterar
+Change your theme	Cambia tu tema	Modifier votre thème	Dein Design ändern	Altere seu tema
+Cherry	Cereza	Cerise	Kirsche	Cereja
+Choose a theme	Elige un tema	Choisissez un thème	Wähle ein Design	Escolha um tema
+Chosen things and progress	Lo elegido y el progreso	Sélection et progression	Auswahl und Fortschritt	Seleção e progresso
+Colour	Color	Couleur	Farbe	Cor
+Colour code, such as #3FD13F	Código de color, por ejemplo #3FD13F	Code couleur, par exemple #3FD13F	Farbcode, zum Beispiel #3FD13F	Código de cor, por exemplo #3FD13F
+Colours	Colores	Couleurs	Farben	Cores
+Colours, shapes and background of the whole interface. Settings has more, and lets you make your own.	Colores, formas y fondo de toda la interfaz. En Ajustes hay más y puedes crear el tuyo.	Couleurs, formes et arrière-plan de toute l'interface. Les réglages en proposent d'autres et vous pouvez créer le vôtre.	Farben, Formen und Hintergrund der ganzen Oberfläche. In den Einstellungen gibt es mehr, und du kannst eigene machen.	Cores, formas e fundo de toda a interface. Em Configurações há mais, e você pode criar o seu.
+Daybreak	Amanecer	Aube	Tagesanbruch	Amanhecer
+Delete {0}?	¿Eliminar {0}?	Supprimer {0} ?	{0} löschen?	Excluir {0}?
+Do not save	No guardar	Ne pas enregistrer	Nicht speichern	Não salvar
+Drifting light	Luz a la deriva	Lumière flottante	Treibendes Licht	Luz flutuante
+Everything you see changes with it. Letters that could not be read are put right by themselves.	Todo lo que ves cambia al momento. Las letras que no se podrían leer se corrigen solas.	Tout ce que vous voyez change aussitôt. Les lettres illisibles sont corrigées d'elles-mêmes.	Alles, was du siehst, ändert sich sofort. Unlesbare Schrift wird von selbst korrigiert.	Tudo o que você vê muda na hora. Letras ilegíveis são corrigidas sozinhas.
+Fern	Helecho	Fougère	Farn	Samambaia
+Files you shared of it stay where they are.	Los archivos que compartiste se quedan donde están.	Les fichiers que vous avez partagés restent à leur place.	Dateien, die du davon geteilt hast, bleiben, wo sie sind.	Os arquivos que você compartilhou ficam onde estão.
+First Xbox style	Estilo de la primera Xbox	Style première Xbox	Stil der ersten Xbox	Estilo do primeiro Xbox
+Games on Home	Juegos en Inicio	Jeux de l'accueil	Spiele auf der Startseite	Jogos no Início
+Glowing core	Núcleo brillante	Cœur lumineux	Glühender Kern	Núcleo brilhante
+Go on with it	Seguir editando	Continuer	Weiter daran arbeiten	Continuar editando
+Great arcs	Grandes arcos	Grands arcs	Große Bögen	Grandes arcos
+Harbour	Puerto	Port	Hafen	Porto
+Honey	Miel	Miel	Honig	Mel
+Import a theme	Importar un tema	Importer un thème	Design importieren	Importar um tema
+Installing, {0:P0}	Instalando, {0:P0}	Installation, {0:P0}	Wird installiert, {0:P0}	Instalando, {0:P0}
+Less important letters	Letras secundarias	Lettres secondaires	Weniger wichtige Schrift	Letras secundárias
+Letters	Letras	Lettres	Schrift	Letras
+Light in the background	Luz del fondo	Lumière de l'arrière-plan	Licht im Hintergrund	Luz do fundo
+Like the consoles	Como las consolas	Comme les consoles	Wie die Konsolen	Como os consoles
+Made by	Creado por	Créé par	Gemacht von	Criado por
+Make a new one from it	Crear uno nuevo a partir de este	En créer un nouveau à partir de lui	Ein neues daraus machen	Criar um novo a partir dele
+Make your own	Crear el tuyo	Créer le vôtre	Eigenes machen	Criar o seu
+Make your own theme	Crea tu propio tema	Créez votre propre thème	Mach dein eigenes Design	Crie seu próprio tema
+Name	Nombre	Nom	Name	Nome
+Name of the theme	Nombre del tema	Nom du thème	Name des Designs	Nome do tema
+No pictures found	No se encontraron imágenes	Aucune image trouvée	Keine Bilder gefunden	Nenhuma imagem encontrada
+No theme files found	No se encontraron archivos de tema	Aucun fichier de thème trouvé	Keine Design-Dateien gefunden	Nenhum arquivo de tema encontrado
+Nobody named	Sin autor	Personne	Niemand genannt	Ninguém
+Not named yet	Aún sin nombre	Pas encore de nom	Noch ohne Namen	Ainda sem nome
+Orchid	Orquídea	Orchidée	Orchidee	Orquídea
+Own picture	Imagen propia	Image personnelle	Eigenes Bild	Imagem própria
+PS2 style	Estilo PS2	Style PS2	PS2-Stil	Estilo PS2
+PS3 style	Estilo PS3	Style PS3	PS3-Stil	Estilo PS3
+PS4 style	Estilo PS4	Style PS4	PS4-Stil	Estilo PS4
+PS5 style	Estilo PS5	Style PS5	PS5-Stil	Estilo PS5
+Plain	Sencillo	Simple	Schlicht	Simples
+Put a JPG or PNG into Pictures or Downloads, or plug in a USB stick or SD card that has one.	Pon un JPG o PNG en Imágenes o Descargas, o conecta una memoria USB o tarjeta SD que tenga uno.	Placez un JPG ou un PNG dans Images ou Téléchargements, ou branchez une clé USB ou une carte SD qui en contient un.	Lege ein JPG oder PNG in Bilder oder Downloads, oder stecke einen USB-Stick oder eine SD-Karte damit ein.	Coloque um JPG ou PNG em Imagens ou Downloads, ou conecte um pendrive ou cartão SD que tenha um.
+Put a file that ends in .ngtheme into Downloads, or plug in a USB stick or SD card that has one. Then choose Import again.	Pon un archivo que termine en .ngtheme en Descargas, o conecta una memoria USB o tarjeta SD que tenga uno. Luego elige Importar otra vez.	Placez un fichier se terminant par .ngtheme dans Téléchargements, ou branchez une clé USB ou une carte SD qui en contient un. Choisissez ensuite Importer à nouveau.	Lege eine Datei, die auf .ngtheme endet, in Downloads, oder stecke einen USB-Stick oder eine SD-Karte damit ein. Wähle dann noch einmal Importieren.	Coloque um arquivo que termine em .ngtheme em Downloads, ou conecte um pendrive ou cartão SD que tenha um. Depois escolha Importar de novo.
+Round corners	Esquinas redondeadas	Coins arrondis	Runde Ecken	Cantos arredondados
+Save this theme?	¿Guardar este tema?	Enregistrer ce thème ?	Dieses Design speichern?	Salvar este tema?
+Shapes and background	Formas y fondo	Formes et arrière-plan	Formen und Hintergrund	Formas e fundo
+Share as a file	Compartir como archivo	Partager en fichier	Als Datei teilen	Compartilhar como arquivo
+Silk ribbon	Cinta de seda	Ruban de soie	Seidenband	Fita de seda
+Slate	Pizarra	Ardoise	Schiefer	Ardósia
+Soft squares	Cuadrados suaves	Carrés doux	Weiche Quadrate	Quadrados suaves
+Square	Cuadrados	Carrés	Quadratisch	Quadrados
+Stars	Estrellas	Étoiles	Sterne	Estrelas
+Strength	Intensidad	Intensité	Stärke	Intensidade
+Style of letters	Estilo de letra	Style des lettres	Schriftart	Estilo das letras
+Tall	Altos	Hauts	Hoch	Altos
+Technical	Técnico	Technique	Technisch	Técnico
+That file could not be read.	No se pudo leer ese archivo.	Ce fichier n'a pas pu être lu.	Diese Datei konnte nicht gelesen werden.	Não foi possível ler esse arquivo.
+That file is not a Nightglass theme.	Ese archivo no es un tema de Nightglass.	Ce fichier n'est pas un thème Nightglass.	Diese Datei ist kein Nightglass-Design.	Esse arquivo não é um tema do Nightglass.
+That picture cannot be used. It must be a JPG or PNG with at most 8192 pixels on each side.	Esa imagen no sirve. Debe ser JPG o PNG y medir como máximo 8192 píxeles por lado.	Cette image est inutilisable. Il faut un JPG ou un PNG de 8192 pixels de côté au plus.	Dieses Bild geht nicht. Es muss ein JPG oder PNG mit höchstens 8192 Pixeln je Seite sein.	Essa imagem não serve. Precisa ser JPG ou PNG com no máximo 8192 pixels de cada lado.
+That picture is too large. 20 MB is the most.	Esa imagen es demasiado grande. El máximo es 20 MB.	Cette image est trop lourde. 20 Mo au maximum.	Dieses Bild ist zu groß. Höchstens 20 MB.	Essa imagem é grande demais. O máximo é 20 MB.
+That theme is too large.	Ese tema es demasiado grande.	Ce thème est trop lourd.	Dieses Design ist zu groß.	Esse tema é grande demais.
+That theme needs a newer version of Nightglass.	Ese tema necesita una versión más nueva de Nightglass.	Ce thème nécessite une version plus récente de Nightglass.	Dieses Design braucht eine neuere Version von Nightglass.	Esse tema precisa de uma versão mais nova do Nightglass.
+The file could not be written to {0}.	No se pudo guardar el archivo en {0}.	Le fichier n'a pas pu être écrit dans {0}.	Die Datei konnte nicht in {0} geschrieben werden.	Não foi possível gravar o arquivo em {0}.
+The game's picture	La imagen del juego	L'image du jeu	Das Bild des Spiels	A imagem do jogo
+The picture in that theme cannot be shown. It must be a JPG or PNG.	La imagen de ese tema no se puede mostrar. Debe ser JPG o PNG.	L'image de ce thème ne peut pas être affichée. Il faut un JPG ou un PNG.	Das Bild in diesem Design kann nicht gezeigt werden. Es muss ein JPG oder PNG sein.	A imagem desse tema não pode ser exibida. Precisa ser JPG ou PNG.
+The theme could not be saved.	No se pudo guardar el tema.	Le thème n'a pas pu être enregistré.	Das Design konnte nicht gespeichert werden.	Não foi possível salvar o tema.
+The theme's background	El fondo del tema	L'arrière-plan du thème	Der Hintergrund des Designs	O fundo do tema
+Theme	Tema	Thème	Design	Tema
+Themes	Temas	Thèmes	Designs	Temas
+Towers in mist	Torres en la niebla	Tours dans la brume	Türme im Nebel	Torres na névoa
+Type a colour code	Escribir un código de color	Saisir un code couleur	Farbcode eingeben	Digitar um código de cor
+Use	Usar	Utiliser	Verwenden	Usar
+Waves	Olas	Vagues	Wellen	Ondas
+Where to	Dónde	Où	Wohin	Para onde
+Without saving, the theme from before comes back.	Si no lo guardas, vuelve el tema anterior.	Sans enregistrer, le thème précédent revient.	Ohne Speichern kommt das vorherige Design zurück.	Sem salvar, o tema anterior volta.
+Xbox 360 style	Estilo Xbox 360	Style Xbox 360	Xbox-360-Stil	Estilo Xbox 360
+Xbox Series style	Estilo Xbox Series	Style Xbox Series	Xbox-Series-Stil	Estilo Xbox Series
+Your themes	Tus temas	Vos thèmes	Deine Designs	Seus temas
+{0} is in {1}. Anyone with Nightglass can import it.	{0} está en {1}. Cualquiera con Nightglass puede importarlo.	{0} est dans {1}. Toute personne ayant Nightglass peut l'importer.	{0} liegt in {1}. Jeder mit Nightglass kann es importieren.	{0} está em {1}. Qualquer pessoa com Nightglass pode importar.
+{0} is saved. Options shares it as a file.	{0} está guardado. En Opciones puedes compartirlo como archivo.	{0} est enregistré. Options permet de le partager en fichier.	{0} ist gespeichert. Über Optionen kannst du es als Datei teilen.	{0} foi salvo. Em Opções você pode compartilhá-lo como arquivo.
+{0} was imported	{0} se importó	{0} a été importé	{0} wurde importiert	{0} foi importado
+Preparing	Preparando	Préparation	Vorbereitung	A preparar
+Frame rate only	Solo fotogramas por segundo	Images par seconde seulement	Nur Bildrate	Só fotogramas por segundo
+One line	Una línea	Une ligne	Eine Zeile	Uma linha
+Detailed	Detallado	Détaillé	Ausführlich	Detalhado
+Everything	Todo	Tout	Alles	Tudo
+My MangoHud.conf	Mi MangoHud.conf	Mon MangoHud.conf	Meine MangoHud.conf	O meu MangoHud.conf
+Top left	Arriba a la izquierda	En haut à gauche	Oben links	Em cima à esquerda
+Top middle	Arriba en el centro	En haut au milieu	Oben in der Mitte	Em cima ao centro
+Top right	Arriba a la derecha	En haut à droite	Oben rechts	Em cima à direita
+Left	Izquierda	À gauche	Links	Esquerda
+Right	Derecha	À droite	Rechts	Direita
+Bottom left	Abajo a la izquierda	En bas à gauche	Unten links	Em baixo à esquerda
+Bottom middle	Abajo en el centro	En bas au milieu	Unten in der Mitte	Em baixo ao centro
+Bottom right	Abajo a la derecha	En bas à droite	Unten rechts	Em baixo à direita
+Place of the overlay	Lugar del medidor	Place de l'indicateur	Platz der Anzeige	Lugar do medidor
+Size of the overlay	Tamaño del medidor	Taille de l'indicateur	Größe der Anzeige	Tamanho do medidor
+Background of the overlay	Fondo del medidor	Fond de l'indicateur	Hintergrund der Anzeige	Fundo do medidor
+Light	Claro	Léger	Leicht	Claro
+Medium	Medio	Moyen	Mittel	Médio
+Dark	Oscuro	Sombre	Dunkel	Escuro

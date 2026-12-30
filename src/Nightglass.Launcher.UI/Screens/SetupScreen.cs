@@ -37,7 +37,7 @@ public sealed class SetupScreen : Screen
         _steps = [.. Enum.GetValues<Step>().Where(s => s != Step.Power || state.S.System.Battery is not null)];
         _index = Math.Clamp(start, 0, _steps.Count - 1);
         _next = Ui.Button("", Next, "play"); _next.Background = Ui.Brush("Signal"); _next.MinWidth = 210; _next.HorizontalContentAlignment = HorizontalAlignment.Center;
-        _back = Ui.Button("", Back, "solid"); _back.MinHeight = 66; _back.CornerRadius = new(33); _back.Padding = new(28, 14);
+        _back = Ui.Button("", Back, "solid"); _back.MinHeight = 66; _back.CornerRadius = Sky.Round(33); _back.Padding = new(28, 14);
         var name = Ui.Line(14, new Mark(34), new TextBlock { Text = Product.Name, FontSize = 26, FontWeight = FontWeight.ExtraBold, VerticalAlignment = VerticalAlignment.Center });
         var top = Ui.Split(name, _dots); top.Margin = new(56, 34, 56, 0);
         var foot = Ui.Split(_hints, Ui.Line(14, _back, _next)); foot.Margin = new(56, 0, 56, 34);
@@ -79,7 +79,7 @@ public sealed class SetupScreen : Screen
     void Show()
     {
         var step = _steps[_index];
-        var (icon, seed) = step switch { Step.Language => ("globe", "harbour light"), Step.Internet => ("wifi", "signal hill"), Step.Look => ("moon", "ringed evening"), Step.Stores => ("store", "night market"), Step.QuickButton => ("gamepad-2", "pines at dusk"), Step.Power => ("zap", "lantern coast"), _ => ("rocket", "open water") };
+        var (icon, seed) = step switch { Step.Language => ("globe", "harbour light"), Step.Internet => ("wifi", "signal hill"), Step.Look => ("palette", "ringed evening"), Step.Stores => ("store", "night market"), Step.QuickButton => ("gamepad-2", "pines at dusk"), Step.Power => ("zap", "lantern coast"), _ => ("rocket", "open water") };
         _lens.Picture = NightScene.Get("setup " + seed, 640, 640);
         _sign.Children.Clear();
         _sign.Children.Add(new Border { Width = 124, Height = 124, CornerRadius = new(62), Background = new SolidColorBrush(Color.Parse("#73000010")), BorderBrush = Ui.Brush("Edge"), BorderThickness = new(1.5), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = new Icon(icon, 60) { HorizontalAlignment = HorizontalAlignment.Center } });
@@ -137,17 +137,24 @@ public sealed class SetupScreen : Screen
         return Page(online ? T("You are online") : T("Connect to the internet"), online ? T("This device already has a connection.") : T("Stores, artwork and updates need it. A network cable works too."), place);
     }
 
-    Control Look() => Page(T("Choose your night sky"), T("The colours of the whole interface. You can change them later in Settings."),
-        Choices(Sky.All.Select(k => (k.Id, (Control)Ui.Line(16, Swatch(k), Centered(T(k.Name))))), id => id == Sky.Current.Id, _state.UseSky));
-    static TextBlock Centered(string text) { var t = Ui.Text(text); t.VerticalAlignment = VerticalAlignment.Center; return t; }
-    static Border Swatch(Sky k)
+    Control Look()
     {
-        IBrush B(Color c) => new SolidColorBrush(c);
-        return new Border { Width = 76, Height = 44, CornerRadius = new(12), ClipToBounds = true, BorderBrush = Ui.Brush("Edge"), BorderThickness = new(1.2),
-            Background = new LinearGradientBrush { StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(1, 1, RelativeUnit.Relative), GradientStops = { new(k.High, 0), new(k.Horizon, 1) } },
-            Child = new Border { Width = 18, Height = 18, CornerRadius = new(9), Background = B(k.Lamp), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+        // Two rows of them; the rest is in Settings.
+        var grid = new WrapPanel();
+        foreach (var k in _looks)
+        {
+            var b = ThemesScreen.Card(k, k.Id == Sky.Current.Theme.Id, 176, () =>
+            {
+                if (k.Id == Sky.Current.Theme.Id) { Next(); return; }
+                _state.UseTheme(k); // rewrites this page
+                Dispatcher.UIThread.Post(() => SpatialFocus.Targets(_question).FirstOrDefault(x => x.Tag as string == k.Id)?.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
+            });
+            grid.Children.Add(b);
+        }
+        return Page(T("Choose a theme"), T("Colours, shapes and background of the whole interface. Settings has more, and lets you make your own."), grid);
     }
-
+    static readonly Nightglass.Core.Themes.Theme[] _looks = [.. Nightglass.Core.Themes.BuiltInThemes.Colours.Take(3), .. Nightglass.Core.Themes.BuiltInThemes.Consoles.Where(t => t.Id is "PS5" or "PS4" or "PS3" or "PS2" or "XboxSeries" or "Xbox360")];
+    static TextBlock Centered(string text) { var t = Ui.Text(text); t.VerticalAlignment = VerticalAlignment.Center; return t; }
     Control Stores() => Page(T("Add your game libraries"), null, new ScrollViewer { Content = new StoresPanel(_state, 316, compact: true), MaxHeight = 530 });
 
     TextBlock? _learned;

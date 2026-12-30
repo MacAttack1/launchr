@@ -79,7 +79,7 @@ public sealed class QuickMenuWindow : Window
                     Ui.Button(Ui.IconText("x", T("Close game")), () => Host.Push(new ConfirmDialog(T("Close {0}?", g.Title), T("Save your progress in the game first."), (T("Close"), () => { w.CloseMenu(); st.Send(new StopGameRequest(false)); }, false), (T("Force it to close"), () => { w.CloseMenu(); st.Send(new StopGameRequest(true)); }, true), (T("Cancel"), null, false))))));
             }
             rows.Children.Add(Group(ControlRows.Volume(st), ControlRows.Brightness(st)));
-            rows.Children.Add(Group(ControlRows.Profile(st, Host), ControlRows.Display(st, Host), ControlRows.Radio(st, RadioKind.WiFi), ControlRows.Radio(st, RadioKind.Bluetooth), Ui.Button(Ui.IconText("search", T("Wi-Fi networks")), () => Host.Push(new WifiPanel(st)))));
+            rows.Children.Add(Group(ControlRows.Profile(st, Host), ControlRows.Overlay(st, Host), ControlRows.Display(st, Host), ControlRows.Radio(st, RadioKind.WiFi), ControlRows.Radio(st, RadioKind.Bluetooth), Ui.Button(Ui.IconText("search", T("Wi-Fi networks")), () => Host.Push(new WifiPanel(st)))));
             rows.Children.Add(Group(
                 ControlRows.Capture(st, () => { w._busy = true; w.Hide(); }, () => { w._busy = false; w.HideOnly(); if (w._before != 0) st.S.Windows.Activate(w._before); }),
                 Ui.Button(Ui.IconText(gaming ? "monitor" : "gamepad-2", gaming ? T("Switch to Desktop Mode") : T("Return to Gaming Mode")), () => { w.HideOnly(); st.Send(new SwitchModeRequest(gaming ? OperatingMode.Desktop : OperatingMode.Gaming)); }),
@@ -104,23 +104,5 @@ public sealed class QuickMenuWindow : Window
             if (_inner.Content is StackPanel p) { p.Width = 424; p.Margin = new(28); }
             Content = _inner;
         }
-    }
-}
-
-/// <summary>A small readout in the corner that never takes input.</summary>
-public sealed class PerformanceWindow : Window
-{
-    readonly Avalonia.Threading.DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
-    public PerformanceWindow(LauncherState state)
-    {
-        Title = Product.Name + " performance";
-        SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; Topmost = true; CanResize = false; ShowActivated = false; Focusable = false;
-        SizeToContent = SizeToContent.WidthAndHeight; Position = new(0, 0);
-        TransparencyLevelHint = [WindowTransparencyLevel.Transparent]; Background = Brushes.Transparent;
-        var text = Ui.Text("", "small");
-        Content = new Border { Background = new SolidColorBrush(Color.Parse("#CC05060F")), CornerRadius = new(0, 0, 12, 0), Padding = new(14, 7), Child = text };
-        _timer.Tick += (_, _) => text.Text = SystemInfoScreen.PerformanceText(state);
-        Opened += (_, _) => { text.Text = SystemInfoScreen.PerformanceText(state); _timer.Start(); if (TryGetPlatformHandle()?.Handle is { } h) state.S.Windows.MakeClickThrough(h); };
-        Closed += (_, _) => _timer.Stop();
     }
 }

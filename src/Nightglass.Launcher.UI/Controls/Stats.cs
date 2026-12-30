@@ -30,7 +30,7 @@ public sealed class StatsBar : UserControl
 {
     readonly StackPanel _items = Ui.Line(34);
     int _turn;
-    public StatsBar() { var g = Ui.Glass(_items, 0); g.Padding = new(24, 12); g.CornerRadius = new(22); g.HorizontalAlignment = HorizontalAlignment.Left; Content = g; }
+    public StatsBar() { var g = Ui.Glass(_items, 0); g.Padding = new(24, 12); g.CornerRadius = Sky.Round(22); g.HorizontalAlignment = HorizontalAlignment.Left; Content = g; }
 
     static Control Item(Control sign, string value, string label)
     {

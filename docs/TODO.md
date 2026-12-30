@@ -2,7 +2,8 @@
 
 ## Next: prove it on Windows
 - [x] Build the ISO on a Windows PC; it starts and installs Windows in Hyper-V
-- [ ] Try 0.3.0 with real Steam, Epic Games and GOG accounts
+- [ ] Try Epic Games and GOG downloads with real accounts (Steam worked with 0.3.0)
+- [ ] See the overlay over real games, with NVIDIA, AMD and Intel graphics
 - [ ] Run 0.2.0 on Windows, also as an update over an installed Vela 0.1.3 ([test plan](TEST-PLAN.md))
 - [ ] Decide where updates are published, then try a real update from one version to the next
 - [ ] Fix what that finds

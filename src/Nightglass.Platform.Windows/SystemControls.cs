@@ -18,7 +18,7 @@ public sealed class SystemControls : ISystemControls
     readonly AppPaths _paths;
     readonly Action<string> _log;
     readonly PowerPlan _plan;
-    readonly GpuCounter _gpu = new();
+    readonly Counters _counters = new();
     (long Idle, long Total) _cpu;
     WiFiAdapter? _wifi;
     bool? _hasBrightness;
@@ -28,7 +28,7 @@ public sealed class SystemControls : ISystemControls
     T? Try<T>(string what, Func<T?> read) { try { return read(); } catch (Exception e) { _log($"{what}: {e.Message}"); return default; } }
 
     public BatteryInfo? Battery => Native.GetSystemPowerStatus(out var s) && (s.flag & 128) == 0 && s.percent <= 100
-        ? new(s.percent, s.ac == 1, s.ac == 1 || s.life == uint.MaxValue ? null : TimeSpan.FromSeconds(s.life)) : null;
+        ? new(s.percent, s.ac == 1, s.ac == 1 || s.life == uint.MaxValue ? null : TimeSpan.FromSeconds(s.life), Counters.BatteryWatts()) : null;
 
     // ---- Audio ----
     static IAudioEndpointVolume? Endpoint()
@@ -180,7 +180,9 @@ public sealed class SystemControls : ISystemControls
         var m = new Native.MEMORYSTATUSEX { length = (uint)Marshal.SizeOf<Native.MEMORYSTATUSEX>() };
         Native.GlobalMemoryStatusEx(ref m);
         const double gb = 1 << 30;
-        return new(dt > 0 ? Math.Clamp(100.0 * (dt - di) / dt, 0, 100) : 0, _gpu.Read(), (m.totalPhys - m.availPhys) / gb, m.totalPhys / gb);
+        var c = _counters.Read();
+        return new(dt > 0 ? Math.Clamp(100.0 * (dt - di) / dt, 0, 100) : 0, c.Gpu, (m.totalPhys - m.availPhys) / gb, m.totalPhys / gb)
+        { CpuMhz = c.CpuMhz, VramUsedGb = c.Vram / gb, GpuCelsius = c.Celsius, GpuFanRpm = c.Fan };
     }
 
     // ---- Capture and information ----
@@ -236,36 +238,5 @@ public sealed class SystemControls : ISystemControls
         int SetChannelVolumeLevel(uint c, float db, nint context); int SetChannelVolumeLevelScalar(uint c, float level, nint context);
         int GetChannelVolumeLevel(uint c, out float db); int GetChannelVolumeLevelScalar(uint c, out float level);
         [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, nint context); [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
-    }
-}
-
-/// <summary>3D engine load from the same Windows counters Task Manager uses.</summary>
-sealed class GpuCounter
-{
-    [DllImport("pdh", CharSet = CharSet.Unicode)] static extern uint PdhOpenQuery(string? source, nint user, out nint query);
-    [DllImport("pdh", CharSet = CharSet.Unicode)] static extern uint PdhAddEnglishCounter(nint query, string path, nint user, out nint counter);
-    [DllImport("pdh")] static extern uint PdhCollectQueryData(nint query);
-    [DllImport("pdh", CharSet = CharSet.Unicode)] static extern uint PdhGetFormattedCounterArray(nint counter, uint format, ref uint size, out uint count, nint buffer);
-    readonly nint _query, _counter;
-    public GpuCounter()
-    {
-        if (PdhOpenQuery(null, 0, out _query) != 0) { _query = 0; return; }
-        if (PdhAddEnglishCounter(_query, @"\GPU Engine(*engtype_3D)\Utilization Percentage", 0, out _counter) != 0) _counter = 0;
-    }
-    public double? Read()
-    {
-        if (_counter == 0 || PdhCollectQueryData(_query) != 0) return null;
-        uint size = 0;
-        PdhGetFormattedCounterArray(_counter, 0x200, ref size, out _, 0);
-        if (size == 0) return null;
-        var buffer = Marshal.AllocHGlobal((int)size);
-        try
-        {
-            if (PdhGetFormattedCounterArray(_counter, 0x200, ref size, out var count, buffer) != 0) return null;
-            double sum = 0; // items are { name pointer, status, double }: 24 bytes on 64-bit
-            for (var i = 0; i < count; i++) if (Marshal.ReadInt32(buffer, i * 24 + 8) is 0 or 1) sum += BitConverter.Int64BitsToDouble(Marshal.ReadInt64(buffer, i * 24 + 16));
-            return Math.Clamp(sum, 0, 100);
-        }
-        finally { Marshal.FreeHGlobal(buffer); }
     }
 }

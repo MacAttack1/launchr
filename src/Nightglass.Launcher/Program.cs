@@ -54,7 +54,7 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         MainWindow? window = null;
         List<IGameDownloader> downloaders = [epic, gog];
         if (stores.OfType<SteamStore>().FirstOrDefault() is { } steam) downloaders.Add(new SteamDownloads(steam, host, programs, () => window?.State.Busy == true));
-        var services = new LauncherServices(new GameLibrary(paths.Library), stores, host, new SystemControls(paths, log.Info), link, new WindowPlatform(), new StoreWindowPlatform(windows), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), new DownloadQueue(paths.Downloads, downloaders, log.Info), [epic, gog], log.Info);
+        var services = new LauncherServices(new GameLibrary(paths.Library), stores, host, new SystemControls(paths, log.Info), link, new WindowPlatform(), new StoreWindowPlatform(windows), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), new DownloadQueue(paths.Downloads, downloaders, log.Info), [epic, gog], new Nightglass.Core.Themes.ThemeStore(paths.Themes, log.Info), log.Info) { Frames = new FrameFeed(log.Info) };
         Speaker.Connect();
         window = new MainWindow(services, still: software);
         window.Opened += async (_, _) =>
@@ -204,6 +204,10 @@ sealed class WindowPlatform : IWindowPlatform
     public void AllowNextForeground() => AllowSetForegroundWindow(-1);
     public void Activate(nint window) => StartConditions.Activate(window);
     public nint Foreground => GetForegroundWindow();
+    [DllImport("user32")] static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int height, uint flags);
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(nint h, out int pid);
+    public int ForegroundProcess => GetForegroundWindow() is var h and not 0 && GetWindowThreadProcessId(h, out var pid) != 0 ? pid : 0;
+    public void Raise(nint window) => SetWindowPos(window, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10); // same size, same place, not activated
     // Transparent to the mouse, never activated, and absent from Alt+Tab.
     public void MakeClickThrough(nint window) => SetWindowLong(window, -20, GetWindowLong(window, -20) | 0x20 | 0x80000 | 0x08000000 | 0x80);
 }

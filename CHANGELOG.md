@@ -2,6 +2,14 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.4.0
+- Fixed: a game that Nightglass downloaded from Steam lost its artwork on Home once it was installed.
+- A download shows a loading bar on Home, on the cover and on the game page. It says whether the game is preparing, downloading or installing, with size, speed and time left.
+- New performance overlay in the style of MangoHud: frame rate, frame times with a graph, 1% and 0.1% lows, graphics load, temperature, fan and memory, processor load and clock, memory and battery. Four levels, eight places, and it reads your MangoHud.conf.
+- Seven more colour themes: Harbour, Orchid, Cherry, Honey, Fern, Slate and the light Daybreak.
+- Seven themes in the style of consoles: PS5, PS4, PS3, PS2, Xbox Series, Xbox 360 and the first Xbox. Each has its own background, shapes and tiles.
+- Make your own theme in Settings, Appearance, Theme: colours, background or own picture, corners, tiles and letters. Share it as a file and import others.
+
 ## 0.3.0
 - Games download inside Nightglass. Press Install on a game from Steam, Epic Games or GOG and it goes into a queue. No store opens.
 - New Downloads page: progress, speed and time left, what comes next, and what is finished. Pause, change the order, put one in front, or cancel.

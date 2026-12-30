@@ -10,6 +10,7 @@ using Nightglass.Core.Downloads;
 using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Library;
 using Nightglass.Core.Performance;
+using Nightglass.Core.Themes;
 using Nightglass.Core.Updates;
 using Nightglass.Launcher.UI;
 using Nightglass.Launcher.UI.Controls;
@@ -25,7 +26,7 @@ public static class TestApp { public static AppBuilder BuildAvaloniaApp() => App
 sealed class FakeSystem : ISystemControls
 {
     public bool Handheld = true;
-    public BatteryInfo? Battery => Handheld ? new(72, false, TimeSpan.FromMinutes(155)) : null;
+    public BatteryInfo? Battery => Handheld ? new(72, false, TimeSpan.FromMinutes(155), 11.2) : null;
     public int? Volume { get; set; } = 40;
     public bool Muted { get; set; }
     int _b = 60; public int? Brightness { get => Handheld ? _b : null; set => _b = value ?? 0; }
@@ -42,7 +43,7 @@ sealed class FakeSystem : ISystemControls
     public PerformanceProfile? ActiveProfile { get; private set; }
     public bool ApplyProfile(PerformanceProfile p) { ActiveProfile = p; return true; }
     public bool RestoreOriginalPower() { ActiveProfile = null; return true; }
-    public PerformanceSample Sample() => new(23, 81, 7.4, 16);
+    public PerformanceSample Sample() => new(23, 81, 7.4, 16) { CpuMhz = 4210, GpuCelsius = 64, GpuFanRpm = 1480, VramUsedGb = 5.2 };
     public Task<string> CaptureScreenAsync() => Task.FromResult("/x/Capture.png");
     public DeviceSummary Describe() => new("Test device", "CPU", "GPU", "16 GB", "Windows 11", "100 GB free of 500 GB");
     public IReadOnlyList<StartupApp> StartupApps => [new("Device button service", "x.exe")];
@@ -54,7 +55,8 @@ sealed class FakeLink : ISessionLink
     public Task SendAsync(SessionMessage m) { Sent.Add(m); return Task.CompletedTask; }
     public void Push(SessionMessage m) { Received?.Invoke(m); Dispatcher.UIThread.RunJobs(); }
 }
-sealed class FakeWindows : IWindowPlatform { public void AllowNextForeground() { } public void Activate(nint w) { } public nint Foreground => 0; public void MakeClickThrough(nint w) { } }
+sealed class FakeWindows : IWindowPlatform { public void AllowNextForeground() { } public void Activate(nint w) { } public nint Foreground => 0; public void MakeClickThrough(nint w) { } public void Raise(nint w) { } public int Front; public int ForegroundProcess => Front; }
+sealed class FakeFeed : Nightglass.Core.Performance.IFrameFeed { public event Action<int, double[]>? Arrived; public int Watched; public bool Open; public void Watch(int pid) { Watched = pid; Open = true; } public void Stop() => Open = false; public void Send(int pid, params double[] times) => Arrived?.Invoke(pid, times); }
 sealed class FakeDesk : IStoreWindows
 {
     public int Showing; public List<string> Log = []; public Nightglass.Core.Windows.Box? Area; public bool Other; public string Typed = "";
@@ -157,6 +159,7 @@ public class UiTests
     readonly OtherStore _epic = new("epic", "Epic Games", false);
     UpdateFiles Updates => new(Path.Combine(_dir, "shared"), Path.Combine(_dir, "protected"));
 
+    readonly FakeWindows _windows = new(); readonly FakeFeed _feed = new();
     async Task<MainWindow> OpenAsync(int w = 1280, int h = 800, bool empty = false, bool setupDone = true, string? language = "en", string sky = "Midwatch")
     {
         // Invented titles: these are layout samples, not a claim about any real game.
@@ -168,7 +171,8 @@ public class UiTests
         }).ToArray();
         _store = new FakeStore(empty ? [] : games);
         var lib = new GameLibrary(Path.Combine(_dir, "lib.json"));
-        var window = new MainWindow(new(lib, [_store, _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, new FakeWindows(), _desk, new AppPaths(_dir), new AppSettings { ReduceMotion = true, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), Queue(), _accounts ? [_account] : [], _ => { }));
+        var window = new MainWindow(new(lib, [_store, _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, _windows, _desk, new AppPaths(_dir), new AppSettings { ReduceMotion = true, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), Queue(), _accounts ? [_account] : [], new(Path.Combine(_dir, "themes"), _ => { }), _ => { }) { Frames = _feed });
+        window.State.ShareFolders = () => [("Downloads", Path.Combine(_dir, "down")), ("USB stick (E:)", Path.Combine(_dir, "usb"))];
         window.State.Drives = () => [new("C:\\", "Windows (C:)", 212L << 30, 931L << 30), new("D:\\", "SD card (D:)", 340L << 30, 477L << 30)];
         window.Width = w; window.Height = h;
         window.WindowState = WindowState.Normal;
@@ -281,7 +285,7 @@ public class UiTests
         Nav(w, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Menu); Assert.Equal("1", _system.Password); Assert.IsType<SetupScreen>(w.Host.Top);
         _system.Online = true;
         ToContinue(w); Shot(w, "setup-3-look"); Assert.Equal("Midwatch", Focused(w));
-        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal("Ember", w.State.S.Settings.Sky); Shot(w, "setup-3-ember");
+        Nav(w, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal("Ember", w.State.S.Settings.Sky); Assert.Equal("Ember", Focused(w)); Shot(w, "setup-3-ember");
         ToContinue(w);
         FocusOn(w, "epic"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Shot(w, "setup-4-stores");
         _installer.Then = () => _epic.Present = true;
@@ -338,7 +342,7 @@ public class UiTests
         foreach (var t in new[] { "Copper Tide", "Nightjar", "Snowline", "Harrow" }) w.State.Install(G(t));
         await Until(() => _steamGet.Report is not null);
         _steamGet.Report!(new(.374, 24L << 30, 41.5 * 1048576, TimeSpan.FromMinutes(6.2)));
-        Nav(w, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.NextTab); await Until(() => Shows(w, "37%") && Shows(w, "7 min left") && Shows(w, "9.0 GB of 24.0 GB"));
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.NextTab); await Until(() => Shows(w, "37%") && Shows(w, "9.0 GB of 24.0 GB, 42 MB each second, 7 min left"));
         Assert.StartsWith("Copper Tide", Focused(w)); Shot(w, "downloads");
         // Y puts another one in front, X pauses.
         Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down); Assert.StartsWith("Snowline", Focused(w));
@@ -406,7 +410,7 @@ public class UiTests
     }
 
     static void FocusOn(MainWindow w, string tag) { SpatialFocus.Targets(w).First(b => b.Tag as string == tag).Focus(); Settle(); }
-    static void FocusText(MainWindow w, string text) { SpatialFocus.Targets(w).First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text)).Focus(); Settle(); }
+    static void FocusText(MainWindow w, string text) { SpatialFocus.Targets(w).First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text || text.Length > 5 && t.Text?.StartsWith(text) == true)).Focus(); Settle(); }
     /// <summary>Goes down with the stick until Continue has the focus, which proves that it can be reached, and presses it.</summary>
     static void ToContinue(MainWindow w)
     {
@@ -442,13 +446,76 @@ public class UiTests
         Nav(w, Nightglass.Launcher.UI.Nav.PreviousTab); Shot(w, "settings-" + code);
         L.Use("en");
     }
-    [AvaloniaTheory, InlineData("Aurora"), InlineData("Ember"), InlineData("Moonless")] public async Task Skies(string sky) { var w = await OpenAsync(sky: sky); Shot(w, "sky-" + sky); Sky.Use("Midwatch"); }
+    public static TheoryData<string> AllThemes => [.. BuiltInThemes.All.Select(t => t.Id)];
+    [AvaloniaTheory, MemberData(nameof(AllThemes))] public async Task Every_theme_draws_every_page(string id)
+    {
+        var w = await OpenAsync(sky: id); await Begin(w); _steamGet.Report!(new(.42, 7_900_000_000, 31_000_000, TimeSpan.FromMinutes(3))); Settle();
+        Shot(w, "theme-" + id); Assert.Equal(id, Sky.Current.Theme.Id);
+        w.Host.Push(new ThemesScreen(w.State)); Settle(); Assert.Equal(ThemesScreen.NameOf(Sky.Current.Theme), Focused(w)); Shot(w, "themes-" + id);
+        Sky.Use(BuiltInThemes.Colours[0]);
+    }
+    async Task Begin(MainWindow w)
+    {
+        _store.Owned = [Mine("steam", "91", "Copper Tide"), Mine("steam", "92", "Nightjar")]; await w.State.RefreshAsync(); Settle();
+        w.State.Install(G2(w, "Copper Tide")); await Until(() => _steamGet.Report is not null);
+    }
+    static Game G2(MainWindow w, string title) => w.State.S.Library.Games.First(g => g.Title == title);
+
+    [AvaloniaFact] public async Task A_theme_is_made_shared_and_imported()
+    {
+        var w = await OpenAsync(); void Go(params Nav[] k) => Nav(w, k); const Nav A = Nightglass.Launcher.UI.Nav.Accept, B = Nightglass.Launcher.UI.Nav.Back, X = Nightglass.Launcher.UI.Nav.Details, R = Nightglass.Launcher.UI.Nav.Right;
+        w.Host.Push(new ThemesScreen(w.State)); Settle();
+        FocusText(w, "Make your own"); Go(A); Assert.IsType<ThemeEditor>(w.Host.Top); Shot(w, "editor");
+        FocusText(w, "Chosen things"); Go(A); Assert.IsType<ColourDialog>(w.Host.Top); Go(R, R, R); Shot(w, "colour"); Assert.NotEqual("#8FEBD2", Sky.Current.Theme.Accent); Go(B);
+        var accent = Sky.Current.Theme.Accent;
+        FocusText(w, "Background drawing"); Go(A); FocusText(w, "Great arcs"); Go(A); Assert.Equal(Scene.Blades, Sky.Current.Theme.Scene); Assert.Contains("Background drawing", SpatialFocus.Targets(w).First(b => b.IsFocused).GetVisualDescendants().OfType<TextBlock>().First().Text);
+        FocusText(w, "Round corners"); Go(R, R); Assert.True(Sky.Current.Theme.Corners > 1);
+        Directory.CreateDirectory(Path.Combine(_dir, "down")); NightScene.Get("x", 320, 200).Save(Path.Combine(_dir, "down", "Hill.png"));
+        FocusText(w, "Own picture"); Go(A); FocusText(w, "Hill.png"); Go(A); Assert.NotNull(Sky.Current.Picture); Shot(w, "editor-picture");
+        Go(B); FocusText(w, "Go on with it"); Go(A); // nothing is lost by accident
+        FocusText(w, "Save"); Go(A); var name = Assert.IsType<TextDialog>(w.Host.Top); foreach (var c in "Low Sun") name.OnPhysicalKey(Avalonia.Input.Key.None, c.ToString()); name.OnPhysicalKey(Avalonia.Input.Key.Enter, null); Settle(); Settle();
+        Assert.IsType<ThemesScreen>(w.Host.Top); var mine = Assert.Single(w.State.S.Themes.List()); Assert.Equal((mine.Id, "Low Sun", accent), (w.State.S.Settings.Sky, mine.Name, mine.Accent)); Assert.Equal("Low Sun", Focused(w)); Shot(w, "themes-own");
+        Go(X); FocusText(w, "Share as a file"); Go(A); FocusText(w, "USB stick"); Go(A); Assert.True(File.Exists(Path.Combine(_dir, "usb", "Low Sun.ngtheme")));
+        Go(X); FocusText(w, "Delete"); Go(A); FocusText(w, "Delete"); Go(A); Assert.Empty(w.State.S.Themes.List()); Assert.Equal("Midwatch", Sky.Current.Theme.Id);
+        FocusText(w, "Import a theme"); Go(A); Shot(w, "import"); FocusText(w, "Low Sun"); Go(A); Assert.Equal("Low Sun", Sky.Current.Theme.Name); Assert.Equal("Low Sun", Focused(w));
+        File.WriteAllText(Path.Combine(_dir, "usb", "Bad.ngtheme"), "x"); FocusText(w, "Import a theme"); Go(A); FocusText(w, "Bad, USB"); Go(A); Assert.Single(w.State.S.Themes.List());
+        FocusText(w, "Make your own"); Go(A); FocusText(w, "Games on Home"); Go(A); Assert.Equal(TileShape.Square, Sky.Current.Theme.Tiles); Go(B); FocusText(w, "Do not save"); Go(A); Assert.Equal(TileShape.Tall, Sky.Current.Theme.Tiles); // the one from before
+        Go(B); Assert.IsType<Frame>(w.Host.Top); Sky.Use(BuiltInThemes.Colours[0]);
+    }
+
+    [AvaloniaFact] public async Task A_download_shows_a_bar_with_what_it_does()
+    {
+        var w = await OpenAsync(); await Begin(w); SpatialFocus.Targets(w).First(b => (b.Tag as Game)?.Title == "Copper Tide").Focus(); Settle(); Assert.True(Shows(w, "Preparing the download")); Shot(w, "home-preparing");
+        _steamGet.Report!(new(.42, 7_900_000_000, 31_000_000, TimeSpan.FromMinutes(3))); Settle();
+        var panel = w.GetVisualDescendants().OfType<ProgressPanel>().Single(p => p.IsEffectivelyVisible); Assert.True(Shows(panel, "Downloading")); Assert.True(Shows(panel, "42%")); Assert.True(Shows(panel, "3.1 GB of 7.4 GB, 30 MB each second, 3 min left"));
+        Assert.Equal(.42, panel.GetVisualDescendants().OfType<LoadingBar>().Single().Share); Shot(w, "home-downloading");
+        w.Host.Push(new GameScreen(w.State, G2(w, "Copper Tide"))); Settle(); Shot(w, "game-progress");
+        _steamGet.Report!(new(1, 7_900_000_000, Phase: DownloadPhase.Installing, Installed: .6)); Settle(); Assert.True(Shows(w, "Installing, 60%")); w.Host.Pop(); Settle(); Shot(w, "home-installing");
+        _steamGet.Done.SetResult(); await Until(() => !w.GetVisualDescendants().OfType<ProgressPanel>().Any(p => p.IsEffectivelyVisible));
+    }
+
+    [AvaloniaFact] public async Task The_overlay_measures_the_game_in_front()
+    {
+        Overlay.File = Path.Combine(_dir, "MangoHud.conf");
+        var w = await OpenAsync(); void Go(params Nav[] k) => Nav(w, k); const Nav A = Nightglass.Launcher.UI.Nav.Accept;
+        Go(Nightglass.Launcher.UI.Nav.PreviousTab, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, A);
+        FocusText(w, "Performance overlay"); Go(A); Assert.False(Shows(w, "My MangoHud.conf")); Shot(w, "overlay-choice"); FocusText(w, "Everything"); Go(A);
+        var hud = w.Performance!; await Until(() => Shows(hud, "4210")); Assert.False(Shows(hud, "FPS")); // nothing is in front yet
+        FocusText(w, "Place of the overlay"); Go(A); FocusText(w, "Bottom right"); Go(A); Assert.Equal(HudPlace.BottomRight, w.State.S.Settings.OverlayPlace); Assert.Equal("Place of the overlay", Focused(w)); Shot(w, "settings-performance");
+        _windows.Front = 4120; await Until(() => _feed.Watched == 4120);
+        _feed.Send(99, 50, 50); Settle(); Assert.False(Shows(hud, "FPS")); // another program's frames
+        _feed.Send(4120, [.. Enumerable.Range(0, 400).Select(i => i % 90 == 0 ? 21 : 8.33 + Math.Sin(i / 7.0) * .8)]); Settle(); Assert.True(Shows(hud, "FPS")); Assert.True(Shows(hud, "0.1%"));
+        _windows.Front = Environment.ProcessId; hud.Draw(); Settle(); Assert.True(Shows(hud, "FPS")); // the quick menu over a game
+        for (var level = 1; level <= 4; level++) { w.State.S.Settings.OverlayLevel = level; hud.Draw(); Shot(hud, "hud-" + level); }
+        File.WriteAllText(Overlay.File, "gpu_text=RTX\ncpu_stats=0\ngpu_color=ff8800\nfont_size=30"); w.State.S.Settings.OverlayLevel = 5; hud.Draw(); Settle(); Assert.True(Shows(hud, "RTX")); Assert.False(Shows(hud, "CPU")); Shot(hud, "hud-5");
+        w.State.S.Settings.ShowPerformanceOverlay = false; w.State.Raise(); Settle(); Assert.Null(w.Performance); Assert.False(_feed.Open);
+    }
 
     [Fact] public void Every_text_is_translated()
     {
         var root = AppContext.BaseDirectory; while (!Directory.Exists(Path.Combine(root, "src"))) root = Path.GetDirectoryName(root)!;
         var used = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains("obj") && (f.Contains("Launcher") || f.Contains("SignIn")))
-            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "(?<![A-Za-z])T\\(\"((?:[^\"\\\\]|\\\\.)*)\"")).Select(m => m.Groups[1].Value.Replace("\\\"", "\"")).Concat(Sky.All.Select(s => s.Name)).Distinct().ToList();
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "(?<![A-Za-z])T\\(\"((?:[^\"\\\\]|\\\\.)*)\"")).Select(m => m.Groups[1].Value.Replace("\\\"", "\"")).Concat(BuiltInThemes.All.Select(s => s.Name)).Distinct().ToList();
         Assert.True(used.Count > 150);
         if (Environment.GetEnvironmentVariable("NIGHTGLASS_TEXTS") is { } list) File.WriteAllLines(list, used);
         Assert.Empty(used.Except(L.Translations.Keys));

@@ -45,7 +45,7 @@ public sealed class StoreScreen : Screen
         _text.TextAlignment = _more.TextAlignment = TextAlignment.Center; _text.TextWrapping = TextWrapping.Wrap;
         var words = Ui.Stack(12, _text, _more); words.VerticalAlignment = VerticalAlignment.Center;
         foreach (var c in words.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
-        _space = new Border { Background = Ui.Brush("Glass"), CornerRadius = new(10), Margin = new(12, 0), Child = words };
+        _space = new Border { Background = Ui.Brush("Glass"), CornerRadius = Sky.Round(10), Margin = new(12, 0), Child = words };
         var dock = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         dock.Children.AddRange([top, _space]);

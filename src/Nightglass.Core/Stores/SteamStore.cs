@@ -42,7 +42,8 @@ public sealed class SteamStore : IStoreProvider
         var parts = Path.Combine(cache, "appinfo");
         var stamp = StoreHelpers.Stamp([Path.Combine(cache, "packageinfo.vdf"), Path.Combine(cache, "appinfo.vdf"), .. Directory.Exists(parts) ? Directory.GetFiles(parts) : []]);
         if (_owned is { } known && known.Stamp == stamp) return known.Apps;
-        var apps = host.Try("Steam's list of owned games", () => SteamAccount.Read(root, host.Log)) ?? [];
+        // While Steam writes the files they cannot be read. The last good list then stays until they have changed again.
+        var apps = host.Try("Steam's list of owned games", () => SteamAccount.Read(root, host.Log)) ?? _owned?.Apps ?? [];
         _owned = (stamp, apps);
         return apps;
     }
@@ -54,21 +55,24 @@ public sealed class SteamStore : IStoreProvider
         foreach (var app in Owned(host, root))
         {
             if (Tools.Contains(app.Id)) continue;
-            string Address(string? path, string usual) => $"https://shared.steamstatic.com/store_item_assets/steam/apps/{app.Id}/{path ?? usual}";
             var known = usage.TryGetValue(app.Id, out var u);
             yield return new(Id, app.Id, app.Name, new(LaunchKind.Executable, Path.Combine(root, "steam.exe"), $"{NormalWindow} steam://install/{app.Id}", root))
             {
                 State = InstallState.NotInstalled,
-                CoverPath = Art(root, app.Id, "library_600x900.jpg"), CoverUrl = Address(app.Cover, "library_600x900.jpg"),
-                BackgroundPath = Art(root, app.Id, "library_hero.jpg"), BackgroundUrl = Address(app.Hero, "library_hero.jpg"),
+                CoverPath = Art(root, app.Id, "library_600x900.jpg"), CoverUrl = Address(app.Id, app.Cover, "library_600x900.jpg"),
+                BackgroundPath = Art(root, app.Id, "library_hero.jpg"), BackgroundUrl = Address(app.Id, app.Hero, "library_hero.jpg"),
                 Playtime = known ? u.Item1 : null, LastPlayed = known ? u.Item2 : null,
             };
         }
     }
 
+    static string Address(string id, string? path, string usual) => $"https://shared.steamstatic.com/store_item_assets/steam/apps/{id}/{path ?? usual}";
+
     public IEnumerable<StoreGame> FindInstalledGames(IStoreHost host)
     {
         if (Root(host) is not { } root) yield break;
+        // Newer games keep their pictures under names that only Steam's own list knows.
+        var known = SignedIn(host, root) ? Owned(host, root).DistinctBy(a => a.Id).ToDictionary(a => a.Id) : [];
         var usage = ReadUsage(host, root);
         var achievements = ReadAchievements(host, root);
         foreach (var library in Libraries(host, root))
@@ -76,7 +80,13 @@ public sealed class SteamStore : IStoreProvider
             var apps = Path.Combine(library, "steamapps");
             if (!Directory.Exists(apps)) continue;
             foreach (var manifest in Directory.EnumerateFiles(apps, "appmanifest_*.acf"))
-                if (host.Try(manifest, () => ReadGame(root, apps, manifest, usage)) is { } game) yield return game with { Achievements = achievements.GetValueOrDefault(game.GameId) };
+                if (host.Try(manifest, () => ReadGame(root, apps, manifest, usage)) is { } game)
+                {
+                    // Steam stores pictures on this PC only once its own library window has shown the game, which never happens
+                    // while it works in the background. So an installed game needs the addresses just like one that is not here.
+                    var app = known.GetValueOrDefault(game.GameId);
+                    yield return game with { Achievements = achievements.GetValueOrDefault(game.GameId), CoverUrl = Address(game.GameId, app?.Cover, "library_600x900.jpg"), BackgroundUrl = Address(game.GameId, app?.Hero, "library_hero.jpg") };
+                }
         }
     }
 

@@ -6,7 +6,10 @@ namespace Nightglass.Launcher.UI.Controls;
 /// <summary>The product's sign: a lens with a horizon and one star in it.</summary>
 public sealed class Mark : Control
 {
-    public Mark(double size) { Width = Height = size; VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center; Sky.Changed += InvalidateVisual; }
+    public Mark(double size) { Width = Height = size; VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center; }
+    // Pages are built again after every change of theme, so an old one must not stay known to the theme.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); Sky.Changed += InvalidateVisual; }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); Sky.Changed -= InvalidateVisual; }
     public override void Render(DrawingContext c)
     {
         var s = Width / 32;

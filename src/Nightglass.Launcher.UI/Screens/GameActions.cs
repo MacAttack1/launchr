@@ -4,6 +4,7 @@ using Nightglass.Contracts;
 using Nightglass.Core.Downloads;
 using Nightglass.Core.Library;
 using Nightglass.Core.Performance;
+using Nightglass.Core.Themes;
 using Nightglass.Launcher.UI.Controls;
 namespace Nightglass.Launcher.UI.Screens;
 
@@ -21,6 +22,7 @@ public sealed class LauncherState
     public LauncherState(LauncherServices services)
     {
         this.services = services;
+        ShareFolders = ReadShareFolders;
         Art = new(services.Info.Http, services.Paths.ArtCache, () => services.Settings.DownloadArtwork, services.Log);
         services.Downloads.Changed += list => Dispatcher.UIThread.Post(() => { if (list) Raise(); DownloadMoved?.Invoke(); });
         services.Downloads.Finished += i => Dispatcher.UIThread.Post(async () => { Tell(T("{0} is ready to play", i.Title)); await RefreshAsync(); });
@@ -43,7 +45,18 @@ public sealed class LauncherState
     public void ShowBehind(Game? game, View view) => BackdropWanted?.Invoke(game, view);
 
     public void UseLanguage(string? code) { services.Settings.Language = code; services.SaveSettings(); L.Use(code); Relabelled?.Invoke(); }
-    public void UseSky(string id) { services.Settings.Sky = id; services.SaveSettings(); Sky.Use(id); }
+    public void UseTheme(Theme theme) { services.Settings.Sky = theme.Id; services.Settings.SceneOnHome = null; services.SaveSettings(); Sky.Use(theme); Relabelled?.Invoke(); }
+    /// <summary>Whether Home shows the theme's background, and not the game's picture: as the user chose, or else as the theme says.</summary>
+    public bool SceneOnHome => services.Settings.SceneOnHome ?? Sky.Current.Theme.SceneOnHome;
+    /// <summary>Folders through which themes come and go: Downloads, and every drive that can be taken out.</summary>
+    public Func<IReadOnlyList<(string Name, string Path)>> ShareFolders { get; set; }
+    List<(string, string)> ReadShareFolders()
+    {
+        var downloads = services.StoreHost.RegistryValue(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders", "{374DE290-123F-4565-9164-39C4925E467B}") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        var all = new List<(string, string)> { (T("Downloads"), downloads) };
+        foreach (var d in DriveInfo.GetDrives()) try { if (d is { DriveType: DriveType.Removable, IsReady: true }) all.Add(($"{(d.VolumeLabel is { Length: > 0 } l ? l : T("Drive"))} ({d.Name.TrimEnd('\\')})", d.Name)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return all;
+    }
 
     public void Tell(string text) => Notice?.Invoke(text);
     public void Raise() => Changed?.Invoke();
@@ -238,7 +251,7 @@ public sealed class LauncherState
     /// <summary>What a download is doing, in a few words.</summary>
     public string Say(DownloadItem i) => i.State switch
     {
-        DownloadState.Running => i.Fraction is { } f ? T("Downloading, {0:P0}", Math.Floor(f * 100) / 100) : T("Preparing the download"),
+        DownloadState.Running => ProgressPanel.Now(this, i) is var (what, share) && share is { } f ? i.Phase == DownloadPhase.Installing ? T("Installing, {0:P0}", Math.Floor(f * 100) / 100) : T("Downloading, {0:P0}", Math.Floor(f * 100) / 100) : what,
         DownloadState.Waiting => services.Downloads.Held ? T("Waits until your game ends") : i.Tries > 0 ? T("Tries again soon") : T("In the queue"),
         DownloadState.Paused => T("Paused"), DownloadState.Done => T("Ready to play"),
         _ => i.Problem switch

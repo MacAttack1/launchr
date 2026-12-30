@@ -19,7 +19,7 @@ public sealed class Backdrop : Panel
 {
     readonly Panel _room = new(), _full = new();
     readonly Lens _lens = new() { Opacity = 0 };
-    readonly Starfield _stars = new();
+    readonly Scenery _scene = new();
     readonly Border _shadeSide = new() { Opacity = 0 }, _shadeFoot = new();
     string? _key;
     View _view;
@@ -28,7 +28,7 @@ public sealed class Backdrop : Panel
     public Backdrop()
     {
         ClipToBounds = true;
-        Children.AddRange([_stars, _room, _full, _shadeSide, _shadeFoot, _lens]);
+        Children.AddRange([_scene, _room, _full, _shadeSide, _shadeFoot, _lens]);
         Paint();
         Sky.Changed += Paint;
         if (!Motion.Still) foreach (var c in new Control[] { _lens, _shadeSide, _full, _room }) c.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(260) }];
@@ -40,6 +40,8 @@ public sealed class Backdrop : Panel
         foreach (var (c, at) in stops) b.GradientStops.Add(new(c, at));
         return b;
     }
+    /// <summary>The user did something, so the background moves for a while.</summary>
+    public void Wake() => _scene.Wake();
     void Paint()
     {
         var d = Sky.Current.Deep;
@@ -64,6 +66,7 @@ public sealed class Backdrop : Panel
         if (_key != game?.Key && !Motion.Still) await Task.Delay(110); // do not decode art for games that are only being passed
         if (turn != _turn) return;
         (_key, _view) = (game?.Key, view);
+        _scene.Covered = game is not null;
         if (game is null) { Replace(_room, null, 0); Replace(_full, null, 0); _lens.Opacity = _shadeSide.Opacity = 0; if (view == View.Glass) { _key = ""; _lens.Picture = NightScene.Get("setup open water", 800, 800); _lens.Opacity = 1; } return; }
         var picture = await art.BackgroundAsync(game, 1600) ?? await art.CoverAsync(game, 700) ?? NightScene.Get(game.Key, 1280, 800);
         var soft = await art.BackgroundAsync(game, 12) ?? await art.CoverAsync(game, 8) ?? NightScene.Get(game.Key, 10, 6);
@@ -115,25 +118,4 @@ public sealed class Lens : Panel
         ]);
     }
     public Bitmap? Picture { set => _picture.Fill = value is null ? null : new ImageBrush(value) { Stretch = Stretch.UniformToFill }; }
-}
-
-/// <summary>The night behind everything: sky, stars and a glow where the sea would begin.</summary>
-public sealed class Starfield : Control
-{
-    static Starfield() => AffectsRender<Starfield>(BoundsProperty);
-    public Starfield() => Sky.Changed += InvalidateVisual;
-    public override void Render(DrawingContext c)
-    {
-        var (w, h) = (Bounds.Width, Bounds.Height);
-        var s = Sky.Current;
-        c.FillRectangle(new LinearGradientBrush { StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(0, 1, RelativeUnit.Relative), GradientStops = { new(s.High, 0), new(s.Deep, .55), new(s.Deep, 1) } }, new(0, 0, w, h));
-        c.DrawEllipse(new RadialGradientBrush { GradientStops = { new(Color.FromArgb(0x70, s.Horizon.R, s.Horizon.G, s.Horizon.B), 0), new(Color.FromArgb(0, s.Horizon.R, s.Horizon.G, s.Horizon.B), 1) } }, null, new(w * .72, h * .42), w * .62, h * .62);
-        var random = new Random(41);
-        for (var i = 0; i < 190; i++)
-        {
-            var bright = random.NextDouble();
-            var r = h / 800 * (.5 + bright * bright * 1.4);
-            c.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(40 + bright * 170), 255, 255, 255)), null, new(random.NextDouble() * w, random.NextDouble() * h * .85), r, r);
-        }
-    }
 }

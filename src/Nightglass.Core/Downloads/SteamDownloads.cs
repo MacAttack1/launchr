@@ -102,7 +102,7 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
 
     async Task FollowAsync(string root, string manifest, DownloadItem item, Action<DownloadProgress> report, CancellationToken stop)
     {
-        var (missing, closed, last, at, speed) = (0, 0, -1.0, DateTime.UtcNow, (double?)null);
+        var (missing, closed) = (0, 0);
         while (true)
         {
             Vdf? app = null;
@@ -112,16 +112,9 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
             if (app is not null)
             {
                 int.TryParse(app.Text("StateFlags"), out var flags);
-                double.TryParse(app.Text("BytesToDownload"), CultureInfo.InvariantCulture, out var total);
-                double.TryParse(app.Text("BytesDownloaded"), CultureInfo.InvariantCulture, out var done);
+                double N(string name) => double.TryParse(app.Text(name), CultureInfo.InvariantCulture, out var n) ? n : 0;
                 if ((flags & 4) != 0 && (flags & (2 | 256 | 1024)) == 0) return;
-                // Steam often writes the numbers only when it pauses. Its log knows the size, and the folder shows how far it is.
-                if (total == 0 || done == 0) { total = total > 0 ? total : FromLog(root, item.GameId) ?? 0; done = Math.Max(done, Size(Arriving(manifest, item.GameId))); }
-                if (total > 0 && done > total) done = 0; // the files were reserved at full size, so their size tells nothing
-                if (last >= 0 && done > last && (DateTime.UtcNow - at).TotalSeconds is var seconds && seconds > 0) { speed = (done - last) / seconds; (last, at) = (done, DateTime.UtcNow); }
-                else if (last < 0 || done < last) (last, at) = (done, DateTime.UtcNow);
-                else if ((DateTime.UtcNow - at).TotalSeconds > 15) speed = null;
-                report(new(total > 0 && done > 0 ? done / total : null, total > 0 ? (long)total : null, speed, speed is > 0 && total > done ? TimeSpan.FromSeconds((total - done) / speed.Value) : null));
+                report(Progress(flags, N("BytesDownloaded"), N("BytesToDownload"), N("BytesStaged"), N("BytesToStage"), SteamLog.Read(root, item.GameId), () => Size(Arriving(manifest, item.GameId)), DateTime.Now));
             }
             closed = programs.AnyRunning(root) ? 0 : closed + 1;
             if (closed == 20) { host.Log("Steam was closed, so it is started again"); StartHidden(root); }
@@ -130,20 +123,35 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
         }
     }
 
-    // [2026-12-30 10:00:00] AppID 620 update started : download 0/13113296, store 0/0, ...
-    static double? FromLog(string root, string id)
+    /// <summary>
+    /// Steam writes the numbers into the game's file only when a download starts, pauses or ends. In between, its log tells the
+    /// speed and what it is doing, so the amount is worked out from those and put right when the file changes.
+    /// </summary>
+    internal static DownloadProgress Progress(int flags, double done, double total, double staged, double toStage, SteamLog? log, Func<double> onDisk, DateTime now)
     {
-        var file = Path.Combine(root, "logs", "content_log.txt");
-        if (!File.Exists(file)) return null;
-        try
+        const int downloading = 1048576, staging = 2097152, committing = 4194304;
+        if (total == 0) total = log?.Total ?? 0;
+        if (toStage == 0) toStage = log?.ToStage ?? 0;
+        var phase = log?.Phase ?? ((flags & (staging | committing)) != 0 && (flags & downloading) == 0 ? DownloadPhase.Installing : (DownloadPhase?)null);
+        double? speed = null;
+        if (total > 0 && done < total && phase != DownloadPhase.Installing)
         {
-            using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            s.Seek(-Math.Min(s.Length, 262144), SeekOrigin.End);
-            using var r = new StreamReader(s);
-            var line = r.ReadToEnd().Split('\n').LastOrDefault(l => l.Contains($"AppID {id} update started : download ", StringComparison.Ordinal));
-            return line?.Split("download ")[1].Split(',')[0].Split('/') is [_, var all] && double.TryParse(all, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : null;
+            if (log?.Reached(now) is var (reached, rate))
+            {
+                done = Math.Max(done, Math.Min(reached, total * .99)); // only Steam itself can say that it is complete
+                speed = rate;
+            }
+            else if (done == 0)
+            {
+                // Before the first speed is known. Unpacked files are compared with the unpacked size where the log has it, and
+                // files that were reserved at their full size tell nothing.
+                var share = onDisk() / (toStage > 0 ? toStage : total);
+                if (share is > 0 and < .97) done = share * total;
+            }
         }
-        catch (IOException) { return null; }
+        phase ??= total > 0 && done >= total ? DownloadPhase.Installing : done > 0 || speed > 0 ? DownloadPhase.Downloading : DownloadPhase.Preparing;
+        if (phase == DownloadPhase.Installing) return new(1, total > 0 ? (long)total : null, Phase: phase, Installed: toStage > 0 && staged > 0 && staged < toStage ? staged / toStage : null);
+        return new(total > 0 && done > 0 ? done / total : null, total > 0 ? (long)total : null, speed, speed is > 0 && total > done ? TimeSpan.FromSeconds((total - done) / speed.Value) : null, phase);
     }
     static double Size(string folder)
     {
@@ -187,4 +195,79 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
         StartHidden(root);
     }
     public Func<Task>? Remover(StoreGame game) => null; // Steam asks and removes on its own
+}
+
+/// <summary>
+/// What Steam's own log (logs/content_log.txt) says about one game that is on its way. Valve does not document the log, so
+/// everything in it is optional: a line that is not understood is passed over.
+/// </summary>
+sealed class SteamLog
+{
+    public double Got, Total, ToStage;
+    public DownloadPhase? Phase;
+    DateTime _started;
+    readonly List<(DateTime At, double Bytes)> _speeds = [];
+
+    public static SteamLog? Read(string root, string id)
+    {
+        var file = Path.Combine(root, "logs", "content_log.txt");
+        if (!File.Exists(file)) return null;
+        try
+        {
+            using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            s.Seek(-Math.Min(s.Length, 1 << 20), SeekOrigin.End);
+            using var r = new StreamReader(s);
+            return Parse(r.ReadToEnd(), id);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    // [2026-12-30 10:00:00] AppID 620 update started : download 0/13113296, store 0/0, reuse 0/0, delta 0/0, stage 0/30000000
+    // [2026-12-30 10:00:01] AppID 620 update changed : Running Update,Downloading,Staging,
+    // [2026-12-30 10:00:09] Current download rate: 108.111 Mbps
+    internal static SteamLog? Parse(string text, string id)
+    {
+        SteamLog? log = null;
+        var mine = $"AppID {id} ";
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (line.Length < 23 || line[0] != '[' || !DateTime.TryParseExact(line.AsSpan(1, 19), "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)) continue;
+            var rest = line[21..].TrimStart();
+            if (rest.StartsWith(mine, StringComparison.Ordinal))
+            {
+                rest = rest[mine.Length..];
+                if (rest.StartsWith("update started", StringComparison.Ordinal)) { log = new() { _started = at }; (log.Got, log.Total) = Pair(rest, "download "); log.ToStage = Pair(rest, "stage ").All; }
+                else if (rest.StartsWith("update canceled", StringComparison.Ordinal) || rest.StartsWith("finished update", StringComparison.Ordinal)) log = null;
+                else if (log is not null && rest.StartsWith("update changed : ", StringComparison.Ordinal))
+                    log.Phase = rest.Contains("Downloading", StringComparison.Ordinal) ? DownloadPhase.Downloading
+                        : rest.Contains("Committing", StringComparison.Ordinal) || rest.Contains("Staging", StringComparison.Ordinal) || rest.Contains("Verifying", StringComparison.Ordinal) || rest.Contains("Running Script", StringComparison.Ordinal) ? DownloadPhase.Installing
+                        : rest.Contains("Preallocating", StringComparison.Ordinal) || rest.Contains("Reconfiguring", StringComparison.Ordinal) ? DownloadPhase.Preparing : log.Phase;
+            }
+            else if (log is not null && Speed(rest) is { } bits) log._speeds.Add((at, bits * 1e6 / 8));
+        }
+        return log;
+    }
+    static (double Part, double All) Pair(string text, string name)
+    {
+        if (text.IndexOf(name, StringComparison.Ordinal) is var i && i < 0) return default;
+        return text[(i + name.Length)..].Split(',', ' ')[0].Split('/') is [var a, var b] && double.TryParse(a, CultureInfo.InvariantCulture, out var part) && double.TryParse(b, CultureInfo.InvariantCulture, out var all) ? (part, all) : default;
+    }
+    static double? Speed(string text)
+    {
+        const string plain = "Current download rate: ", mark = ", now ";
+        var number = text.StartsWith(plain, StringComparison.Ordinal) ? text[plain.Length..]
+            : text.Contains("(rate was ", StringComparison.Ordinal) && text.LastIndexOf(mark, StringComparison.Ordinal) is var i and > 0 ? text[(i + mark.Length)..] : null;
+        return number is not null && double.TryParse(number.Split(' ', ')')[0], CultureInfo.InvariantCulture, out var n) && n >= 0 ? n : null;
+    }
+
+    /// <summary>How much has arrived by now, from the speeds since the start. Null before the first one.</summary>
+    public (double Bytes, double? Speed)? Reached(DateTime now)
+    {
+        if (_speeds.Count == 0) return null;
+        var (bytes, at, speed) = (Got, _started, 0.0);
+        foreach (var (time, rate) in _speeds) { bytes += Math.Max(0, (time - at).TotalSeconds) * rate; (at, speed) = (time, rate); } // each tells about the time that just passed
+        var since = Math.Max(0, (now - at).TotalSeconds);
+        return (bytes + Math.Min(since, 120) * speed, since < 120 ? speed : null);
+    }
 }

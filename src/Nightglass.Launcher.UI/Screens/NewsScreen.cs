@@ -15,8 +15,8 @@ public static class NewsCard
         Load(state, game, picture);
         var title = Ui.Text(item.Title, "strong"); title.TextWrapping = TextWrapping.Wrap; title.MaxLines = 2; title.FontSize = 21;
         var words = Ui.Stack(6, title, Ui.Text($"{game.Title}, {item.Date.LocalDateTime:d MMMM}", "quiet", "small")); words.VerticalAlignment = VerticalAlignment.Center; words.Width = width - 190 - 20 - 40;
-        var b = Ui.Button(Ui.Line(20, new Border { Child = picture, CornerRadius = new(12), ClipToBounds = true }, words), () => host.Push(new ArticleScreen(state, item, game)), "solid");
-        b.Padding = new(10); b.Width = width; b.HorizontalAlignment = HorizontalAlignment.Left; b.HorizontalContentAlignment = HorizontalAlignment.Left; b.CornerRadius = new(20);
+        var b = Ui.Button(Ui.Line(20, new Border { Child = picture, CornerRadius = Sky.Round(12), ClipToBounds = true }, words), () => host.Push(new ArticleScreen(state, item, game)), "solid");
+        b.Padding = new(10); b.Width = width; b.HorizontalAlignment = HorizontalAlignment.Left; b.HorizontalContentAlignment = HorizontalAlignment.Left; b.CornerRadius = Sky.Round(20);
         return b;
     }
     static async void Load(LauncherState state, Game game, Panel into)
@@ -99,8 +99,8 @@ public sealed class AreasScreen : Screen
             var index = i;
             var sign = new Border { Width = 84, Height = 84, CornerRadius = new(42), Background = new SolidColorBrush(Color.Parse("#80000010")), Child = new Icon(areas[i].Icon, 40) { Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var name = new TextBlock { Text = areas[i].Name, FontSize = 23, FontWeight = FontWeight.ExtraBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(0, 0, 0, 22) };
-            var picture = new Border { Width = 176, Height = 300, CornerRadius = new(24), ClipToBounds = true, Child = new Panel { Children = { new Image { Source = NightScene.Get("setup " + areas[i].Scene, 352, 600), Stretch = Stretch.UniformToFill }, sign, name } } };
-            var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = new(29), Margin = new(-6) }; halo.Classes.Add("halo");
+            var picture = new Border { Width = 176, Height = 300, CornerRadius = Sky.Round(24), ClipToBounds = true, Child = new Panel { Children = { new Image { Source = NightScene.Get("setup " + areas[i].Scene, 352, 600), Stretch = Stretch.UniformToFill }, sign, name } } };
+            var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = Sky.Round(29), Margin = new(-6) }; halo.Classes.Add("halo");
             var b = Ui.Button(new Panel { Children = { halo, picture } }, () => { Host.Pop(); open(index); }, "cover");
             Avalonia.Automation.AutomationProperties.SetName(b, areas[i].Name);
             if (i == page) b.Classes.Add("chosen");

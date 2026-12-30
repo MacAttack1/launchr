@@ -59,7 +59,7 @@ public sealed class TextDialog : Screen
             Ui.Button(T("Space"), () => Type(" "), "key"), Ui.Button(T("Delete"), Delete, "key"),
             secret ? Ui.Button(T("Show"), () => { _reveal = !_reveal; Update(); }, "key") : null, Ui.Button(doneLabel ?? T("Done"), Finish, "key"));
         foreach (var b in bottom.Children) b.MinWidth = 104;
-        Content = Ui.Stack(14, Ui.Text(title, "heading"), new Border { Background = Ui.Brush("Raised"), CornerRadius = new(14), Padding = new(18, 0), Height = 60, Child = _shown }, _keys, bottom, Ui.Line(26, [.. Hints.Select(h => Ui.Hint(h.Item1, h.Item2))]));
+        Content = Ui.Stack(14, Ui.Text(title, "heading"), new Border { Background = Ui.Brush("Raised"), CornerRadius = Sky.Round(14), Padding = new(18, 0), Height = 60, Child = _shown }, _keys, bottom, Ui.Line(26, [.. Hints.Select(h => Ui.Hint(h.Item1, h.Item2))]));
         BuildKeys(); Update();
     }
 

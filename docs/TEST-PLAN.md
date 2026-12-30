@@ -40,6 +40,14 @@ arrows, Enter, Esc, F2 for options, F3 for favourite, Page Up and Page Down for 
 
 Send back `%LOCALAPPDATA%\Nightglass\logs` and `C:\ProgramData\Nightglass\logs` with whatever failed.
 
+## Overlay and themes (0.4.0)
+1. Settings, Performance, Performance overlay: Everything. Start a game in borderless full screen. FPS appears within three seconds.
+2. Compare the frame rate with Steam's own counter. Note which of temperature, fan and VRAM are missing, and the graphics card.
+3. Open the quick menu over the game and change the level. Turn the overlay off: `PresentMon.exe` leaves Task Manager.
+4. Put a MangoHud.conf in `%APPDATA%\MangoHud` and choose "My MangoHud.conf".
+5. Settings, Appearance, Theme: try each one, make one with an own picture, share it to a USB stick, delete it, import it.
+6. Download a Steam game: the bar goes through preparing, downloading and installing, and the artwork stays afterwards.
+
 ## Downloads (0.3.0)
 1. Steam signed in: press Install on a small free game. No Steam window appears, and Downloads shows progress within three minutes.
 2. Queue two more. Change the order, pause, resume, cancel one. A cancelled game leaves no folder in `steamapps\common` or `steamapps\downloading`.

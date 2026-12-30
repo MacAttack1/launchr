@@ -58,6 +58,19 @@ public static class ControlRows
         return row;
     }
 
+    public static ValueRow Overlay(LauncherState st, ScreenHost host, Action? then = null)
+    {
+        var s = st.S.Settings;
+        string Name() => s.ShowPerformanceOverlay ? UI.Overlay.NameOf(UI.Overlay.LevelOf(s)) : T("Off");
+        var row = new ValueRow(T("Performance overlay"), Name(), icon: "activity");
+        row.Click += (_, _) => host.Push(new PickerDialog(T("Performance overlay"), UI.Overlay.Levels.Prepend(0).Select(l => (l == 0 ? T("Off") : UI.Overlay.NameOf(l), l == (s.ShowPerformanceOverlay ? UI.Overlay.LevelOf(s) : 0), (Action)(() =>
+        {
+            s.ShowPerformanceOverlay = l > 0; if (l > 0) s.OverlayLevel = l;
+            st.S.SaveSettings(); row.Value = Name(); st.Raise(); then?.Invoke();
+        })))));
+        return row;
+    }
+
     public static ValueRow? Display(LauncherState st, ScreenHost host)
     {
         var sys = st.S.System;

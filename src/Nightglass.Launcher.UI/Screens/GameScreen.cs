@@ -20,6 +20,7 @@ public sealed class GameScreen : Screen
     readonly StackPanel _chips = Ui.Line(10), _more = Ui.Stack(26);
     readonly TextBlock _about = Ui.Paragraph("", 640);
     readonly StatsBar _stats = new();
+    readonly ProgressPanel _progress;
     readonly Button _play, _favorite;
     readonly TextBlock _favoriteText;
     public override IReadOnlyList<(string, string)> Hints => [("A", T("Select")), ("Y", T("Favourite")), ("B", T("Back"))];
@@ -27,6 +28,7 @@ public sealed class GameScreen : Screen
     public GameScreen(LauncherState state, Game game)
     {
         (_state, _key) = (state, game.Key);
+        _progress = new(state, _stats);
         var title = Ui.Text(game.Title, "title"); title.MaxLines = 2; title.MaxWidth = 860; title.HorizontalAlignment = HorizontalAlignment.Left;
         title.FontSize = game.Title.Length > 26 ? 54 : 74; title.LineHeight = title.FontSize * 1.06;
         _about.MaxLines = 4; _about.LineHeight = 28; _about.Foreground = Ui.Brush("Canvas");
@@ -43,7 +45,7 @@ public sealed class GameScreen : Screen
         _favorite = Ui.Button(star, Favorite, "solid", "round");
         var manage = Ui.Button(Ui.IconText("sliders-horizontal", T("Manage")), () => Host.Push(new ManageDialog(_state, _key)), "solid", "round");
         var buttons = Ui.Line(14, _play, _favorite, manage); buttons.Margin = new(0, 8, 0, 8);
-        var top = Ui.Stack(18, title, _chips, _about, buttons, _stats);
+        var top = Ui.Stack(18, title, _chips, _about, buttons, _stats, _progress);
         top.Margin = new(60, 0, 60, 34); top.VerticalAlignment = VerticalAlignment.Bottom;
         // The first view ends a little above the edge, so the next part is seen to continue below.
         var first = new Panel { MinHeight = 612, Children = { top } };
@@ -71,6 +73,7 @@ public sealed class GameScreen : Screen
         if (_about.Text is null or "") _about.Text = g.Description;
         _about.IsVisible = _about.Text is { Length: > 0 };
         _stats.Show(_state, g);
+        _progress.Show(g);
         if (_chips.Children.Count == 0 && g.Preferred.ControllerSupport is { } c) _chips.Children.Add(HomeScreen.Chip("gamepad-2", T("Controller: {0}", c)));
         _chips.IsVisible = _chips.Children.Count > 0;
     }
@@ -115,8 +118,8 @@ public sealed class GameScreen : Screen
         {
             var index = i;
             var image = new Image { Width = 304, Height = 171, Stretch = Stretch.UniformToFill };
-            var frame = new Border { Child = image, CornerRadius = new(14), ClipToBounds = true, Background = Ui.Brush("Raised") };
-            var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = new(19), Margin = new(-6) }; halo.Classes.Add("halo");
+            var frame = new Border { Child = image, CornerRadius = Sky.Round(14), ClipToBounds = true, Background = Ui.Brush("Raised") };
+            var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = Sky.Round(19), Margin = new(-6) }; halo.Classes.Add("halo");
             var b = Ui.Button(new Panel { Children = { halo, frame } }, () => Host.Push(new PictureScreen(_state, pictures, index)), "cover");
             Avalonia.Automation.AutomationProperties.SetName(b, T("Picture {0}", i + 1));
             b.GotFocus += (_, _) => Dispatcher.UIThread.Post(() => strip.To(b.Bounds.X - 60 - 160), DispatcherPriority.Loaded);
@@ -233,7 +236,7 @@ public sealed class LaunchScreen : Screen
         (_state, _game) = (state, game);
         var title = Ui.Text(game.Title, "title"); title.FontSize = 54; title.MaxWidth = 900; title.TextWrapping = TextWrapping.Wrap; title.MaxLines = 2; title.TextAlignment = TextAlignment.Center;
         var bar = new ProgressBar { IsIndeterminate = !Motion.Still, Width = 260, Height = 5, MinHeight = 5, CornerRadius = new(3), Foreground = Ui.Brush("Signal"), Background = Ui.Brush("Raised"), IsVisible = !Motion.Still };
-        var p = Ui.Stack(26, new Cover(game, state.Art, 220, 330) { CornerRadius = new(20) }, title, Ui.Text(game.Preferred.StoreLaunch is not null && !game.Record.ThroughStore ? T("Starting") : T("Starting with {0}", state.StoreName(game.Preferred.StoreId)), "quiet"), bar);
+        var p = Ui.Stack(26, new Cover(game, state.Art, 220, 330) { CornerRadius = Sky.Round(20) }, title, Ui.Text(game.Preferred.StoreLaunch is not null && !game.Record.ThroughStore ? T("Starting") : T("Starting with {0}", state.StoreName(game.Preferred.StoreId)), "quiet"), bar);
         foreach (var c in p.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
         p.VerticalAlignment = VerticalAlignment.Center;
         Content = p;

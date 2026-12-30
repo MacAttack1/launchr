@@ -11,11 +11,11 @@
 | Windows programs start, connect, take keys, recover from being killed; setup installs and uninstalls | Wine on Linux, which is not Windows |
 | ISO builder: answer file, file placement, refusals | PowerShell on Linux |
 
-**Seen on Windows 11 build 26300 in Hyper-V:** 0.1.3 (then called Vela) installed from its ISO and opened. 0.2.0 was used on Windows too, up to signing in to Steam. 0.2.1 and 0.3.0 have not been checked on Windows by their developer.
+**Seen on Windows 11 build 26300 in Hyper-V:** 0.1.3 (then called Vela) installed from its ISO and opened. 0.2.0 was used on Windows too, up to signing in to Steam. With 0.3.0 a Steam game was downloaded on Windows. 0.4.0 has not been checked on Windows by its developer.
 
 **Not tested at all:** starting as the real Windows shell, Explorer switching on
 Windows 11, GPU drawing, controllers, handheld buttons, Wi-Fi, Bluetooth, brightness, audio, display modes, sleep, power
-profiles, real store clients in the frame, a real download from any store, the sign-in page itself (Wine has no WebView2), launching real games, anti-cheat.
+profiles, real store clients in the frame, a real download from Epic Games or GOG, the frame rate and temperatures of the overlay, the sign-in page itself (Wine has no WebView2), launching real games, anti-cheat.
 
 ## Downloads and direct starts
 
@@ -38,6 +38,19 @@ profiles, real store clients in the frame, a real download from any store, the s
 - **Ubisoft, EA, Battle.net, Rockstar, Amazon, itch.io and Xbox** games still download in their own programs, in Nightglass'
   frame. Ubisoft, EA, Battle.net and Rockstar games also need those programs to start.
 - Uninstalling Nightglass leaves downloaded games in the "Nightglass Games" folder of each drive.
+
+- The loading bar for Steam reads Steam's own log, because Steam says nothing else during a download. If its wording changes, the bar
+  falls back to the size of the files on the drive.
+
+## Performance overlay
+
+- **It is not MangoHud itself.** MangoHud runs on Linux. A community version for Windows loads a DLL into every game, which anti-cheat
+  programs can take for cheating, so Nightglass has its own overlay with MangoHud's look and reads its configuration file.
+- It is a window above the game. A game in **exclusive full screen** covers it: choose borderless or windowed full screen in the game.
+- **No processor temperature.** Windows gives it only to a kernel driver, and Nightglass installs none.
+- Graphics temperature and fan come from the graphics driver. Drivers that do not report them leave the value out, and so do many built-in graphics chips.
+- Frame rates come from Intel's PresentMon, run by Nightglass's service while the overlay is on. It counts the frames a game hands to Windows.
+- These MangoHud settings have no effect: limits (`fps_limit`), key shortcuts, logging, media player, Vulkan and Wine details, power in watts of the graphics card, per-core lists.
 
 ## Risks
 
@@ -66,7 +79,6 @@ profiles, real store clients in the frame, a real download from any store, the s
 - The first start after installing briefly shows Windows preparing the account, then restarts once.
 - The quick menu cannot draw over exclusive-fullscreen games.
 - Navigation is for Xbox-compatible controllers. PlayStation and Switch pads need Steam Input or similar for now.
-- FPS is not in the performance overlay. Windows gives it only to elevated tracing.
 - Games that are not installed are listed for Steam, Epic and GOG only. The other stores keep no list that can be read
   without their servers. The three lists come from undocumented files, which a store update can change. Steam's holds every
   account that signed in on this PC. Games bought later appear after Steam closed once, for example at a restart.

@@ -4,6 +4,8 @@ using Nightglass.Core.Infrastructure;
 namespace Nightglass.Core.Downloads;
 
 public enum DownloadState { Waiting, Running, Paused, Failed, Done }
+/// <summary>What happens to the running download at the moment.</summary>
+public enum DownloadPhase { Preparing, Downloading, Installing }
 public enum DownloadProblem { SignIn, Space, NotStarted, Other }
 
 /// <summary>One game in the queue. Kept on disk, so it goes on after a restart.</summary>
@@ -28,6 +30,9 @@ public sealed class DownloadItem
     public DateTimeOffset? Finished { get; set; }
     /// <summary>What only the store's own part of the program needs to know.</summary>
     public string? Note { get; set; }
+    [JsonIgnore] public DownloadPhase Phase { get; set; }
+    /// <summary>How far the installation after the download is, where the store tells.</summary>
+    [JsonIgnore] public double? Installed { get; set; }
     [JsonIgnore] public double? Speed { get; set; }
     [JsonIgnore] public TimeSpan? Left { get; set; }
     [JsonIgnore] public int Tries { get; set; }
@@ -37,7 +42,9 @@ public sealed class DownloadItem
 
 /// <param name="Fraction">0 to 1, or null while the size is not known.</param>
 /// <param name="Speed">Bytes in a second.</param>
-public readonly record struct DownloadProgress(double? Fraction, long? Total = null, double? Speed = null, TimeSpan? Left = null);
+/// <param name="Phase">Null when the store does not say; it then follows from the numbers.</param>
+/// <param name="Installed">0 to 1 for the installation after the download, or null while that is not known.</param>
+public readonly record struct DownloadProgress(double? Fraction, long? Total = null, double? Speed = null, TimeSpan? Left = null, DownloadPhase? Phase = null, double? Installed = null);
 
 public sealed class DownloadException(DownloadProblem problem, string detail) : Exception(detail) { public DownloadProblem Problem => problem; }
 /// <summary>The download was taken away in the store itself.</summary>
@@ -204,7 +211,7 @@ public sealed class DownloadQueue
             if (item is null) { if (ready.Count > 0) wait = ready.Min(i => i.NotBefore) - now; }
             else
             {
-                item.State = DownloadState.Running;
+                (item.State, item.Phase, item.Installed) = (DownloadState.Running, DownloadPhase.Preparing, null);
                 var stop = new CancellationTokenSource();
                 var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 var chosen = item;
@@ -228,6 +235,8 @@ public sealed class DownloadQueue
             {
                 if (stop.IsCancellationRequested) return;
                 (item.Fraction, item.Speed, item.Left) = (p.Fraction is { } f ? Math.Clamp(f, 0, 1) : item.Fraction, p.Speed, p.Left);
+                item.Phase = p.Phase ?? (p.Fraction >= .999 ? DownloadPhase.Installing : p.Fraction is null && p.Speed is null ? DownloadPhase.Preparing : DownloadPhase.Downloading);
+                item.Installed = p.Installed is { } done ? Math.Clamp(done, 0, 1) : null;
                 if (p.Total is { } t) item.Total = t;
                 Changed?.Invoke(false);
             }, stop.Token);

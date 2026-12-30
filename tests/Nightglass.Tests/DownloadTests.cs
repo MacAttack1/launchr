@@ -111,6 +111,28 @@ public sealed class SteamDownloadTests : IDisposable
         Assert.False(run.IsCompleted); _p.Set(File_, 4, 0, 0); await run;
         Assert.DoesNotContain("-shutdown", _p.Log);
     }
+    const string Log = """
+        [2026-12-30 10:00:00] AppID 620 update started : download 100000000/1000000000, store 0/0, reuse 0/0, delta 0/0, stage 0/2000000000
+        [2026-12-30 10:00:01] AppID 620 update changed : Running Update,Downloading,Staging,
+        [2026-12-30 10:00:10] Current download rate: 80.000 Mbps
+        [2026-12-30 10:00:20] Increasing target number of download connections to 8 (rate was 80.000, now 160.000)
+        [2026-12-30 10:00:21] AppID 9 update changed : Running Update,Committing,
+        """;
+    static DownloadProgress At(string log, int second, int flags = 1026, double done = 0, double total = 0, double staged = 0, double disk = 0) => SteamDownloads.Progress(flags, done, total, staged, 0, SteamLog.Parse(log, "620"), () => disk, new(2026, 12, 30, 10, 0, second));
+    [Fact] public void The_log_of_steam_fills_in_what_its_file_does_not_tell()
+    {
+        // 100 MB there, then 10 s at 10 MB/s and 10 + 10 s at 20 MB/s
+        var p = At(Log, 30); Assert.Equal((DownloadPhase.Downloading, 1_000_000_000L, 20_000_000.0), (p.Phase, p.Total, p.Speed)); Assert.Equal(.6, p.Fraction!.Value, 3); Assert.Equal(20, p.Left!.Value.TotalSeconds, 1);
+        Assert.Equal(.99, At(Log, 59).Fraction!.Value, 3); // never complete by calculation alone
+        Assert.Equal(.7, At(Log, 21, done: 7e8, total: 1e9).Fraction); // Steam's own number counts when it is further
+        var first = string.Join('\n', Log.Split('\n')[..2]);
+        Assert.Equal(.25, At(first, 5, disk: 5e8).Fraction); Assert.Null(At(first, 5, disk: 2e9).Fraction); // files reserved at full size
+        p = At(Log + "\n[2026-12-30 10:00:40] AppID 620 update changed : Running,Committing,\n", 41, total: 1e9, staged: 1.5e9); Assert.Equal((DownloadPhase.Installing, .75), (p.Phase, p.Installed));
+        Assert.Null(SteamLog.Parse(Log + "\n[2026-12-30 10:00:41] AppID 620 update canceled : (Suspended)", "620"));
+        Assert.Equal(DownloadPhase.Preparing, SteamDownloads.Progress(1026, 0, 0, 0, 0, null, () => 0, default).Phase);
+        Assert.Equal(DownloadPhase.Installing, SteamDownloads.Progress(1026, 10, 10, 0, 0, null, () => 0, default).Phase);
+        Assert.Null(SteamLog.Parse("[broken\n[2026-12-30 10:00:41] AppID 620 update started\n[x]", "621"));
+    }
     [Fact] public async Task The_note_for_steam_has_a_safe_folder_name()
     {
         _p.Refuses = true; var run = Run(); await DownloadQueueTests.Until(() => File.Exists(File_));

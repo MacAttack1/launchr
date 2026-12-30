@@ -91,6 +91,10 @@ public sealed class OwnedGamesTests : IDisposable
         Assert.Contains("steam://install/620", portal.Launch.Arguments);
         Assert.Equal("https://shared.steamstatic.com/store_item_assets/steam/apps/620/abc/library_600x900.jpg", portal.CoverUrl);
         Assert.False(library.Refresh([steam], _h)); // nothing changed, so nothing is drawn again
+        // Downloaded in the background, Steam has no picture of the game on this PC. The addresses must stay.
+        _d.Write("steam/steamapps/appmanifest_620.acf", """ "AppState" { "appid" "620" "name" "Portal Two" "StateFlags" "4" "installdir" "P" } """);
+        library.Refresh([steam], _h); var here = library.Games[1];
+        Assert.Equal((true, null, portal.CoverUrl, portal.BackgroundUrl), (here.Installed, here.CoverPath, here.CoverUrl, here.BackgroundUrl));
         Assert.Null(steam.WriteList(_h));
     }
 

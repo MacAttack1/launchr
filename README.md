@@ -5,7 +5,7 @@ button opens a quick menu over games, and a full Windows desktop is one press aw
 
 ![Home](docs/images/home.png)
 
-**Status: 0.2, early.** 0.1.3 was installed from its ISO in Hyper-V. Real handhelds, controllers and games are untested, so use
+**Status: 0.4, early.** It was installed from its ISO in Hyper-V, and a Steam game was downloaded with it. Real handhelds and controllers are untested, so use
 a virtual machine or a spare device.
 See [Known limits](docs/KNOWN-LIMITS.md) before installing.
 
@@ -43,7 +43,7 @@ installs it at the next restart. Settings, Updates has the switch and a "Check n
 Devices read this repository's public releases. The source is one line, `Repository` in
 `src/Nightglass.Core/Infrastructure/Product.cs`. Never put an access token in the app.
 
-To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.3.0`,
+To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.4.0`,
 or make a release with that tag on GitHub's website. GitHub then tests, builds and attaches the download, which takes a few minutes.
 
 ## Getting out
@@ -65,4 +65,4 @@ Logs: `%LOCALAPPDATA%\Nightglass\logs` and `C:\ProgramData\Nightglass\logs`.
     dotnet test tests/Nightglass.UI.Tests   # interface, driven by simulated controller input
     pwsh tests/Test-Deploy.ps1        # ISO builder logic
 
-[Architecture](docs/ARCHITECTURE.md) | [TODO](docs/TODO.md) | [Known limits](docs/KNOWN-LIMITS.md) | [First Windows test](docs/TEST-PLAN.md) | [Development log](docs/DEVLOG.md)
+[Make a theme](docs/THEMES.md) | [Architecture](docs/ARCHITECTURE.md) | [TODO](docs/TODO.md) | [Known limits](docs/KNOWN-LIMITS.md) | [First Windows test](docs/TEST-PLAN.md) | [Development log](docs/DEVLOG.md)

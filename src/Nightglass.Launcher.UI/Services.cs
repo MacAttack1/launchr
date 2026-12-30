@@ -22,6 +22,10 @@ public interface IWindowPlatform
     void Activate(nint window);
     nint Foreground { get; }
     void MakeClickThrough(nint window);
+    /// <summary>Puts a window above the others again, without making it active.</summary>
+    void Raise(nint window);
+    /// <summary>The program whose window is in front, or 0.</summary>
+    int ForegroundProcess { get; }
 }
 
 /// <summary>Another program's windows while they are shown inside the launcher: where they go, and input into them.</summary>
@@ -61,10 +65,12 @@ public enum StoreInstallResult { Done, SomeFailed, NotReady, Declined }
 public sealed record LauncherServices(
     GameLibrary Library, IReadOnlyList<IStoreProvider> Stores, IStoreHost StoreHost, ISystemControls System, ISessionLink Session,
     IWindowPlatform Windows, IStoreWindows StoreWindows, AppPaths Paths, AppSettings Settings, UpdateFiles Updates, IStoreInstaller Installer, GameInfoLoader Info,
-    DownloadQueue Downloads, IReadOnlyList<IStoreAccount> Accounts, Action<string> Log)
+    DownloadQueue Downloads, IReadOnlyList<IStoreAccount> Accounts, Nightglass.Core.Themes.ThemeStore Themes, Action<string> Log)
 {
     /// <summary>Null for stores that are used through their own program.</summary>
     public IStoreAccount? Account(string storeId) => Accounts.FirstOrDefault(a => a.StoreId == storeId);
+    /// <summary>Null where nothing reports frame times.</summary>
+    public Nightglass.Core.Performance.IFrameFeed? Frames { get; init; }
     public void SaveSettings() => JsonStore.Save(Paths.Settings, Settings);
 }
 

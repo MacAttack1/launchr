@@ -21,7 +21,7 @@ public sealed class Cover : Border
     public Cover(Game game, ArtLoader art, double width, double height, bool grey = false)
     {
         (Width, Height, _grey) = (width, height, grey);
-        CornerRadius = new(12); ClipToBounds = true; Child = _layers;
+        CornerRadius = Sky.Round(12); ClipToBounds = true; Child = _layers;
         var scene = NightScene.Get(game.Key, (int)(width * 1.5), (int)(height * 1.5));
         Control[] Painted(Bitmap b) =>
         [
@@ -83,8 +83,10 @@ public sealed class ArtLoader(HttpClient http, string cacheFolder, Func<bool> do
     readonly Dictionary<string, Bitmap> _cache = [];
     readonly Queue<string> _order = new();
 
-    public Task<Bitmap?> CoverAsync(Game g, int width) => LoadAsync(g.CoverPath, g.CoverUrl, width);
-    public Task<Bitmap?> BackgroundAsync(Game g, int width) => LoadAsync(g.BackgroundPath, g.BackgroundUrl, width);
+    public Task<Bitmap?> CoverAsync(Game g, int width) => EitherAsync(g.CoverPath, g.CoverUrl, width);
+    public Task<Bitmap?> BackgroundAsync(Game g, int width) => EitherAsync(g.BackgroundPath, g.BackgroundUrl, width);
+    // A store may be writing or deleting its own copy right now.
+    async Task<Bitmap?> EitherAsync(string? path, string? url, int width) => (path is null ? null : await LoadAsync(path, null, width)) ?? (url is null ? null : await LoadAsync(null, url, width));
 
     public Task<Bitmap?> PictureAsync(string url, int width) => LoadAsync(null, url, width);
 

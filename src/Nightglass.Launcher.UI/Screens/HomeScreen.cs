@@ -12,11 +12,15 @@ namespace Nightglass.Launcher.UI.Screens;
 /// <summary>One row of large covers over the chosen game's own picture. Down opens everything about that game.</summary>
 public sealed class HomeScreen : Screen
 {
-    const double CoverWidth = 204, CoverHeight = 306, Gap = 26;
+    // As large as the theme's shape allows with the same height for the whole page.
+    static double CoverWidth => Sky.Current.Theme.Tiles == Core.Themes.TileShape.Square ? 252 : 204;
+    static double CoverHeight => Sky.Current.Theme.Tiles == Core.Themes.TileShape.Square ? 252 : 306;
+    const double Gap = 26;
     readonly LauncherState _state;
     readonly Action _selected;
     readonly TextBlock _title = Ui.Text("", "title"), _line = Ui.Text("", "quiet");
     readonly StatsBar _stats = new();
+    readonly ProgressPanel _progress;
     readonly Panel _body = new();
     StackPanel _covers = new();
     Glide _strip = new(horizontal: true);
@@ -28,13 +32,14 @@ public sealed class HomeScreen : Screen
     public HomeScreen(LauncherState state, Action selected)
     {
         (_state, _selected) = (state, selected);
+        _progress = new(state, _stats);
         _title.MaxLines = 2; _title.MaxWidth = 900; _title.HorizontalAlignment = HorizontalAlignment.Left;
         _line.FontSize = 20; _line.Foreground = Ui.Brush("Canvas"); _line.Opacity = .82;
         Content = _body;
         Rebuild();
     }
 
-    public void ShowBehind() => _state.ShowBehind(_current, _current is null ? View.Glass : View.Home);
+    public void ShowBehind() => _state.ShowBehind(_current is null || _state.SceneOnHome ? null : _current, _current is null ? View.Glass : _state.SceneOnHome ? View.Sky : View.Home);
 
     public void Rebuild()
     {
@@ -43,10 +48,10 @@ public sealed class HomeScreen : Screen
         _body.Children.Clear();
         if (games.Count == 0) { _current = null; _covers = new(); _body.Children.Add(Empty()); return; }
 
-        // What was played last comes first, then favourites, then what still waits to be started.
-        var row = games.OrderByDescending(g => g.Installed).ThenByDescending(g => _state.Download(g) is not null).ThenByDescending(g => g.LastPlayed ?? DateTimeOffset.MinValue).ThenByDescending(g => g.Record.Favorite).ThenBy(g => g.Title).Take(20).ToList();
+        // What is being downloaded comes first, so that it can be watched. Then what was played last, then favourites, then what still waits to be started.
+        var row = games.OrderByDescending(g => _state.Download(g)?.State == Core.Downloads.DownloadState.Running).ThenByDescending(g => g.Installed).ThenByDescending(g => _state.Download(g) is not null).ThenByDescending(g => g.LastPlayed ?? DateTimeOffset.MinValue).ThenByDescending(g => g.Record.Favorite).ThenBy(g => g.Title).Take(20).ToList();
         (_title.Parent as Panel)?.Children.Clear();
-        (_stats.Parent as Panel)?.Children.Remove(_stats);
+        (_stats.Parent as Panel)?.Children.Clear();
         var head = Ui.Stack(6, _title, _line); head.Margin = new(60, 0, 56, 0); head.VerticalAlignment = VerticalAlignment.Bottom;
         // The margins leave room for the chosen cover, which floats above the row.
         _covers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Gap, Margin = new(60, 54, 60, 28) };
@@ -60,10 +65,10 @@ public sealed class HomeScreen : Screen
         }
         if (games.Count > row.Count || row.Count > 5) _covers.Children.Add(AllGames(games.Count));
         _strip = new(horizontal: true) { View = { Content = _covers } };
-        _stats.Margin = new(60, 0, 0, 8);
+        var foot = new Panel { Margin = new(60, 0, 0, 8), MinHeight = 82, Children = { _stats, _progress } };
         var page = new Grid { RowDefinitions = new("*,Auto,Auto") };
-        Grid.SetRow(_strip.View, 1); Grid.SetRow(_stats, 2);
-        page.Children.AddRange([head, _strip.View, _stats]);
+        Grid.SetRow(_strip.View, 1); Grid.SetRow(foot, 2);
+        page.Children.AddRange([head, _strip.View, foot]);
         _body.Children.Add(page);
 
         var found = keep is null ? null : _covers.Children.FirstOrDefault(c => (c.Tag as Game)?.Key == keep);
@@ -80,7 +85,7 @@ public sealed class HomeScreen : Screen
         ((Control)text.Children[1]).Margin = default;
         text.VerticalAlignment = VerticalAlignment.Center;
         var b = Ui.Button(text, () => (Host.Top as Frame)?.Show(Frame.Library), "solid", "large");
-        b.Width = CoverWidth; b.Height = CoverHeight; b.CornerRadius = new(20); b.HorizontalContentAlignment = HorizontalAlignment.Center;
+        b.Width = CoverWidth; b.Height = CoverHeight; b.CornerRadius = Sky.Round(20); b.HorizontalContentAlignment = HorizontalAlignment.Center;
         b.GotFocus += (_, _) => Glide(b);
         return b;
     }
@@ -99,12 +104,13 @@ public sealed class HomeScreen : Screen
         _title.FontSize = g.Title.Length > 34 ? 42 : g.Title.Length > 20 ? 50 : 62; _title.LineHeight = _title.FontSize * 1.08;
         _line.Text = g.Description ?? ""; _line.IsVisible = g.Description is { Length: > 0 }; _line.MaxWidth = 820; _line.HorizontalAlignment = HorizontalAlignment.Left;
         _stats.Show(_state, g);
+        _progress.Show(g);
     }
 
     public static Border Chip(string icon, string text)
     {
         var t = Ui.Text(text, "small"); t.VerticalAlignment = VerticalAlignment.Center;
-        var b = Ui.Glass(Ui.Line(8, new Icon(icon, 17), t), 0); b.Padding = new(13, 7); b.CornerRadius = new(18);
+        var b = Ui.Glass(Ui.Line(8, new Icon(icon, 17), t), 0); b.Padding = new(13, 7); b.CornerRadius = Sky.Round(18);
         return b;
     }
 
@@ -136,27 +142,34 @@ public sealed class HomeScreen : Screen
     {
         var lamp = Sky.Current.Lamp;
         var radius = w > 180 ? 20 : 12;
-        var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = new(radius + 5), Margin = new(-6), BoxShadow = new(new BoxShadow { Blur = 34, Spread = 2, Color = Color.FromArgb(0x80, lamp.R, lamp.G, lamp.B) }) };
+        var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = Sky.Round(radius + 5), Margin = new(-6), BoxShadow = new(new BoxShadow { Blur = 34, Spread = 2, Color = Color.FromArgb(0x80, lamp.R, lamp.G, lamp.B) }) };
         halo.Classes.Add("halo");
         var item = state.Download(g);
-        var cover = new Cover(g, state.Art, w, h, grey: !g.Installed) { CornerRadius = new(radius) };
+        var cover = new Cover(g, state.Art, w, h, grey: !g.Installed) { CornerRadius = Sky.Round(radius) };
         var panel = new Panel { Width = w, Children = { halo, cover } };
         if (g.Record.Favorite) panel.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new(16), Background = new SolidColorBrush(Color.Parse("#B3000008")), Margin = new(10), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = new Icon("star", 17) { Foreground = Ui.Brush("Signal"), HorizontalAlignment = HorizontalAlignment.Center } });
-        Border Label(Control inside) => new() { Background = new SolidColorBrush(Color.Parse("#CC000008")), CornerRadius = new(radius - 4), Margin = new(6), Padding = new(10, 7), VerticalAlignment = VerticalAlignment.Top, Child = inside, MaxWidth = w - 12 };
+        Border Label(Control inside) => OnPicture.Bright(new Border { Background = new SolidColorBrush(Color.Parse("#CC000008")), CornerRadius = Sky.Round(radius - 4), Margin = new(6), Padding = new(10, 7), VerticalAlignment = VerticalAlignment.Top, Child = inside, MaxWidth = w - 12 });
         if (item is not null)
         {
             var text = Ui.Text("", "small"); text.VerticalAlignment = VerticalAlignment.Center;
-            void Show() { text.Text = w > 180 || item.State != Core.Downloads.DownloadState.Running || item.Fraction is not { } f ? state.Say(item) : $"{Math.Floor(f * 100):0}%"; cover.Risen = item.Fraction ?? 0; }
+            var bar = new LoadingBar(7) { Background = new SolidColorBrush(Color.Parse("#4DFFFFFF")) };
+            void Show()
+            {
+                var running = item.State == Core.Downloads.DownloadState.Running;
+                var share = running ? ProgressPanel.Now(state, item).Share : item.Fraction ?? 0;
+                (bar.IsVisible, bar.Share, cover.Risen) = (item.State != Core.Downloads.DownloadState.Failed, share, item.Fraction ?? 0);
+                text.Text = w > 240 || !running ? state.Say(item) : share is { } f ? $"{Math.Floor(f * 100):0}%" : T("Preparing"); // a narrow cover has no room for more
+            }
             Show();
             var row = new DockPanel(); // so that a long text is shortened and not cut
             var sign = new Icon(DownloadsScreen.Sign(item), 16) { Margin = new(0, 0, 7, 0) };
             row.Children.AddRange([sign, text]);
-            panel.Children.Add(Label(row));
+            panel.Children.Add(Label(Ui.Stack(6, row, bar)));
             panel.AttachedToVisualTree += (_, _) => { state.DownloadMoved += Show; Show(); };
             panel.DetachedFromVisualTree += (_, _) => state.DownloadMoved -= Show;
         }
         else if (g.Preferred.State == InstallState.NotInstalled)
-            panel.Children.Add(new Border { Width = 36, Height = 36, CornerRadius = new(18), Background = new SolidColorBrush(Color.Parse("#CC000008")), Margin = new(10), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new Icon("download", 19) { HorizontalAlignment = HorizontalAlignment.Center } });
+            panel.Children.Add(OnPicture.Bright(new Border { Width = 36, Height = 36, CornerRadius = new(18), Background = new SolidColorBrush(Color.Parse("#CC000008")), Margin = new(10), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new Icon("download", 19) { HorizontalAlignment = HorizontalAlignment.Center } }));
         else if (LauncherState.State(g) is { Length: > 0 } s)
         {
             cover.Risen = g.Preferred.DownloadProgress ?? 0;
