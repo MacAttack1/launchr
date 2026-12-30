@@ -18,7 +18,7 @@ You need a Windows 11 PC with about 20 GB free (30 GB if the ISO is in OneDrive)
 
        powershell -ExecutionPolicy Bypass -File .\Build-VelaIso.ps1 -WindowsIso C:\path\Win11.iso -OutputIso C:\Vela.iso
 
-4. Try `Vela.iso` in a virtual machine first (Hyper-V, generation 2, TPM on).
+4. Try `Vela.iso` in a virtual machine first. In VirtualBox, turn its unattended installation off. The [test plan](docs/TEST-PLAN.md) has the settings.
 5. For a real device, write it to a USB stick with Rufus. If Rufus offers to customise the installation, clear every
    box, because its answers would replace Vela's.
 
