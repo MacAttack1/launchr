@@ -64,12 +64,23 @@ public class OverlayTests
     {
         var bare = new PerformanceSample(23, null, 7.4, 16);
         var rows = Hud.Rows(HudConfig.Preset(4) with { Time = false }, bare, new(), null, DateTime.Now);
-        Assert.Equal(["CPU", "RAM"], rows.Select(r => r.Label));
+        Assert.Equal(["CPU", "RAM", "FPS"], rows.Select(r => r.Label));
         var full = bare with { GpuPercent = 81, GpuCelsius = 64.4, GpuFanRpm = 1500, CpuMhz = 4200, VramUsedGb = 5.2 };
         rows = Hud.Rows(HudConfig.Preset(4), full, Frames(10, 10, 10), new(72, false, TimeSpan.FromMinutes(155), 11.24), DateTime.Now);
         Assert.Equal(["", "GPU", "CPU", "VRAM", "RAM", "BATT", "FPS", "AVG", "1%", "0.1%"], rows.Select(r => r.Label));
         Assert.Equal(["81", "64", "1500"], rows[1].Cells.Select(x => x.Number)); Assert.Equal("2:35", rows[5].Cells[2].Number);
         Assert.Equal("100", Hud.Rows(HudConfig.Preset(1), full, Frames(10, 10), null, DateTime.Now).Single().Cells.Single().Number);
-        Assert.Empty(Hud.Rows(HudConfig.Preset(1), full, new(), null, DateTime.Now));
+        Assert.Equal("–", Hud.Rows(HudConfig.Preset(1), full, new(), null, DateTime.Now).Single().Cells.Single().Number);
+        Assert.Contains(Hud.Rows(HudConfig.Preset(3), full with { DeviceCelsius = 48 }, new(), null, DateTime.Now), r => r.Label == "SYS");
+        Assert.DoesNotContain(Hud.Rows(HudConfig.Preset(3), full with { DeviceCelsius = 48, CpuCelsius = 71 }, new(), null, DateTime.Now), r => r.Label == "SYS");
+    }
+
+    [Fact]
+    public void Every_item_can_be_chosen_alone_and_sensors_travel()
+    {
+        foreach (var i in Enum.GetValues<HudItem>()) Assert.Equal([i], HudConfig.Of([i]).Items);
+        Assert.True(HudConfig.Of([]).Hidden); Assert.Equal(HudConfig.Preset(4).Items, HudConfig.Of(HudConfig.Preset(4).Items).Items);
+        var r = new SensorReading { CpuCelsius = 71.26, GpuWatts = 131, Driver = true };
+        Assert.Equal(r with { CpuCelsius = 71.3 }, SensorReading.Read(r.Write())); Assert.Null(SensorReading.Read("=1;2")); Assert.Null(SensorReading.Read("4120 8.3")); Assert.Null(FrameProtocol.Read(r.Write()));
     }
 }

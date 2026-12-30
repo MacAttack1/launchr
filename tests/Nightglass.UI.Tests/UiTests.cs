@@ -56,7 +56,7 @@ sealed class FakeLink : ISessionLink
     public void Push(SessionMessage m) { Received?.Invoke(m); Dispatcher.UIThread.RunJobs(); }
 }
 sealed class FakeWindows : IWindowPlatform { public void AllowNextForeground() { } public void Activate(nint w) { } public nint Foreground => 0; public void MakeClickThrough(nint w) { } public void Raise(nint w) { } public int Front; public int ForegroundProcess => Front; }
-sealed class FakeFeed : Nightglass.Core.Performance.IFrameFeed { public event Action<int, double[]>? Arrived; public int Watched; public bool Open; public void Watch(int pid) { Watched = pid; Open = true; } public void Stop() => Open = false; public void Send(int pid, params double[] times) => Arrived?.Invoke(pid, times); }
+sealed class FakeFeed : Nightglass.Core.Performance.IFrameFeed { public event Action<int, double[]>? Arrived; public event Action<Nightglass.Core.Performance.SensorReading>? Sensed; public Nightglass.Core.Performance.FeedState State { get; set; } = Nightglass.Core.Performance.FeedState.Ready; public void Sense(Nightglass.Core.Performance.SensorReading r) => Sensed?.Invoke(r); public int Watched; public bool Open; public void Watch(int pid) { Watched = pid; Open = true; } public void Stop() => Open = false; public void Send(int pid, params double[] times) => Arrived?.Invoke(pid, times); }
 sealed class FakeDesk : IStoreWindows
 {
     public int Showing; public List<string> Log = []; public Nightglass.Core.Windows.Box? Area; public bool Other; public string Typed = "";
@@ -91,6 +91,7 @@ sealed class OtherStore(string id, string name, bool present) : IStoreProvider
 }
 sealed class FakeInstaller : IStoreInstaller
 {
+    public string? Driver; public Task<StoreInstallResult> SensorDriverAsync(bool remove) { Driver = remove ? "removed" : "installed"; return Task.FromResult(Result); }
     public List<string> Asked = []; public StoreInstallResult Result = StoreInstallResult.Done;
     public Action? Then; public Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> ids) { Asked.AddRange(ids); Then?.Invoke(); return Task.FromResult(Result); }
 }
@@ -257,7 +258,7 @@ public class UiTests
     {
         var w = await OpenAsync();
         Nav(w, Nightglass.Launcher.UI.Nav.PreviousTab);
-        for (var group = 0; group < 8; group++)
+        for (var group = 0; group < 5; group++)
         {
             while (FocusIndex(w) is var at && at != group) Nav(w, at < group ? Nightglass.Launcher.UI.Nav.Down : Nightglass.Launcher.UI.Nav.Up);
             var name = Focused(w)!;
@@ -498,15 +499,21 @@ public class UiTests
     {
         Overlay.File = Path.Combine(_dir, "MangoHud.conf");
         var w = await OpenAsync(); void Go(params Nav[] k) => Nav(w, k); const Nav A = Nightglass.Launcher.UI.Nav.Accept;
-        Go(Nightglass.Launcher.UI.Nav.PreviousTab, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, A);
-        FocusText(w, "Performance overlay"); Go(A); Assert.False(Shows(w, "My MangoHud.conf")); Shot(w, "overlay-choice"); FocusText(w, "Everything"); Go(A);
-        var hud = w.Performance!; await Until(() => Shows(hud, "4210")); Assert.False(Shows(hud, "FPS")); // nothing is in front yet
-        FocusText(w, "Place of the overlay"); Go(A); FocusText(w, "Bottom right"); Go(A); Assert.Equal(HudPlace.BottomRight, w.State.S.Settings.OverlayPlace); Assert.Equal("Place of the overlay", Focused(w)); Shot(w, "settings-performance");
+        const Nav D = Nightglass.Launcher.UI.Nav.Down;
+        Go(Nightglass.Launcher.UI.Nav.PreviousTab, D, D, D, A); Shot(w, "settings-games");
+        FocusText(w, "Performance overlay"); Go(A); Assert.IsType<OverlayScreen>(w.Host.Top); Shot(w, "overlay-off"); Assert.False(Shows(w, "My MangoHud.conf"));
+        FocusText(w, "Show the overlay"); Go(A); var hud = w.Performance!; await Until(() => Shows(hud, "VRAM")); Assert.True(Shows(hud, "–")); // nothing has been counted yet
+        FocusText(w, "Set of items"); Go(A); FocusText(w, "Everything"); Go(A); await Until(() => Shows(hud, "4210")); Assert.Equal("Set of items", Focused(w));
+        _feed.Sense(new() { CpuCelsius = 71, CpuWatts = 48.2, GpuCelsius = 66, GpuWatts = 131, GpuFanRpm = 1510, Driver = true }); Settle(); hud.Draw(); await Until(() => Shows(hud, "71") && Shows(hud, "131"));
+        FocusText(w, "Layout"); Go(A); Assert.True(w.State.S.Settings.OverlayHorizontal); hud.Draw(); Shot(hud, "hud-wide"); Assert.True(Shows(hud, "4210")); Go(A); Assert.False(w.State.S.Settings.OverlayHorizontal);
+        FocusText(w, "Processor clock"); Go(A); hud.Draw(); Settle(); Assert.False(Shows(hud, "4210")); Assert.Equal("Processor clock", Focused(w)); Shot(w, "overlay-items"); Go(A);
+        FocusText(w, "Place"); Go(A); FocusText(w, "Bottom right"); Go(A); Assert.Equal(HudPlace.BottomRight, w.State.S.Settings.OverlayPlace); Shot(w, "overlay-on");
+        _feed.Sense(new() { GpuCelsius = 66 }); Settle(); hud.Draw(); FocusText(w, "Processor temperature"); Go(A); Shot(w, "overlay-driver"); Assert.Null(_installer.Driver); FocusText(w, "Install"); Go(A); Assert.Equal("installed", _installer.Driver);
         _windows.Front = 4120; await Until(() => _feed.Watched == 4120);
-        _feed.Send(99, 50, 50); Settle(); Assert.False(Shows(hud, "FPS")); // another program's frames
-        _feed.Send(4120, [.. Enumerable.Range(0, 400).Select(i => i % 90 == 0 ? 21 : 8.33 + Math.Sin(i / 7.0) * .8)]); Settle(); Assert.True(Shows(hud, "FPS")); Assert.True(Shows(hud, "0.1%"));
-        _windows.Front = Environment.ProcessId; hud.Draw(); Settle(); Assert.True(Shows(hud, "FPS")); // the quick menu over a game
-        for (var level = 1; level <= 4; level++) { w.State.S.Settings.OverlayLevel = level; hud.Draw(); Shot(hud, "hud-" + level); }
+        _feed.Send(99, 50, 50); Settle(); Assert.True(Shows(hud, "–")); // another program's frames
+        _feed.Send(4120, [.. Enumerable.Range(0, 400).Select(i => i % 90 == 0 ? 21 : 8.33 + Math.Sin(i / 7.0) * .8)]); Settle(); Assert.False(Shows(hud, "–")); Assert.True(Shows(hud, "0.1%"));
+        _windows.Front = Environment.ProcessId; hud.Draw(); Settle(); Assert.False(Shows(hud, "–")); // the quick menu over a game
+        for (var level = 1; level <= 4; level++) { w.State.S.Settings.OverlayItems = [.. HudConfig.Preset(level).Items]; w.State.S.Settings.OverlayHorizontal = level == 2; hud.Draw(); Shot(hud, "hud-" + level); }
         File.WriteAllText(Overlay.File, "gpu_text=RTX\ncpu_stats=0\ngpu_color=ff8800\nfont_size=30"); w.State.S.Settings.OverlayLevel = 5; hud.Draw(); Settle(); Assert.True(Shows(hud, "RTX")); Assert.False(Shows(hud, "CPU")); Shot(hud, "hud-5");
         w.State.S.Settings.ShowPerformanceOverlay = false; w.State.Raise(); Settle(); Assert.Null(w.Performance); Assert.False(_feed.Open);
     }

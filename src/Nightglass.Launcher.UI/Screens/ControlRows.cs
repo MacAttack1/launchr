@@ -49,8 +49,8 @@ public static class ControlRows
     public static ValueRow Profile(LauncherState st, ScreenHost host)
     {
         string Name() => st.S.System.ActiveProfile?.Name() ?? T("Windows default");
-        var row = new ValueRow(T("Performance"), Name(), icon: "gauge");
-        row.Click += (_, _) => host.Push(new PickerDialog(T("Performance"), Enum.GetValues<PerformanceProfile>().Select(p => (p.Name(), p == st.S.System.ActiveProfile, (Action)(() =>
+        var row = new ValueRow(T("Power profile"), Name(), icon: "gauge");
+        row.Click += (_, _) => host.Push(new PickerDialog(T("Power profile"), Enum.GetValues<PerformanceProfile>().Select(p => (p.Name(), p == st.S.System.ActiveProfile, (Action)(() =>
         {
             if (!st.S.System.ApplyProfile(p)) { st.Tell(T("Windows did not accept every setting in this profile.")); }
             st.S.Settings.Profile = p; st.S.SaveSettings(); row.Value = Name();
@@ -58,16 +58,22 @@ public static class ControlRows
         return row;
     }
 
-    public static ValueRow Overlay(LauncherState st, ScreenHost host, Action? then = null)
+    /// <summary>Leads to the overlay's own page.</summary>
+    public static ValueRow Overlay(LauncherState st, ScreenHost host, double? width = null)
     {
-        var s = st.S.Settings;
-        string Name() => s.ShowPerformanceOverlay ? UI.Overlay.NameOf(UI.Overlay.LevelOf(s)) : T("Off");
-        var row = new ValueRow(T("Performance overlay"), Name(), icon: "activity");
-        row.Click += (_, _) => host.Push(new PickerDialog(T("Performance overlay"), UI.Overlay.Levels.Prepend(0).Select(l => (l == 0 ? T("Off") : UI.Overlay.NameOf(l), l == (s.ShowPerformanceOverlay ? UI.Overlay.LevelOf(s) : 0), (Action)(() =>
-        {
-            s.ShowPerformanceOverlay = l > 0; if (l > 0) s.OverlayLevel = l;
-            st.S.SaveSettings(); row.Value = Name(); st.Raise(); then?.Invoke();
-        })))));
+        var row = new ValueRow(T("Performance overlay"), UI.Overlay.Summary(st.S.Settings), icon: "activity");
+        row.Click += (_, _) => host.Push(new OverlayScreen(st, width));
+        row.AttachedToVisualTree += (_, _) => row.Value = UI.Overlay.Summary(st.S.Settings);
+        return row;
+    }
+
+    /// <summary>One row for a radio: shows whether it is on, and opens the page with its switch and what is in reach.</summary>
+    public static ValueRow Network(LauncherState st, RadioKind kind, Action open)
+    {
+        var row = new ValueRow(kind == RadioKind.WiFi ? T("Wi-Fi") : T("Bluetooth"), "", icon: kind == RadioKind.WiFi ? "wifi" : "bluetooth");
+        async void Load() { var on = await st.S.System.GetRadioAsync(kind); Dispatcher.UIThread.Post(() => row.Value = on switch { true => T("On"), false => T("Off"), _ => T("Not found") }); }
+        row.Click += (_, _) => open();
+        row.AttachedToVisualTree += (_, _) => Load();
         return row;
     }
 

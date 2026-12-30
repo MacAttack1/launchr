@@ -8,13 +8,13 @@ namespace Nightglass.Platform.Windows;
 /// </summary>
 sealed partial class Counters
 {
-    internal readonly record struct Reading(double? Gpu, double? CpuMhz, double? Vram, double? Celsius, double? Fan);
+    internal readonly record struct Reading(double? Gpu, double? CpuMhz, double? Vram, double? Celsius, double? Fan, double? Device);
 
     [DllImport("pdh", CharSet = CharSet.Unicode)] static extern uint PdhOpenQuery(string? source, nint user, out nint query);
     [DllImport("pdh", CharSet = CharSet.Unicode)] static extern uint PdhAddEnglishCounter(nint query, string path, nint user, out nint counter);
     [DllImport("pdh")] static extern uint PdhCollectQueryData(nint query);
     [DllImport("pdh", CharSet = CharSet.Unicode)] static extern uint PdhGetFormattedCounterArray(nint counter, uint format, ref uint size, out uint count, nint buffer);
-    readonly nint _query, _load, _clock, _memory;
+    readonly nint _query, _load, _clock, _memory, _zones;
     readonly Lock _gate = new();
     bool _noSensors;
 
@@ -24,6 +24,7 @@ sealed partial class Counters
         nint Add(string path) => PdhAddEnglishCounter(_query, path, 0, out var c) == 0 ? c : 0;
         _load = Add(@"\GPU Engine(*engtype_3D)\Utilization Percentage");
         _clock = Add(@"\Processor Information(_Total)\Actual Frequency");
+        _zones = Add(@"\Thermal Zone Information(*)\High Precision Temperature");
         _memory = Add(@"\GPU Adapter Memory(*)\Dedicated Usage");
     }
 
@@ -38,8 +39,25 @@ sealed partial class Counters
             // With two graphics chips, the one that holds the most is the one at work.
             var busiest = memory.Count > 0 ? memory.MaxBy(m => m.Value) : default;
             var (celsius, fan) = Sensors(busiest.Name is { } name && Luid().Match(name) is { Success: true } m ? (Convert.ToInt32(m.Groups[1].Value, 16), Convert.ToUInt32(m.Groups[2].Value, 16)) : null);
-            return new(load.Count > 0 ? Math.Clamp(load.Sum(v => v.Value), 0, 100) : null, Of(_clock) is [var clock, ..] && clock.Value > 0 ? clock.Value : null, memory.Count > 0 ? busiest.Value : null, celsius, fan);
+            return new(load.Count > 0 ? Math.Clamp(load.Sum(v => v.Value), 0, 100) : null, Of(_clock) is [var clock, ..] && clock.Value > 0 ? clock.Value : null, memory.Count > 0 ? busiest.Value : null, celsius, fan, Device(Of(_zones)));
         }
+    }
+
+    readonly Dictionary<string, double> _zoneBefore = [];
+    readonly HashSet<string> _zoneAlive = [];
+    /// <summary>The warmest zone, in Celsius. Many desktop boards report one number for ever, so a zone counts once it has moved.</summary>
+    double? Device(List<(string Name, double Value)> zones)
+    {
+        double? warmest = null;
+        foreach (var (name, tenths) in zones) // tenths of a kelvin
+        {
+            var celsius = tenths / 10 - 273.15;
+            if (celsius is < 10 or > 125) continue;
+            if (_zoneBefore.TryGetValue(name, out var before) && Math.Abs(before - celsius) > .05) _zoneAlive.Add(name);
+            _zoneBefore[name] = celsius;
+            if (_zoneAlive.Contains(name) && !(warmest > celsius)) warmest = celsius;
+        }
+        return warmest;
     }
 
     static List<(string Name, double Value)> Values(nint counter)

@@ -133,16 +133,17 @@ sealed class SessionLink(Log log) : ISessionLink
 /// <summary>Runs the setup program with administrator rights, so Windows asks once however many stores are chosen.</summary>
 sealed class StoreInstaller(Log log) : IStoreInstaller
 {
-    public async Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> storeIds)
+    public Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> storeIds) => RunAsync(["install-stores", .. storeIds]);
+    public Task<StoreInstallResult> SensorDriverAsync(bool remove) => RunAsync(remove ? [Nightglass.Core.Stores.StorePackages.SensorDriver, "remove"] : [Nightglass.Core.Stores.StorePackages.SensorDriver]);
+    async Task<StoreInstallResult> RunAsync(IReadOnlyList<string> arguments)
     {
         try
         {
             var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Nightglass.Setup.exe")) { UseShellExecute = true, Verb = "runas", WindowStyle = System.Diagnostics.ProcessWindowStyle.Minimized };
-            start.ArgumentList.Add("install-stores");
-            foreach (var id in storeIds) start.ArgumentList.Add(id);
+            foreach (var a in arguments) start.ArgumentList.Add(a);
             using var p = System.Diagnostics.Process.Start(start)!;
             await p.WaitForExitAsync();
-            log.Info($"Store installation ended with {p.ExitCode}");
+            log.Info($"{arguments[0]} ended with {p.ExitCode}");
             return p.ExitCode switch { 0 => StoreInstallResult.Done, 3 => StoreInstallResult.NotReady, _ => StoreInstallResult.SomeFailed };
         }
         catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 1223) { return StoreInstallResult.Declined; }
@@ -206,7 +207,10 @@ sealed class WindowPlatform : IWindowPlatform
     public nint Foreground => GetForegroundWindow();
     [DllImport("user32")] static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int height, uint flags);
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(nint h, out int pid);
-    public int ForegroundProcess => GetForegroundWindow() is var h and not 0 && GetWindowThreadProcessId(h, out var pid) != 0 ? pid : 0;
+    public int ForegroundProcess => GetForegroundWindow() is var h and not 0 && GetWindowThreadProcessId(h, out var pid) != 0 ? Inner(h, pid) : 0;
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern nint FindWindowEx(nint parent, nint after, string cls, string? title);
+    /// <summary>Windows frames a Store app with a window of its own. The app is the program inside.</summary>
+    static int Inner(nint window, int pid) => FindWindowEx(window, 0, "Windows.UI.Core.CoreWindow", null) is var inside and not 0 && GetWindowThreadProcessId(inside, out var app) != 0 ? app : pid;
     public void Raise(nint window) => SetWindowPos(window, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10); // same size, same place, not activated
     // Transparent to the mouse, never activated, and absent from Alt+Tab.
     public void MakeClickThrough(nint window) => SetWindowLong(window, -20, GetWindowLong(window, -20) | 0x20 | 0x80000 | 0x08000000 | 0x80);

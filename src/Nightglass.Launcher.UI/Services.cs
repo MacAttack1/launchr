@@ -59,6 +59,8 @@ public enum PadKey { Enter, Delete, Tab, BackTab, Escape, Up, Down, Left, Right 
 public interface IStoreInstaller
 {
     Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> storeIds);
+    /// <summary>Installs or removes the driver for the processor's temperature. Windows asks the user first.</summary>
+    Task<StoreInstallResult> SensorDriverAsync(bool remove);
 }
 public enum StoreInstallResult { Done, SomeFailed, NotReady, Declined }
 

@@ -34,6 +34,9 @@ public sealed class LauncherState
     public OperatingMode Mode { get; private set; } = OperatingMode.Gaming;
     /// <summary>Kept here because a language change rebuilds the screens.</summary>
     public int SettingsGroup { get; set; }
+    /// <summary>What the overlay measured last. Null while it is off.</summary>
+    public Core.Device.PerformanceSample? Measured { get; set; }
+    public Core.Performance.SensorReading? Sensors { get; set; }
     public event Action? Changed;
     public event Action<string>? Notice;
     PerformanceProfileOverride? _override;

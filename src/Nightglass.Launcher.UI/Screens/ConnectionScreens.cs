@@ -14,7 +14,7 @@ public sealed class WifiScreen : Screen
     {
         _state = state;
         var again = Ui.Button(Ui.IconText("refresh-cw", T("Search again")), Scan, "solid"); again.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-        var p = Ui.Stack(14, Ui.Text(T("Wi-Fi"), "heading"), _status, again, new ScrollViewer { Content = _list, MaxHeight = 440 });
+        var p = Ui.Stack(14, Ui.Text(T("Wi-Fi"), "heading"), ControlRows.Radio(state, Nightglass.Core.Device.RadioKind.WiFi), _status, again, new ScrollViewer { Content = _list, MaxHeight = 440 });
         p.Margin = new(56, 40); p.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left; p.Width = 720;
         Content = p;
         Scan();
@@ -63,7 +63,7 @@ public sealed class BluetoothScreen : Screen
     public BluetoothScreen(LauncherState state)
     {
         _state = state;
-        var p = Ui.Stack(14, Ui.Text(T("Bluetooth devices"), "heading"), Ui.Paragraph(T("Put the controller or headset in pairing mode, then search.")), Ui.Button(T("Search"), Find, "solid"), _status, new ScrollViewer { Content = _list, MaxHeight = 400 });
+        var p = Ui.Stack(14, Ui.Text(T("Bluetooth"), "heading"), ControlRows.Radio(state, Nightglass.Core.Device.RadioKind.Bluetooth), Ui.Paragraph(T("Put the controller or headset in pairing mode, then search.")), Ui.Button(T("Search"), Find, "solid"), _status, new ScrollViewer { Content = _list, MaxHeight = 400 });
         p.Width = 720; p.Margin = new(56, 40); p.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         Content = p;
     }

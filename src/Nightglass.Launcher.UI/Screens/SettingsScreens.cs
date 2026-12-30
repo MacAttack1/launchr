@@ -20,8 +20,7 @@ public sealed class SettingsScreen : Screen
     public override IReadOnlyList<(string, string)> Hints => [("A", T("Select")), ("B", _panel.IsKeyboardFocusWithin ? T("Back") : T("Home"))];
 
     (string Icon, string Name, Func<Control?[]> Rows)[] Groups => [
-        ("palette", T("Appearance"), Appearance), ("monitor", T("Sound and screen"), SoundAndScreen), ("wifi", T("Connections"), Connections), ("gauge", T("Performance"), Performance),
-        ("library-big", T("Library"), Library), ("gamepad-2", T("Controls"), Controls), ("refresh-cw", T("Updates"), Updates), ("info", T("System"), System)];
+        ("palette", T("Appearance"), Appearance), ("monitor", T("Sound and screen"), SoundAndScreen), ("wifi", T("Connections"), Connections), ("gamepad-2", T("Games"), Games), ("info", T("System"), System)];
 
     public override void OnShown() { if (Content is null) Build(); }
 
@@ -61,7 +60,7 @@ public sealed class SettingsScreen : Screen
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Host.Top is Frame or SettingsScreen && SpatialFocus.Targets(_panel).ToList() is { Count: > 0 } all) all[Math.Clamp(at, 0, all.Count - 1)].Focus(Avalonia.Input.NavigationMethod.Directional); });
     }
     int _row;
-    public void OpenUpdates() { OnShown(); Open(6); }
+    public void OpenUpdates() { OnShown(); Open(4); Host.Push(new UpdatesScreen(_state)); }
 
     /// <summary>Returns to the rail first, and only then leaves the page.</summary>
     public override bool OnNav(Nav nav)
@@ -94,49 +93,41 @@ public sealed class SettingsScreen : Screen
     Control?[] SoundAndScreen() => [ControlRows.Volume(_state), ControlRows.Brightness(_state), ControlRows.Display(_state, Host), Toggle("bell", T("Interface sounds"), () => S.Sounds, v => Sounds.On = S.Sounds = v)];
     Control?[] Connections() =>
     [
-        ControlRows.Radio(_state, RadioKind.WiFi), Ui.Button(Ui.IconText("wifi", T("Wi-Fi networks")), () => Host.Push(new WifiScreen(_state))),
-        ControlRows.Radio(_state, RadioKind.Bluetooth), Ui.Button(Ui.IconText("bluetooth", T("Bluetooth devices")), () => Host.Push(new BluetoothScreen(_state)))
+        ControlRows.Network(_state, RadioKind.WiFi, () => Host.Push(new WifiScreen(_state))),
+        ControlRows.Network(_state, RadioKind.Bluetooth, () => Host.Push(new BluetoothScreen(_state)))
     ];
-    Control?[] Performance()
-    {
-        // The user's own MangoHud file has its own place, size and background.
-        var own = !S.ShowPerformanceOverlay || Overlay.UsesFile(S);
-        return
-        [
-            ControlRows.Profile(_state, Host), ControlRows.Overlay(_state, Host, Reopen),
-            own ? null : Choice("monitor", T("Place of the overlay"), Overlay.Places.Select(p => (Overlay.NameOf(p), p)), () => S.OverlayPlace, v => S.OverlayPlace = v),
-            own ? null : Choice("search", T("Size of the overlay"), new[] { 0.75, 1, 1.25, 1.5 }.Select(v => ($"{v:P0}", v)), () => S.OverlayScale, v => S.OverlayScale = v),
-            own ? null : Choice("image", T("Background of the overlay"), new[] { (T("None"), 0.0), (T("Light"), 0.3), (T("Medium"), 0.5), (T("Dark"), 0.8) }, () => S.OverlayOpacity, v => S.OverlayOpacity = v),
-        ];
-    }
-    ValueRow Choice<V>(string icon, string label, IEnumerable<(string Name, V Value)> all, Func<V> get, Action<V> set) where V : notnull
-    {
-        var options = all.ToList();
-        return Pick(icon, label, () => options.FirstOrDefault(o => o.Value.Equals(get())).Name ?? "", () => Host.Push(new PickerDialog(label, options.Select(o => (o.Name, o.Value.Equals(get()), (Action)(() => { set(o.Value); _state.S.SaveSettings(); _state.Raise(); Reopen(); }))))));
-    }
-    Control?[] Library() =>
+    Control?[] Games() =>
     [
-        Ui.Button(Ui.IconText("refresh-cw", T("Look for games again")), async () => { await _state.RefreshAsync(); _state.Tell(T("{0} games found", _state.S.Library.Games.Count)); }),
-        Toggle("download", T("Download artwork and game news"), () => S.DownloadArtwork, v => S.DownloadArtwork = v)
+        ControlRows.Overlay(_state, Host), ControlRows.Profile(_state, Host),
+        Toggle("download", T("Download artwork and game news"), () => S.DownloadArtwork, v => S.DownloadArtwork = v),
+        Ui.Button(Ui.IconText("refresh-cw", T("Look for games again")), async () => { await _state.RefreshAsync(); _state.Tell(T("{0} games found", _state.S.Library.Games.Count)); })
     ];
-    Control?[] Controls() =>
-    [
-        Ui.Button(Ui.IconText("gamepad-2", T("Buttons")), () => Host.Push(new ButtonsScreen(_state))),
-        Ui.Button(Ui.IconText("rocket", T("Programs that start in Gaming Mode")), () => Host.Push(new StartupScreen(_state)))
-    ];
-    Control?[] Updates() => [new UpdatesPanel(_state)];
     Control?[] System() =>
     [
+        Ui.Button(Ui.IconText("gamepad-2", T("Buttons")), () => Host.Push(new ButtonsScreen(_state))),
+        Ui.Button(Ui.IconText("rocket", T("Programs that start in Gaming Mode")), () => Host.Push(new StartupScreen(_state))),
+        Pick("refresh-cw", T("Updates"), () => UpdatesPanel.Short(_state), () => Host.Push(new UpdatesScreen(_state))),
         Ui.Button(Ui.IconText("info", T("System information")), () => Host.Push(new SystemInfoScreen(_state))),
         Ui.Button(Ui.IconText("rotate-ccw", T("Run setup again")), () => Host.Push(new SetupScreen(_state, 0))),
-        Ui.Button(Ui.IconText("monitor", T("Go to Desktop Mode")), () => _state.Send(new SwitchModeRequest(OperatingMode.Desktop))),
-        Ui.Button(Ui.IconText("power", T("Power")), () => Host.Push(new PowerDialog(_state)))
+        Ui.Button(Ui.IconText("power", T("Power and Desktop Mode")), () => Host.Push(new PowerDialog(_state, desktop: true)))
     ];
+}
+
+public sealed class UpdatesScreen : Screen
+{
+    public UpdatesScreen(LauncherState state)
+    {
+        var p = Ui.Stack(18, Ui.Text(T("Updates"), "heading"), new UpdatesPanel(state));
+        p.Margin = new(56, 40); p.Width = 860; p.HorizontalAlignment = HorizontalAlignment.Left;
+        Content = new ScrollViewer { Content = p };
+    }
 }
 
 /// <summary>Shows what the update service is doing. The service works by itself; this only reads its status.</summary>
 public sealed class UpdatesPanel : UserControl
 {
+    /// <summary>For a row in the settings.</summary>
+    public static string Short(LauncherState st) => st.S.Updates.Status is { State: UpdateState.Ready } s ? T("Version {0} is ready", s.Version) : Product.Version.ToString();
     readonly LauncherState _state;
     readonly TextBlock _headline = Ui.Text("", "group"), _detail = Ui.Paragraph("", 760), _notes = Ui.Paragraph("", 760);
     readonly Button _restart;
@@ -191,7 +182,7 @@ public sealed class UpdatesPanel : UserControl
 public sealed class PowerDialog : Screen
 {
     public override bool IsDialog => true;
-    public PowerDialog(LauncherState state)
+    public PowerDialog(LauncherState state, bool desktop = false)
     {
         void Ask(string title, PowerAction action, string verb)
         {
@@ -201,6 +192,7 @@ public sealed class PowerDialog : Screen
         }
         static Button Item(string icon, string text, Action go) { var b = Ui.Button(Ui.IconText(icon, text), go, "solid"); b.HorizontalContentAlignment = HorizontalAlignment.Left; return b; }
         Content = Ui.Stack(10, Ui.Text(T("Power"), "heading"),
+            desktop ? Item("monitor", T("Go to Desktop Mode"), () => { Host.Pop(); state.Send(new SwitchModeRequest(OperatingMode.Desktop)); }) : null,
             Item("moon", T("Sleep"), () => Ask(T("Sleep?"), PowerAction.Sleep, T("Sleep"))),
             Item("rotate-ccw", T("Restart"), () => Ask(T("Restart?"), PowerAction.Restart, T("Restart"))),
             Item("power", T("Shut down"), () => Ask(T("Shut down?"), PowerAction.ShutDown, T("Shut down"))),

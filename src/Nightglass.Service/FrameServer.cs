@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
@@ -9,22 +8,32 @@ using Nightglass.Core.Performance;
 /// <summary>
 /// Tells the performance overlay how long a program's frames take. Windows reports frames only to administrators, so the service
 /// runs Intel's PresentMon, and only while an overlay is open. PresentMon listens to Windows' own event log of frames: nothing is
-/// loaded into a game. A caller can only name a process id and only gets frame times back.
+/// loaded into a game. A second helper reads the temperatures. A caller can only name a process id, and only gets frame times
+/// and measurements back.
 /// </summary>
-sealed class FrameServer(Log log)
+sealed class FrameServer
 {
     const int MostClients = 4;
-    readonly string _tool = Path.Combine(AppContext.BaseDirectory, "PresentMon.exe");
+    readonly Log log;
     readonly FrameCollector _frames = new();
     readonly object _gate = new();
+    readonly Helper _monitor, _sensors;
     int _listeners;
-    Process? _monitor;
-    nint _job;
-    DateTime _mayStart;
+    PresentMonReader _reader = new();
+    volatile string? _reading;
+
+    public FrameServer(Log log)
+    {
+        this.log = log;
+        // The display is tracked too: without it, PresentMon sees no games that draw with Vulkan or OpenGL. With the older set of
+        // measurements each frame is reported at once, also when it never reaches the screen.
+        _monitor = new(log, "PresentMon.exe", "--output_stdout --no_console_stats --v1_metrics --no_track_gpu --no_track_input --session_name NightglassFrames --stop_existing_session --exclude dwm.exe",
+            line => { if (line.StartsWith("Application,", StringComparison.OrdinalIgnoreCase)) _reader = new(); if (_reader.Read(line) is { } f) _frames.Add(f); }, StopSession);
+        _sensors = new(log, "Nightglass.Sensors.exe", "", line => { if (SensorReading.Read(line) is not null) _reading = line; }, () => _reading = null);
+    }
 
     public async Task RunAsync(CancellationToken stop)
     {
-        if (!File.Exists(_tool)) { log.Error("PresentMon is missing, so the overlay shows no frame rate"); return; }
         stop.Register(() => { lock (_gate) Halt(); });
         while (!stop.IsCancellationRequested)
         {
@@ -60,7 +69,7 @@ sealed class FrameServer(Log log)
         try
         {
             await using var _ = pipe;
-            var wanted = 0;
+            var (wanted, turn) = (0, 0);
             var asking = Task.Run(async () =>
             {
                 var one = new byte[1]; var line = new System.Text.StringBuilder();
@@ -78,10 +87,13 @@ sealed class FrameServer(Log log)
             });
             while (!over.IsCancellationRequested)
             {
-                lock (_gate) Ensure();
+                string? problem;
+                lock (_gate) { _monitor.Ensure(); _sensors.Ensure(); problem = _monitor.Problem; }
                 await Task.Delay(500, over.Token);
                 var pid = Volatile.Read(ref wanted);
-                if (pid != 0) await pipe.WriteAsync(System.Text.Encoding.ASCII.GetBytes(FrameProtocol.Answer(pid, _frames.Take(pid)) + "\n"), over.Token);
+                var answer = problem is not null ? "!" + problem + "\n" : FrameProtocol.Answer(pid, pid == 0 ? [] : _frames.Take(pid)) + "\n"; // also when nothing was drawn: the launcher then knows that all is well
+                if (turn++ % 2 == 0 && _reading is { } reading) answer += reading + "\n";
+                await pipe.WriteAsync(System.Text.Encoding.ASCII.GetBytes(answer), over.Token);
             }
         }
         catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException) { }
@@ -89,38 +101,7 @@ sealed class FrameServer(Log log)
         finally { over.Cancel(); lock (_gate) if (--_listeners == 0) Halt(); }
     }
 
-    void Ensure()
-    {
-        if (_monitor is { HasExited: false } || DateTime.UtcNow < _mayStart) return;
-        if (_monitor is { } old) { log.Error($"PresentMon ended with code {old.ExitCode}"); old.Dispose(); _monitor = null; }
-        _mayStart = DateTime.UtcNow.AddSeconds(30); // not again and again when it cannot work here
-        var start = new ProcessStartInfo(_tool, "--output_stdout --no_console_stats --no_track_gpu --no_track_input --no_track_display --session_name NightglassFrames --stop_existing_session --exclude dwm.exe")
-        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = AppContext.BaseDirectory };
-        var p = new Process { StartInfo = start };
-        var reader = new PresentMonReader();
-        p.OutputDataReceived += (_, e) => { if (e.Data is { } line && reader.Read(line) is { } f) _frames.Add(f); };
-        p.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) log.Info("PresentMon: " + e.Data); };
-        try { p.Start(); }
-        catch (System.ComponentModel.Win32Exception e) { log.Error("PresentMon did not start", e); p.Dispose(); return; }
-        // If this service dies, Windows ends PresentMon with it.
-        if (_job == 0 && (_job = CreateJobObject(0, null)) != 0)
-        {
-            var limits = new JOBLIMITS { flags = 0x2000 };
-            SetInformationJobObject(_job, 9, ref limits, Marshal.SizeOf<JOBLIMITS>());
-        }
-        if (_job != 0) AssignProcessToJobObject(_job, p.Handle);
-        p.BeginOutputReadLine(); p.BeginErrorReadLine();
-        _monitor = p;
-    }
-
-    void Halt()
-    {
-        if (_monitor is not { } p) return;
-        _monitor = null; _mayStart = default;
-        try { p.Kill(); p.WaitForExit(2000); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-        p.Dispose();
-        StopSession();
-    }
+    void Halt() { _monitor.Halt(); _sensors.Halt(); }
 
     /// <summary>A killed PresentMon leaves its listening session open in Windows, so it is closed here.</summary>
     static void StopSession()
@@ -136,9 +117,5 @@ sealed class FrameServer(Log log)
         finally { Marshal.FreeHGlobal(properties); }
     }
 
-    [StructLayout(LayoutKind.Sequential)] struct JOBLIMITS { public long perProcess, perJob; public uint flags; public nuint min, max; public uint active; public nuint affinity; public uint priority, scheduling; public ulong a, b, c, d, e, f; public nuint pm, jm, ppm, pjm; }
-    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern nint CreateJobObject(nint attributes, string? name);
-    [DllImport("kernel32")] static extern bool SetInformationJobObject(nint job, int kind, ref JOBLIMITS limits, int size);
-    [DllImport("kernel32")] static extern bool AssignProcessToJobObject(nint job, nint process);
     [DllImport("advapi32", EntryPoint = "ControlTraceW", CharSet = CharSet.Unicode)] static extern uint ControlTrace(ulong handle, string name, nint properties, uint control);
 }

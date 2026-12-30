@@ -7,6 +7,9 @@ public sealed class AppSettings
     public PerformanceProfile? Profile { get; set; }
     public bool ReduceMotion { get; set; }
     public bool ShowPerformanceOverlay { get; set; }
+    /// <summary>What the overlay shows. Null for what version 0.4.0 kept in <see cref="OverlayLevel"/>.</summary>
+    public List<HudItem>? OverlayItems { get; set; }
+    public bool? OverlayHorizontal { get; set; }
     /// <summary>1 to 4, from only the frame rate to everything, or 5 for the user's own MangoHud.conf.</summary>
     public int OverlayLevel { get; set; } = 3;
     public HudPlace OverlayPlace { get; set; } = HudPlace.TopLeft;

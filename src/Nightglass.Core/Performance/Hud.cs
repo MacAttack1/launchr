@@ -4,6 +4,9 @@ namespace Nightglass.Core.Performance;
 
 public enum HudPlace { TopLeft, TopCenter, TopRight, MiddleLeft, MiddleRight, BottomLeft, BottomCenter, BottomRight }
 
+/// <summary>What can be chosen for the overlay, in the order in which it is drawn.</summary>
+public enum HudItem { Time, Gpu, GpuTemperature, GpuWatts, GpuFan, Cpu, CpuTemperature, CpuWatts, CpuClock, Vram, Ram, Battery, BatteryDetails, Fps, FrameTime, Average, Lows, Graph }
+
 /// <summary>
 /// What the performance overlay shows and how it looks. Names, presets and colours follow MangoHud, the overlay of Linux
 /// players, and <see cref="Parse"/> reads MangoHud's own configuration files. MangoHud itself does not run on Windows.
@@ -22,9 +25,12 @@ public sealed record HudConfig
     public bool Gpu { get; init; }
     public bool GpuTemperature { get; init; }
     public bool GpuFan { get; init; }
+    public bool GpuWatts { get; init; }
     public bool Vram { get; init; }
     public bool Cpu { get; init; }
     public bool CpuClock { get; init; }
+    public bool CpuTemperature { get; init; }
+    public bool CpuWatts { get; init; }
     public bool Ram { get; init; }
     public bool Battery { get; init; }
     public bool BatteryWatts { get; init; }
@@ -55,9 +61,26 @@ public sealed record HudConfig
         <= 0 => new() { Hidden = true },
         1 => new() { Fps = true, FpsOnly = true },
         2 => new() { Horizontal = true, Fps = true, FrameTime = true, Graph = true, Gpu = true, Cpu = true, Ram = true, Battery = true },
-        3 => new() { Fps = true, FrameTime = true, Graph = true, Gpu = true, GpuTemperature = true, Vram = true, Cpu = true, Ram = true, Battery = true },
-        _ => new() { Fps = true, FrameTime = true, Graph = true, Lows = true, Average = true, Gpu = true, GpuTemperature = true, GpuFan = true, Vram = true, Cpu = true, CpuClock = true, Ram = true, Battery = true, BatteryWatts = true, BatteryTime = true, Time = true }
+        3 => new() { Fps = true, FrameTime = true, Graph = true, Gpu = true, GpuTemperature = true, Vram = true, Cpu = true, CpuTemperature = true, Ram = true, Battery = true },
+        _ => new() { Fps = true, FrameTime = true, Graph = true, Lows = true, Average = true, Gpu = true, GpuTemperature = true, GpuFan = true, GpuWatts = true, Vram = true, Cpu = true, CpuTemperature = true, CpuWatts = true, CpuClock = true, Ram = true, Battery = true, BatteryWatts = true, BatteryTime = true, Time = true }
     };
+
+    static readonly Dictionary<HudItem, (Func<HudConfig, bool> Get, Func<HudConfig, HudConfig> Set)> Switches = new()
+    {
+        [HudItem.Time] = (c => c.Time, c => c with { Time = true }), [HudItem.Gpu] = (c => c.Gpu, c => c with { Gpu = true }), [HudItem.GpuTemperature] = (c => c.GpuTemperature, c => c with { GpuTemperature = true }),
+        [HudItem.GpuWatts] = (c => c.GpuWatts, c => c with { GpuWatts = true }), [HudItem.GpuFan] = (c => c.GpuFan, c => c with { GpuFan = true }), [HudItem.Cpu] = (c => c.Cpu, c => c with { Cpu = true }),
+        [HudItem.CpuTemperature] = (c => c.CpuTemperature, c => c with { CpuTemperature = true }), [HudItem.CpuWatts] = (c => c.CpuWatts, c => c with { CpuWatts = true }), [HudItem.CpuClock] = (c => c.CpuClock, c => c with { CpuClock = true }),
+        [HudItem.Vram] = (c => c.Vram, c => c with { Vram = true }), [HudItem.Ram] = (c => c.Ram, c => c with { Ram = true }), [HudItem.Battery] = (c => c.Battery, c => c with { Battery = true }),
+        [HudItem.BatteryDetails] = (c => c.BatteryWatts || c.BatteryTime, c => c with { BatteryWatts = true, BatteryTime = true }), [HudItem.Fps] = (c => c.Fps, c => c with { Fps = true }), [HudItem.FrameTime] = (c => c.FrameTime, c => c with { FrameTime = true }),
+        [HudItem.Average] = (c => c.Average, c => c with { Average = true }), [HudItem.Lows] = (c => c.Lows, c => c with { Lows = true }), [HudItem.Graph] = (c => c.Graph, c => c with { Graph = true })
+    };
+    /// <summary>The user's own choice of items. The frame rate alone is drawn as one large number.</summary>
+    public static HudConfig Of(IEnumerable<HudItem> items)
+    {
+        var all = items.Distinct().ToList();
+        return all.Aggregate(new HudConfig { Hidden = all.Count == 0, FpsOnly = all is [HudItem.Fps] }, (c, i) => Switches[i].Set(c));
+    }
+    public IEnumerable<HudItem> Items => Enum.GetValues<HudItem>().Where(i => Switches[i].Get(this));
 
     /// <summary>Reads a MangoHud.conf. Settings that Nightglass has no answer to are skipped, so any file works.</summary>
     public static HudConfig Parse(string text)
@@ -90,6 +113,9 @@ public sealed record HudConfig
                 "fps_metrics" => c with { Lows = on && (v is null || v.Contains("0.01") || v.Contains("0.001")), Average = on && (v is null || v.Contains("avg", StringComparison.OrdinalIgnoreCase)) },
                 "gpu_stats" => c with { Gpu = on },
                 "gpu_temp" => c with { GpuTemperature = on },
+                "gpu_power" => c with { GpuWatts = on },
+                "cpu_temp" => c with { CpuTemperature = on },
+                "cpu_power" => c with { CpuWatts = on },
                 "gpu_fan" => c with { GpuFan = on },
                 "vram" => c with { Vram = on },
                 "cpu_stats" => c with { Cpu = on },
@@ -146,15 +172,15 @@ public static class Hud
         static HudCell? Cell(bool wanted, double? v, string unit, string format = "0") => wanted && v is { } n ? new(N(n, format), unit) : null;
 
         if (c.Time) Add("", c.TextColour, new HudCell(now.ToString("t"), ""));
-        if (c.Gpu || c.GpuTemperature || c.GpuFan) Add(c.GpuText, c.GpuColour, Cell(c.Gpu, s.GpuPercent, "%"), Cell(c.GpuTemperature, s.GpuCelsius, "°C"), Cell(c.GpuFan, s.GpuFanRpm, "RPM"));
-        if (c.Cpu || c.CpuClock) Add(c.CpuText, c.CpuColour, Cell(c.Cpu, s.CpuPercent, "%"), Cell(c.CpuClock, s.CpuMhz, "MHz"));
+        Add(c.GpuText, c.GpuColour, Cell(c.Gpu, s.GpuPercent, "%"), Cell(c.GpuTemperature, s.GpuCelsius, "°C"), Cell(c.GpuWatts, s.GpuWatts, "W"), Cell(c.GpuFan, s.GpuFanRpm, "RPM"));
+        Add(c.CpuText, c.CpuColour, Cell(c.Cpu, s.CpuPercent, "%"), Cell(c.CpuTemperature, s.CpuCelsius, "°C"), Cell(c.CpuWatts, s.CpuWatts, "W"), Cell(c.CpuClock, s.CpuMhz, "MHz"));
+        if (c.CpuTemperature && s.CpuCelsius is null) Add("SYS", c.CpuColour, Cell(true, s.DeviceCelsius, "°C")); // not the processor's own sensor, and not called so
         if (c.Vram) Add("VRAM", c.VramColour, Cell(true, s.VramUsedGb, "GiB", "0.0"));
         if (c.Ram) Add("RAM", c.RamColour, Cell(true, s.MemoryUsedGb, "GiB", "0.0"));
         if (battery is { } b && (c.Battery || c.BatteryWatts || c.BatteryTime))
             Add("BATT", c.BatteryColour, Cell(c.Battery, b.Percent, "%"), Cell(c.BatteryWatts, b.Watts, "W", "0.0"), c.BatteryTime && b.Remaining is { } r ? new HudCell($"{(int)r.TotalHours}:{r.Minutes:00}", "h") : null);
-        if (c.Fps && frames.Fps is { } fps)
-            if (c.FpsOnly) Add("", c.FpsColour, new HudCell(N(fps), ""));
-            else Add("FPS", c.FpsColour, new HudCell(N(fps), ""), Cell(c.FrameTime, frames.Last, "ms", "0.0"));
+        // A dash says that the frame rate is chosen and that nothing has been counted yet.
+        if (c.Fps) Add(c.FpsOnly ? "" : "FPS", c.FpsColour, new HudCell(frames.Fps is { } fps ? N(fps) : "–", ""), Cell(c.FrameTime && !c.FpsOnly && frames.Any, frames.Last, "ms", "0.0"));
         else if (c.FrameTime && frames.Any) Add("FPS", c.FpsColour, Cell(true, frames.Last, "ms", "0.0"));
         if (c.Average) Add("AVG", c.FpsColour, Cell(true, frames.Average, "FPS"));
         if (c.Lows) { Add("1%", c.FpsColour, Cell(true, frames.Low(.01), "FPS")); Add("0.1%", c.FpsColour, Cell(true, frames.Low(.001), "FPS")); }

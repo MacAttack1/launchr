@@ -12,6 +12,13 @@ public static class StorePackages
         ["battlenet"] = "Blizzard.BattleNet", ["amazon"] = "Amazon.Games", ["itch"] = "ItchIo.Itch", ["rockstar"] = "RockstarGames.Launcher"
     };
 
+    /// <summary>
+    /// The driver that lets Libre Hardware Monitor read the processor's own temperature sensor. It is signed, open source, and only
+    /// installed when the user asks for it. Setup knows it by this name.
+    /// </summary>
+    public const string SensorDriver = "sensor-driver", SensorDriverPackage = "namazso.PawnIO";
+    public static string RemoveArguments(string package) => $"uninstall --id {package} --exact --silent --disable-interactivity --accept-source-agreements";
+
     public static string Arguments(string package) =>
         $"install --id {package} --exact --source winget --silent --disable-interactivity --accept-package-agreements --accept-source-agreements";
 }

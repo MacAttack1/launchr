@@ -26,6 +26,7 @@ try
         case "status": return Status();
         case "rollback": return Rollback();
         case "install-stores": return InstallStores(args[1..]);
+        case StorePackages.SensorDriver: return SensorDriver(args.Contains("remove"));
         default:
             Console.WriteLine("""
                 Nightglass setup
@@ -37,6 +38,9 @@ try
                   rollback    Go back to the version before the last update, at the next restart
                   install-stores steam epic ...
                               Install game stores with Windows' package manager
+
+                  sensor-driver [remove]
+                              Install or remove PawnIO, the driver for the processor's temperature
 
                 Options for plan and install
                   --auto-sign-in   Start without the sign-in screen. Only for an account that has no password.
@@ -162,10 +166,25 @@ int Rollback()
     return 0;
 }
 
-int InstallStores(string[] wanted)
+int SensorDriver(bool remove)
+{
+    if (Winget() is not { } winget) return 3;
+    using var p = Process.Start(new ProcessStartInfo(winget, remove ? StorePackages.RemoveArguments(StorePackages.SensorDriverPackage) : StorePackages.Arguments(StorePackages.SensorDriverPackage)) { UseShellExecute = false })!;
+    p.WaitForExit();
+    log.Info($"winget {StorePackages.SensorDriverPackage}{(remove ? " (remove)" : "")}: {p.ExitCode}");
+    return p.ExitCode == 0 ? 0 : 4;
+}
+
+string? Winget()
 {
     var winget = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "winget.exe");
-    if (!File.Exists(winget)) { log.Error("winget is not available"); Console.WriteLine("Windows' package manager is not ready yet. It arrives with the first Microsoft Store updates."); return 3; }
+    if (!File.Exists(winget)) { log.Error("winget is not available"); Console.WriteLine("Windows' package manager is not ready yet. It arrives with the first Microsoft Store updates."); return null; }
+    return winget;
+}
+
+int InstallStores(string[] wanted)
+{
+    if (Winget() is not { } winget) return 3;
     var failed = 0;
     foreach (var id in wanted)
     {

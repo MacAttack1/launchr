@@ -10,6 +10,8 @@ public sealed class FrameFeed(Action<string> log) : IFrameFeed
     CancellationTokenSource? _open;
     int _wanted;
     public event Action<int, double[]>? Arrived;
+    public event Action<SensorReading>? Sensed;
+    public FeedState State { get; private set; }
 
     public void Watch(int processId)
     {
@@ -17,7 +19,7 @@ public sealed class FrameFeed(Action<string> log) : IFrameFeed
         {
             _wanted = processId;
             if (_open is not null) return;
-            _open = new();
+            _open = new(); State = FeedState.Connecting;
             var ct = _open.Token;
             _ = Task.Run(() => RunAsync(ct));
         }
@@ -31,7 +33,7 @@ public sealed class FrameFeed(Action<string> log) : IFrameFeed
         {
             try
             {
-                await using var pipe = new NamedPipeClientStream(".", FrameProtocol.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+                await using var pipe = new NamedPipeClientStream(".", FrameProtocol.Pipe, PipeAccessRights.ReadWrite, PipeOptions.Asynchronous, System.Security.Principal.TokenImpersonationLevel.Identification, HandleInheritability.None);
                 await pipe.ConnectAsync(TimeSpan.FromSeconds(5), ct);
                 using var over = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 var asking = AskAsync(pipe, over.Token);
@@ -39,12 +41,19 @@ public sealed class FrameFeed(Action<string> log) : IFrameFeed
                 try
                 {
                     while (await reader.ReadLineAsync(over.Token) is { } line)
-                        if (FrameProtocol.Read(line) is { } a && a.ProcessId == Volatile.Read(ref _wanted)) Arrived?.Invoke(a.ProcessId, a.Times);
+                    {
+                        if (line.StartsWith('!')) { if (State != FeedState.NoCounter) log("Frame times: " + line[1..]); State = FeedState.NoCounter; continue; }
+                        if (SensorReading.Read(line) is { } r) { Sensed?.Invoke(r); continue; }
+                        if (FrameProtocol.Read(line) is not { } a) continue;
+                        State = FeedState.Ready; told = false;
+                        if (a.ProcessId == Volatile.Read(ref _wanted) && a.Times.Length > 0) Arrived?.Invoke(a.ProcessId, a.Times);
+                    }
                 }
                 finally { over.Cancel(); await asking; }
             }
             catch (OperationCanceledException) { return; }
             catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException) { if (!told) log("Frame times are not available: " + e.Message); told = true; }
+            State = FeedState.NoService;
             try { await Task.Delay(5000, ct); } catch (OperationCanceledException) { return; }
         }
     }

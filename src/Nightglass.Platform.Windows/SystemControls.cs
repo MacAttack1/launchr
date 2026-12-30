@@ -182,7 +182,7 @@ public sealed class SystemControls : ISystemControls
         const double gb = 1 << 30;
         var c = _counters.Read();
         return new(dt > 0 ? Math.Clamp(100.0 * (dt - di) / dt, 0, 100) : 0, c.Gpu, (m.totalPhys - m.availPhys) / gb, m.totalPhys / gb)
-        { CpuMhz = c.CpuMhz, VramUsedGb = c.Vram / gb, GpuCelsius = c.Celsius, GpuFanRpm = c.Fan };
+        { CpuMhz = c.CpuMhz, VramUsedGb = c.Vram / gb, GpuCelsius = c.Celsius, GpuFanRpm = c.Fan, DeviceCelsius = c.Device };
     }
 
     // ---- Capture and information ----

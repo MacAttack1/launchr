@@ -7,7 +7,6 @@ Save your progress in the game first.	Guarda antes tu progreso en el juego.	Enre
 Close	Cerrar	Fermer	Schließen	Fechar
 Force it to close	Forzar el cierre	Forcer la fermeture	Schließen erzwingen	Forçar o fechamento
 Cancel	Cancelar	Annuler	Abbrechen	Cancelar
-Wi-Fi networks	Redes Wi-Fi	Réseaux Wi-Fi	WLAN-Netzwerke	Redes Wi-Fi
 Switch to Desktop Mode	Cambiar al modo escritorio	Passer en mode Bureau	Zum Desktopmodus wechseln	Mudar para o modo desktop
 Return to Gaming Mode	Volver al modo juego	Revenir au mode Jeu	Zurück zum Spielmodus	Voltar ao modo jogo
 Power	Encendido	Alimentation	Ein/Aus	Energia
@@ -44,7 +43,6 @@ Password for {0}	Contraseña de {0}	Mot de passe de {0}	Passwort für {0}	Senha 
 Connect	Conectar	Se connecter	Verbinden	Conectar
 Connecting to {0}	Conectando con {0}	Connexion à {0}	Verbindung mit {0}	Conectando a {0}
 Could not connect.	No se pudo conectar.	Connexion impossible.	Verbindung fehlgeschlagen.	Não foi possível conectar.
-Bluetooth devices	Dispositivos Bluetooth	Appareils Bluetooth	Bluetooth-Geräte	Dispositivos Bluetooth
 Put the controller or headset in pairing mode, then search.	Pon el mando o los auriculares en modo de emparejamiento y busca.	Mettez la manette ou le casque en mode d'association, puis lancez la recherche.	Versetze Controller oder Headset in den Kopplungsmodus und suche dann.	Coloque o controle ou o fone em modo de pareamento e procure.
 Search	Buscar	Rechercher	Suchen	Buscar
 Searching. This takes up to 30 seconds.	Buscando. Tarda hasta 30 segundos.	Recherche en cours. Cela prend jusqu'à 30 secondes.	Suche läuft. Das dauert bis zu 30 Sekunden.	Procurando. Leva até 30 segundos.
@@ -75,7 +73,6 @@ Back	Atrás	Retour	Zurück	Voltar
 Appearance	Apariencia	Apparence	Darstellung	Aparência
 Sound and screen	Sonido y pantalla	Son et écran	Ton und Bildschirm	Som e tela
 Connections	Conexiones	Connexions	Verbindungen	Conexões
-Controls	Controles	Commandes	Steuerung	Controles
 Updates	Actualizaciones	Mises à jour	Updates	Atualizações
 System	Sistema	Système	System	Sistema
 On	Activado	Activé	Ein	Ligado
@@ -459,7 +456,6 @@ Your themes	Tus temas	Vos thèmes	Deine Designs	Seus temas
 {0} was imported	{0} se importó	{0} a été importé	{0} wurde importiert	{0} foi importado
 Preparing	Preparando	Préparation	Vorbereitung	A preparar
 Frame rate only	Solo fotogramas por segundo	Images par seconde seulement	Nur Bildrate	Só fotogramas por segundo
-One line	Una línea	Une ligne	Eine Zeile	Uma linha
 Detailed	Detallado	Détaillé	Ausführlich	Detalhado
 Everything	Todo	Tout	Alles	Tudo
 My MangoHud.conf	Mi MangoHud.conf	Mon MangoHud.conf	Meine MangoHud.conf	O meu MangoHud.conf
@@ -471,9 +467,56 @@ Right	Derecha	À droite	Rechts	Direita
 Bottom left	Abajo a la izquierda	En bas à gauche	Unten links	Em baixo à esquerda
 Bottom middle	Abajo en el centro	En bas au milieu	Unten in der Mitte	Em baixo ao centro
 Bottom right	Abajo a la derecha	En bas à droite	Unten rechts	Em baixo à direita
-Place of the overlay	Lugar del medidor	Place de l'indicateur	Platz der Anzeige	Lugar do medidor
-Size of the overlay	Tamaño del medidor	Taille de l'indicateur	Größe der Anzeige	Tamanho do medidor
-Background of the overlay	Fondo del medidor	Fond de l'indicateur	Hintergrund der Anzeige	Fundo do medidor
 Light	Claro	Léger	Leicht	Claro
 Medium	Medio	Moyen	Mittel	Médio
 Dark	Oscuro	Sombre	Dunkel	Escuro
+Average frame rate	Media de fotogramas	Images par seconde en moyenne	Durchschnittliche Bildrate	Média de quadros
+Basic	Básico	Simple	Einfach	Básico
+Battery	Batería	Batterie	Akku	Bateria
+Battery power and time	Consumo y tiempo de batería	Puissance et autonomie de la batterie	Akkuleistung und Restzeit	Consumo e tempo da bateria
+Connecting to the frame counter	Conectando con el contador de fotogramas	Connexion au compteur d'images	Verbindung zum Bildzähler wird hergestellt	Conectando ao contador de quadros
+Everything works. Games in exclusive full screen cover the overlay, so choose borderless there.	Todo funciona. Los juegos en pantalla completa exclusiva tapan el medidor; elige ahí el modo sin bordes.	Tout fonctionne. Les jeux en plein écran exclusif cachent l'indicateur, choisissez-y le mode sans bordure.	Alles funktioniert. Spiele im exklusiven Vollbild verdecken die Anzeige, wähle dort randlos.	Tudo funciona. Jogos em tela cheia exclusiva cobrem o medidor; escolha sem bordas neles.
+Frame rate	Fotogramas por segundo	Images par seconde	Bildrate	Quadros por segundo
+Frame time	Tiempo por fotograma	Temps par image	Zeit pro Bild	Tempo por quadro
+Frame time graph	Gráfico de tiempos	Graphique des temps	Verlauf der Bildzeiten	Gráfico de tempos
+Games	Juegos	Jeux	Spiele	Jogos
+Graphics fan	Ventilador gráfico	Ventilateur graphique	Grafiklüfter	Ventoinha gráfica
+Graphics load	Uso de la gráfica	Charge graphique	Grafikauslastung	Uso da placa gráfica
+Graphics memory	Memoria gráfica	Mémoire graphique	Grafikspeicher	Memória gráfica
+Graphics power	Consumo de la gráfica	Puissance graphique	Grafikleistung in Watt	Consumo da placa gráfica
+Graphics temperature	Temperatura de la gráfica	Température graphique	Grafiktemperatur	Temperatura da placa gráfica
+Horizontal	Horizontal	Horizontale	Horizontal	Horizontal
+Install the temperature driver?	¿Instalar el controlador de temperatura?	Installer le pilote de température ?	Temperaturtreiber installieren?	Instalar o driver de temperatura?
+Layout	Disposición	Disposition	Anordnung	Disposição
+Lowest frame rates	Fotogramas mínimos	Images par seconde minimales	Niedrigste Bildraten	Quadros mínimos
+Needs a driver	Necesita un controlador	Nécessite un pilote	Braucht einen Treiber	Precisa de um driver
+Nightglass's service does not answer, so there is no frame rate of games. Restart the device.	El servicio de Nightglass no responde, así que no hay fotogramas de los juegos. Reinicia el dispositivo.	Le service de Nightglass ne répond pas, les images par seconde des jeux manquent donc. Redémarrez l'appareil.	Der Dienst von Nightglass antwortet nicht, daher fehlt die Bildrate der Spiele. Starte das Gerät neu.	O serviço do Nightglass não responde, então não há quadros dos jogos. Reinicie o dispositivo.
+Not found	No encontrado	Introuvable	Nicht gefunden	Não encontrado
+Not now	Ahora no	Pas maintenant	Nicht jetzt	Agora não
+Not reported	Sin datos	Non fourni	Kein Messwert	Sem dados
+Nothing was changed.	No se ha cambiado nada.	Rien n'a été modifié.	Es wurde nichts geändert.	Nada foi alterado.
+Only a driver can read the processor's own temperature sensor on Windows. Nightglass uses PawnIO, a signed open source driver that fan control programs use as well. It runs deep in Windows, and an anti-cheat program could object to it. Windows asks for your permission. You can remove it here at any time.	En Windows, solo un controlador puede leer el sensor de temperatura del procesador. Nightglass usa PawnIO, un controlador firmado de código abierto que también usan los programas de ventiladores. Funciona en lo profundo de Windows y un programa antitrampas podría rechazarlo. Windows te pedirá permiso. Puedes quitarlo aquí cuando quieras.	Sous Windows, seul un pilote peut lire le capteur de température du processeur. Nightglass utilise PawnIO, un pilote signé et open source que les logiciels de ventilateurs utilisent aussi. Il agit au cœur de Windows et un logiciel anti-triche pourrait le refuser. Windows demande votre autorisation. Vous pouvez le retirer ici à tout moment.	Unter Windows kann nur ein Treiber den Temperatursensor des Prozessors lesen. Nightglass nutzt PawnIO, einen signierten Open-Source-Treiber, den auch Lüftersteuerungen verwenden. Er arbeitet tief in Windows, und ein Anti-Cheat-Programm könnte ihn ablehnen. Windows fragt dich um Erlaubnis. Du kannst ihn hier jederzeit entfernen.	No Windows, só um driver consegue ler o sensor de temperatura do processador. O Nightglass usa o PawnIO, um driver assinado de código aberto que programas de ventoinhas também usam. Ele funciona no núcleo do Windows, e um programa antitrapaça pode recusá-lo. O Windows pede sua permissão. Você pode removê-lo aqui quando quiser.
+Own choice	Selección propia	Choix personnel	Eigene Auswahl	Escolha própria
+PawnIO is installed. Fan control programs may use it too.	PawnIO está instalado. Puede que también lo usen programas de ventiladores.	PawnIO est installé. Des logiciels de ventilateurs peuvent aussi l'utiliser.	PawnIO ist installiert. Lüftersteuerungen nutzen es vielleicht auch.	O PawnIO está instalado. Programas de ventoinhas também podem usá-lo.
+Place	Posición	Position	Position	Posição
+Power and Desktop Mode	Energía y modo Escritorio	Alimentation et mode Bureau	Energie und Desktop-Modus	Energia e modo Área de Trabalho
+Power profile	Perfil de energía	Profil d'alimentation	Energieprofil	Perfil de energia
+Processor clock	Frecuencia del procesador	Fréquence du processeur	Prozessortakt	Frequência do processador
+Processor load	Uso del procesador	Charge du processeur	Prozessorauslastung	Uso do processador
+Processor power	Consumo del procesador	Puissance du processeur	Prozessorleistung in Watt	Consumo do processador
+Processor temperature	Temperatura del procesador	Température du processeur	Prozessortemperatur	Temperatura do processador
+Remove the temperature driver?	¿Quitar el controlador de temperatura?	Retirer le pilote de température ?	Temperaturtreiber entfernen?	Remover o driver de temperatura?
+Set of items	Conjunto de datos	Jeu d'éléments	Zusammenstellung	Conjunto de itens
+Settings from	Ajustes de	Réglages de	Einstellungen von	Ajustes de
+Show the overlay	Mostrar el medidor	Afficher l'indicateur	Anzeige einblenden	Mostrar o medidor
+Shows how a game runs, over the game. Games in exclusive full screen cover it.	Muestra sobre el juego cómo funciona. Los juegos en pantalla completa exclusiva lo tapan.	Montre par-dessus le jeu comment il tourne. Les jeux en plein écran exclusif le cachent.	Zeigt über dem Spiel, wie es läuft. Spiele im exklusiven Vollbild verdecken die Anzeige.	Mostra sobre o jogo como ele está rodando. Jogos em tela cheia exclusiva o cobrem.
+Size	Tamaño	Taille	Größe	Tamanho
+That did not work. The setup log says why.	No ha funcionado. El registro de instalación dice por qué.	Cela n'a pas fonctionné. Le journal d'installation en donne la raison.	Das hat nicht geklappt. Das Setup-Protokoll nennt den Grund.	Não funcionou. O registro da instalação diz o motivo.
+The driver is installed. The temperature appears in a few seconds.	El controlador está instalado. La temperatura aparece en unos segundos.	Le pilote est installé. La température apparaît dans quelques secondes.	Der Treiber ist installiert. Die Temperatur erscheint in wenigen Sekunden.	O driver está instalado. A temperatura aparece em alguns segundos.
+The driver was removed.	El controlador se ha quitado.	Le pilote a été retiré.	Der Treiber wurde entfernt.	O driver foi removido.
+The frame counter did not start. The watchdog log says why.	El contador de fotogramas no se ha iniciado. El registro del servicio dice por qué.	Le compteur d'images n'a pas démarré. Le journal du service en donne la raison.	Der Bildzähler ist nicht gestartet. Das Dienstprotokoll nennt den Grund.	O contador de quadros não iniciou. O registro do serviço diz o motivo.
+Time	Hora	Heure	Uhrzeit	Hora
+Vertical	Vertical	Verticale	Vertikal	Vertical
+What it shows	Qué muestra	Ce qu'il affiche	Was sie zeigt	O que mostra
+Windows' package manager is not ready yet. Try again later.	El gestor de paquetes de Windows aún no está listo. Inténtalo más tarde.	Le gestionnaire de paquets de Windows n'est pas encore prêt. Réessayez plus tard.	Die Paketverwaltung von Windows ist noch nicht bereit. Versuche es später noch einmal.	O gerenciador de pacotes do Windows ainda não está pronto. Tente mais tarde.
+{0} items	{0} datos	{0} éléments	{0} Werte	{0} itens

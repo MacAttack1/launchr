@@ -17,10 +17,24 @@ public static class Overlay
     public const int OwnFile = 5;
     /// <summary>Replaced by tests.</summary>
     public static string File { get; set; } = HudConfig.UserFile;
-    public static IEnumerable<int> Levels => System.IO.File.Exists(File) ? [1, 2, 3, 4, OwnFile] : [1, 2, 3, 4];
-    public static int LevelOf(AppSettings s) => Levels.Contains(s.OverlayLevel) ? s.OverlayLevel : 3;
-    public static bool UsesFile(AppSettings s) => LevelOf(s) == OwnFile;
-    public static string NameOf(int level) => level switch { 1 => T("Frame rate only"), 2 => T("One line"), 3 => T("Detailed"), 4 => T("Everything"), _ => T("My MangoHud.conf") };
+    public static bool UsesFile(AppSettings s) => s.OverlayLevel == OwnFile && System.IO.File.Exists(File);
+    /// <summary>Sets of items to start from.</summary>
+    public static readonly int[] Presets = [1, 2, 3, 4];
+    public static string NameOf(int level) => level switch { 1 => T("Frame rate only"), 2 => T("Basic"), 3 => T("Detailed"), 4 => T("Everything"), _ => T("My MangoHud.conf") };
+
+    static HudConfig Preset(AppSettings s) => HudConfig.Preset(Math.Clamp(s.OverlayLevel, 1, 4));
+    public static IReadOnlyList<HudItem> Items(AppSettings s) => s.OverlayItems ?? [.. Preset(s).Items];
+    public static bool Horizontal(AppSettings s) => s.OverlayHorizontal ?? Preset(s).Horizontal;
+    public static int? PresetOf(AppSettings s) => Presets.Cast<int?>().FirstOrDefault(l => HudConfig.Preset(l!.Value).Items.ToHashSet().SetEquals(Items(s)));
+    /// <summary>For the row that leads to the overlay's own page.</summary>
+    public static string Summary(AppSettings s) => !s.ShowPerformanceOverlay ? T("Off") : UsesFile(s) ? NameOf(OwnFile) : PresetOf(s) is { } l ? NameOf(l) : T("{0} items", Items(s).Count);
+    public static string NameOf(HudItem i) => i switch
+    {
+        HudItem.Time => T("Time"), HudItem.Gpu => T("Graphics load"), HudItem.GpuTemperature => T("Graphics temperature"), HudItem.GpuWatts => T("Graphics power"), HudItem.GpuFan => T("Graphics fan"),
+        HudItem.Cpu => T("Processor load"), HudItem.CpuTemperature => T("Processor temperature"), HudItem.CpuWatts => T("Processor power"), HudItem.CpuClock => T("Processor clock"),
+        HudItem.Vram => T("Graphics memory"), HudItem.Ram => T("Memory"), HudItem.Battery => T("Battery"), HudItem.BatteryDetails => T("Battery power and time"),
+        HudItem.Fps => T("Frame rate"), HudItem.FrameTime => T("Frame time"), HudItem.Average => T("Average frame rate"), HudItem.Lows => T("Lowest frame rates"), _ => T("Frame time graph")
+    };
 
     public static readonly HudPlace[] Places = Enum.GetValues<HudPlace>();
     public static string NameOf(HudPlace p) => p switch
@@ -31,11 +45,10 @@ public static class Overlay
 
     public static HudConfig Read(AppSettings s)
     {
-        var level = LevelOf(s);
-        if (level == OwnFile)
+        if (UsesFile(s))
             try { if (new FileInfo(File).Length < 1 << 18) return HudConfig.Parse(System.IO.File.ReadAllText(File)); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { level = 3; }
-        return HudConfig.Preset(Math.Min(level, 4)) with { Place = s.OverlayPlace, Scale = Math.Clamp(s.OverlayScale, 0.4, 3), Opacity = Math.Clamp(s.OverlayOpacity, 0, 1) };
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // the chosen items instead
+        return HudConfig.Of(Items(s)) with { Horizontal = Horizontal(s), Place = s.OverlayPlace, Scale = Math.Clamp(s.OverlayScale, 0.4, 3), Opacity = Math.Clamp(s.OverlayOpacity, 0, 1) };
     }
 }
 
@@ -46,7 +59,8 @@ public sealed class HudView : Border
     static IBrush Paint(string hex) => new SolidColorBrush(Color.Parse("#" + hex));
 
     /// <param name="size">Height of the letters.</param>
-    public void Show(HudConfig c, IReadOnlyList<HudRow> rows, double[] frames, double size)
+    /// <param name="width">What a horizontal overlay may use. It continues on a second line when that is too little.</param>
+    public void Show(HudConfig c, IReadOnlyList<HudRow> rows, double[] frames, double size, double width = double.PositiveInfinity)
     {
         IsVisible = !c.Hidden && rows.Count > 0;
         if (!IsVisible) { Child = null; return; }
@@ -69,9 +83,10 @@ public sealed class HudView : Border
         };
         var graph = c.Graph && frames.Length > 1 ? new FrameGraph(frames, Paint(c.GraphColour), Math.Max(1, size / 14)) : null;
 
+        if (c.FpsOnly && rows.Count == 1) { Child = Text(rows[0].Cells[0].Number, Paint(c.FpsColour), 1.25, true); return; }
         if (c.Horizontal)
         {
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = size * .75 };
+            var line = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = size * .75, LineSpacing = size * .1, MaxWidth = Math.Max(size * 12, width - 2 * Padding.Left) };
             foreach (var r in rows)
             {
                 var part = new StackPanel { Orientation = Orientation.Horizontal, Spacing = size * .4 };
@@ -83,7 +98,6 @@ public sealed class HudView : Border
             Child = line;
             return;
         }
-        if (c.FpsOnly) { Child = Text(rows[0].Cells[0].Number, Paint(c.FpsColour), 1.25, true); return; }
 
         var most = rows.Max(r => r.Cells.Length);
         var grid = new Grid { ColumnSpacing = size * .5, RowSpacing = size * .04 };
@@ -136,6 +150,8 @@ public sealed class PerformanceWindow : Window
     int _watching;
     long _lastFrame;
     bool _measuring;
+    SensorReading? _sensors;
+    long _lastSensors, _lastOwn;
 
     public HudView View => _view;
 
@@ -149,16 +165,17 @@ public sealed class PerformanceWindow : Window
         Content = _view;
         _timer.Tick += (_, _) => Tick();
         SizeChanged += (_, _) => Place();
-        if (state.S.Frames is { } feed) feed.Arrived += OnFrames;
+        if (state.S.Frames is { } feed) { feed.Arrived += OnFrames; feed.Sensed += OnSensors; feed.Watch(0); }
         Opened += (_, _) => { if (TryGetPlatformHandle()?.Handle is { } h) state.S.Windows.MakeClickThrough(h); _timer.Start(); Tick(); };
-        Closed += (_, _) => { _timer.Stop(); if (state.S.Frames is { } f) { f.Arrived -= OnFrames; f.Stop(); } };
+        Closed += (_, _) => { _timer.Stop(); _own = false; (_state.Measured, _state.Sensors) = (null, null); if (state.S.Frames is { } f) { f.Arrived -= OnFrames; f.Sensed -= OnSensors; f.Stop(); } };
     }
 
     async void Tick()
     {
-        // Nightglass's own windows are never measured: with the quick menu open, the game behind it stays the subject.
+        // With the quick menu open, the game behind it stays the subject for as long as it draws.
         var front = _state.S.Windows.ForegroundProcess;
-        if (front > 0 && front != Environment.ProcessId && front != _watching) { _watching = front; _frames.Clear(); _state.S.Frames?.Watch(front); }
+        if (front == Environment.ProcessId) { if (!_own && !(_frames.Any && Environment.TickCount64 - _lastFrame < 3000)) { _own = true; _watching = 0; _frames.Clear(); _lastOwn = 0; CountOwn(default); } }
+        else if (front > 0 && front != _watching) { _own = false; _watching = front; _frames.Clear(); _state.S.Frames?.Watch(front); }
         if (_frames.Any && Environment.TickCount64 - _lastFrame > 3000) _frames.Clear();
         if (TryGetPlatformHandle()?.Handle is { } h) _state.S.Windows.Raise(h);
         if (_measuring) return;
@@ -168,6 +185,19 @@ public sealed class PerformanceWindow : Window
         finally { _measuring = false; }
         Draw();
     }
+
+    // Windows does not count the pictures of a program that is drawn like the launcher, so it counts its own.
+    bool _own;
+    void CountOwn(TimeSpan _)
+    {
+        if (!_own || !IsVisible) return;
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (_lastOwn != 0) { _frames.Add((now - _lastOwn) * 1000.0 / System.Diagnostics.Stopwatch.Frequency); _lastFrame = Environment.TickCount64; }
+        _lastOwn = now;
+        RequestAnimationFrame(CountOwn);
+    }
+
+    void OnSensors(SensorReading r) => Dispatcher.UIThread.Post(() => { _sensors = r; _lastSensors = Environment.TickCount64; });
 
     void OnFrames(int pid, double[] times) => Dispatcher.UIThread.Post(() =>
     {
@@ -179,11 +209,14 @@ public sealed class PerformanceWindow : Window
     public void Draw()
     {
         if (_sample is not { } sample) return;
+        if (_sensors is { } r && Environment.TickCount64 - _lastSensors < 6000)
+            sample = sample with { CpuCelsius = r.CpuCelsius, CpuWatts = r.CpuWatts, GpuWatts = r.GpuWatts, GpuCelsius = r.GpuCelsius ?? sample.GpuCelsius, GpuFanRpm = r.GpuFanRpm ?? sample.GpuFanRpm };
+        (_state.Measured, _state.Sensors) = (sample, _sensors);
         var c = Overlay.Read(_state.S.Settings);
         var screen = Screens.Primary;
         // Letters are as tall as MangoHud's on a full HD screen, and keep their share of other screens.
         var size = Math.Max(14, (screen?.Bounds.Height ?? 1080) / 1080.0 * 24) / (screen?.Scaling ?? 1);
-        _view.Show(c, Hud.Rows(c, sample, _frames, _battery, DateTime.Now), _frames.Recent(160), size);
+        _view.Show(c, Hud.Rows(c, sample, _frames, _battery, DateTime.Now), _frames.Recent(160), size, (screen?.Bounds.Width ?? 1920) * .97 / (screen?.Scaling ?? 1));
         _place = c.Place;
         Place();
     }

@@ -94,9 +94,37 @@ public sealed class FrameCollector
     }
 }
 
+/// <summary>What the sensor program measured. Null for what this device does not report.</summary>
+public sealed record SensorReading
+{
+    public double? CpuCelsius { get; init; }
+    public double? CpuWatts { get; init; }
+    public double? GpuCelsius { get; init; }
+    public double? GpuWatts { get; init; }
+    public double? GpuFanRpm { get; init; }
+    /// <summary>True when the driver is there that the processor's own sensor needs.</summary>
+    public bool Driver { get; init; }
+
+    public string Write()
+    {
+        static string V(double? v) => v is { } n && double.IsFinite(n) ? n.ToString("0.#", CultureInfo.InvariantCulture) : "";
+        return $"={V(CpuCelsius)};{V(CpuWatts)};{V(GpuCelsius)};{V(GpuWatts)};{V(GpuFanRpm)};{(Driver ? 1 : 0)}";
+    }
+    public static SensorReading? Read(string line)
+    {
+        if (line is not ['=', .. var rest] || rest.TrimEnd().Split(';') is not { Length: 6 } p) return null;
+        static double? V(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? n : null;
+        return new() { CpuCelsius = V(p[0]), CpuWatts = V(p[1]), GpuCelsius = V(p[2]), GpuWatts = V(p[3]), GpuFanRpm = V(p[4]), Driver = p[5] == "1" };
+    }
+}
+
+/// <summary>Why there is or is not a frame rate.</summary>
+public enum FeedState { Connecting, Ready, NoService, NoCounter }
+
 /// <summary>
 /// The conversation between the launcher and the service. The launcher writes a process id on a line of its own. The service
-/// answers twice a second with that id and the milliseconds of each new frame. Nothing else can be asked for.
+/// answers twice a second with that id and the milliseconds of each new frame, and once a second with a line of <see cref="SensorReading"/>.
+/// A line that starts with "!" says that frames cannot be counted. Nothing else can be asked for.
 /// </summary>
 public static class FrameProtocol
 {
@@ -116,6 +144,10 @@ public interface IFrameFeed
 {
     /// <summary>Process id and milliseconds of each new frame. Raised on any thread.</summary>
     event Action<int, double[]>? Arrived;
+    /// <summary>Temperatures and the like. Raised on any thread.</summary>
+    event Action<SensorReading>? Sensed;
+    FeedState State { get; }
+    /// <param name="processId">0 for the sensors alone.</param>
     void Watch(int processId);
     void Stop();
 }

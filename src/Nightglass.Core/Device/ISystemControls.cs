@@ -7,12 +7,17 @@ public sealed record DisplayModeInfo(int Width, int Height, int RefreshRate) { p
 public enum RadioKind { WiFi, Bluetooth }
 public sealed record WifiNetwork(string Name, int Bars, bool Secured, bool Connected);
 public sealed record BluetoothDevice(string Id, string Name, bool Paired);
-/// <summary>Null for what the device or its driver does not report. The processor's temperature is missing on purpose: reading it takes a kernel driver.</summary>
+/// <summary>Null for what the device or its driver does not report. The two lines on the processor come from the service, because Windows does not give them to every program.</summary>
 public sealed record PerformanceSample(double CpuPercent, double? GpuPercent, double MemoryUsedGb, double MemoryTotalGb)
 {
     public double? CpuMhz { get; init; }
     public double? GpuCelsius { get; init; }
     public double? GpuFanRpm { get; init; }
+    public double? GpuWatts { get; init; }
+    public double? CpuCelsius { get; init; }
+    public double? CpuWatts { get; init; }
+    /// <summary>Of a sensor on the main board, which many laptops and handhelds report to every program.</summary>
+    public double? DeviceCelsius { get; init; }
     public double? VramUsedGb { get; init; }
 }
 public sealed record StartupApp(string Name, string Command);
