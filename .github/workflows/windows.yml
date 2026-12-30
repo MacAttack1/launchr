@@ -1,0 +1,32 @@
+# Runs the service on a real Windows, because frame times cannot be tested anywhere else.
+name: Windows check
+on:
+  push:
+    branches: [main, "windows-check*"]
+permissions:
+  contents: read
+jobs:
+  overlay:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - name: Build
+        shell: bash
+        run: |
+          deploy/publish.sh
+          dotnet publish tests/Nightglass.Windows.Check -c Release -r win-x64 --self-contained true -o artifacts/check --nologo -v quiet
+      - name: Measure
+        shell: pwsh
+        run: |
+          whoami /groups | Select-String INTERACTIVE
+          sc.exe create NightglassCheck binPath= "$PWD\artifacts\app\Nightglass.Service.exe"
+          sc.exe start NightglassCheck
+          Start-Sleep 3
+          & artifacts\check\Nightglass.Windows.Check.exe; $code = $LASTEXITCODE
+          Get-Process PresentMon, Nightglass.Sensors -ErrorAction SilentlyContinue | Format-Table Name, Id, SessionId
+          Get-Content C:\ProgramData\Nightglass\logs\watchdog*.log | Select-Object -Last 40
+          sc.exe stop NightglassCheck
+          exit $code

@@ -1,0 +1,39 @@
+using System.Runtime.InteropServices;
+using Nightglass.Core.Infrastructure;
+using Nightglass.Platform.Windows;
+
+// Runs on a real Windows with the service installed: draws like a game, and asks the service how fast it draws.
+var frames = 0; var answers = 0; double sum = 0;
+var feed = new FrameFeed(m => Console.WriteLine("feed: " + m));
+feed.Arrived += (_, t) => { answers++; frames += t.Length; sum += t.Sum(); };
+feed.Watch(Environment.ProcessId);
+var shown = Game.Run(TimeSpan.FromSeconds(12));
+feed.Stop();
+Console.WriteLine($"{shown} frames drawn, {answers} answers with {frames} frames, {(sum > 0 ? frames * 1000 / sum : 0):0.0} frames per second");
+var system = new SystemControls(new AppPaths(Path.Combine(Path.GetTempPath(), "nightglass-check")), Console.WriteLine);
+await Task.Delay(1100);
+Console.WriteLine(system.Sample());
+return frames > shown / 2 ? 0 : 1;
+
+/// <summary>A window with a DXGI swap chain on Windows' software renderer, so it works without a graphics card.</summary>
+static unsafe class Game
+{
+    [StructLayout(LayoutKind.Sequential)] struct DESC { public uint width, height, refresh, refreshDown; public int format, order, scaling; public uint samples, quality, usage, buffers; public nint window; public int windowed, effect; public uint flags; }
+    [DllImport("d3d11")] static extern int D3D11CreateDeviceAndSwapChain(nint adapter, int driver, nint module, uint flags, nint levels, uint count, uint sdk, ref DESC desc, out nint chain, out nint device, out int level, out nint context);
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern nint CreateWindowEx(int ex, string cls, string name, uint style, int x, int y, int w, int h, nint parent, nint menu, nint instance, nint data);
+    [DllImport("user32")] static extern bool PeekMessage(out MSG m, nint w, uint a, uint b, uint remove);
+    [DllImport("user32")] static extern nint DispatchMessage(ref MSG m);
+    [StructLayout(LayoutKind.Sequential)] struct MSG { public nint w; public uint m; public nint a, b; public uint t; public int x, y; }
+
+    public static int Run(TimeSpan time)
+    {
+        var window = CreateWindowEx(0, "STATIC", "Check", 0x90000000, 0, 0, 640, 480, 0, 0, 0, 0);
+        var d = new DESC { width = 640, height = 480, format = 28, samples = 1, usage = 0x20, buffers = 2, window = window, windowed = 1, effect = 4 };
+        var hr = D3D11CreateDeviceAndSwapChain(0, 5, 0, 0, 0, 0, 7, ref d, out var chain, out _, out _, out _);
+        if (hr != 0) throw new COMException("No swap chain", hr);
+        var present = (delegate* unmanaged[Stdcall]<nint, uint, uint, int>)(*(nint**)chain)[8];
+        var clock = System.Diagnostics.Stopwatch.StartNew(); var n = 0;
+        while (clock.Elapsed < time) { while (PeekMessage(out var m, 0, 0, 0, 1)) DispatchMessage(ref m); present(chain, 0, 0); n++; Thread.Sleep(15); }
+        return n;
+    }
+}
