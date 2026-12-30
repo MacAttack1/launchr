@@ -4,7 +4,11 @@ Each release on GitHub shows its part of this file, and Settings, Updates shows 
 
 ## 0.2.0
 - New name: Nightglass, before this Vela. An installed Vela is replaced and its library and settings are kept.
-- New look: the chosen game appears through a large lens, its colours fill the room, and games without artwork get a painted night scene.
+- New Home: one row of large covers over the chosen game's own picture, with time played, achievements and players online now.
+- Press Down for the game page: full-screen picture, screenshots, news and a Play button in the game's colour.
+- News page for the games you played last. Hold LB or RB to see all areas.
+- A cover screen while a game starts, interface sounds, and "Surprise me" in the library.
+- Games without artwork get a painted night scene.
 - Four colour themes: Midwatch, Aurora, Ember and Moonless.
 - First start setup: language, internet, colours, game stores, quick menu button and power profile.
 - Stores page: install the stores you use in one go, then open each one to sign in.

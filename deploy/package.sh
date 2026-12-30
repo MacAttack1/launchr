@@ -14,6 +14,6 @@ root=$out/Nightglass-$version
 mkdir -p "$root/docs"
 cp -r artifacts/app "$root/app"
 cp deploy/Build-NightglassIso.ps1 deploy/autounattend.template.xml deploy/install.cmd deploy/SetupComplete.cmd README.md CHANGELOG.md LICENSES.md "$root/"
-cp docs/*.md "$root/docs/"
+cp -r docs/. "$root/docs/"
 (cd "$out" && zip -qr "Nightglass-$version.zip" "Nightglass-$version" && rm -r "Nightglass-$version")
 ls -l "$out"

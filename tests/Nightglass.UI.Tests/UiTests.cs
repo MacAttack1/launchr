@@ -70,6 +70,30 @@ sealed class FakeInstaller : IStoreInstaller
     public List<string> Asked = []; public StoreInstallResult Result = StoreInstallResult.Done;
     public Action? Then; public Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> ids) { Asked.AddRange(ids); Then?.Invoke(); return Task.FromResult(Result); }
 }
+/// <summary>Answers like Steam's public pages, with invented content and painted pictures.</summary>
+sealed class FakeSteam : HttpMessageHandler
+{
+    public bool Offline; public List<string> Asked = [];
+    static string Shots(string id) => string.Join(',', Enumerable.Range(0, 6).Select(i => $$"""{"path_thumbnail":"https://pictures.example/{{id}}-{{i}}","path_full":"https://pictures.example/{{id}}-{{i}}-large"}"""));
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+    {
+        var url = r.RequestUri!; Asked.Add(url.AbsoluteUri);
+        if (Offline) throw new HttpRequestException("offline");
+        var id = System.Text.RegularExpressions.Regex.Match(url.Query, "app(?:id|ids)=(\\d+)").Groups[1].Value;
+        if (url.Host == "pictures.example")
+        {
+            var stream = new MemoryStream(); Dispatcher.UIThread.Invoke(() => NightScene.Get(url.AbsolutePath, 480, 270).Save(stream));
+            return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(stream.ToArray()) });
+        }
+        var json = url.AbsolutePath switch
+        {
+            "/api/appdetails" => $$$"""{"{{{id}}}":{"success":true,"data":{"short_description":"Trade what you salvage &amp; keep the lighthouse lit through the winter. Every island remembers what you took from it.","genres":[{"description":"Adventure"},{"description":"Strategy"}],"release_date":{"date":"14 Mar, 2025"},"metacritic":{"score":84},"screenshots":[{{{Shots(id)}}}]} } }""",
+            "/ISteamNews/GetNewsForApp/v2/" => $$$"""{"appnews":{"newsitems":[{"title":"Winter update {{{id}}}: storms, ice and a new harbour","contents":"[h1]Storms[/h1][p]The sea is [b]rougher[/b].[/p][list][*]New harbour[*]Ice on the northern route[/list]","feedlabel":"Community Announcements","date":{{{DateTimeOffset.Now.AddDays(-int.Parse(id)).ToUnixTimeSeconds()}}}},{"title":"Small fixes for the lighthouse","contents":"<p>Lamps stay lit.</p>","feedlabel":"","date":{{{DateTimeOffset.Now.AddDays(-20 - int.Parse(id)).ToUnixTimeSeconds()}}}}]}}""",
+            _ => """{"response":{"player_count":12840,"result":1}}"""
+        };
+        return Task.FromResult(new HttpResponseMessage { Content = new StringContent(json) });
+    }
+}
 sealed class NoHost : IStoreHost
 {
     public string ProgramData => ""; public string LocalAppData => ""; public string RoamingAppData => ""; public IReadOnlyList<string> DriveRoots => [];
@@ -83,6 +107,7 @@ public class UiTests
     readonly string _dir = Directory.CreateTempSubdirectory("nightglassui").FullName;
 
     readonly FakeInstaller _installer = new();
+    readonly FakeSteam _steam = new();
     readonly OtherStore _epic = new("epic", "Epic Games", false);
     UpdateFiles Updates => new(Path.Combine(_dir, "shared"), Path.Combine(_dir, "protected"));
 
@@ -93,10 +118,10 @@ public class UiTests
         var games = titles.Select((t, i) => new StoreGame("steam", i.ToString(), t, new(LaunchKind.Uri, "steam://rungameid/" + i, ProcessRoot: "/g"))
         {
             Playtime = TimeSpan.FromHours(i * 7), LastPlayed = i is > 0 and < 5 ? DateTimeOffset.Now.AddDays(-i) : null, Description = "Sail a sinking archipelago, trade what you salvage and keep the lighthouse lit through the winter.",
-            State = i == 3 ? InstallState.Downloading : InstallState.Installed, DownloadProgress = i == 3 ? .42 : null
+            State = i == 3 ? InstallState.Downloading : InstallState.Installed, DownloadProgress = i == 3 ? .42 : null, Achievements = i % 3 == 2 ? null : new(3 + i, 24)
         }).ToArray();
         var lib = new GameLibrary(Path.Combine(_dir, "lib.json"));
-        var window = new MainWindow(new(lib, [new FakeStore(empty ? [] : games), _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, new FakeWindows(), new AppPaths(_dir), new AppSettings { ReduceMotion = true, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, _ => { }));
+        var window = new MainWindow(new(lib, [new FakeStore(empty ? [] : games), _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, new FakeWindows(), new AppPaths(_dir), new AppSettings { ReduceMotion = true, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), _ => { }));
         window.Width = w; window.Height = h;
         window.WindowState = WindowState.Normal;
         window.Show();
@@ -104,6 +129,9 @@ public class UiTests
         Settle();
         return window;
     }
+    /// <summary>For pages that load something in the background.</summary>
+    static async Task Until(Func<bool> done) { for (var i = 0; i < 100 && !done(); i++) { await Task.Delay(20); Settle(); } Assert.True(done()); }
+    static bool Shows(Visual w, string text) => w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text?.Contains(text) == true);
     static void Settle() { for (var i = 0; i < 4; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); } }
     static void Nav(MainWindow w, params Nav[] keys) { foreach (var k in keys) { w.Navigate(k); Settle(); } }
     static void Shot(Window w, string name)
@@ -121,7 +149,8 @@ public class UiTests
         Nav(w, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept);
         var sent = Assert.IsType<LaunchGameRequest>(_link.Sent.Last());
         Assert.Equal("The Long Meridian: Definitive Edition", sent.Title);
-        _link.Push(new GameStarted(sent.GameKey, sent.Title));
+        Assert.IsType<LaunchScreen>(w.Host.Top); Shot(w, "launch");
+        _link.Push(new GameStarted(sent.GameKey, sent.Title)); Settle(); Assert.IsType<Frame>(w.Host.Top);
         Nav(w, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept);
         Assert.Single(_link.Sent); // a second game is refused while one runs
         _link.Push(new GameEnded(sent.GameKey, 7200));
@@ -133,20 +162,42 @@ public class UiTests
     {
         var w = await OpenAsync();
         Nav(w, Nightglass.Launcher.UI.Nav.NextTab); Shot(w, "library"); Assert.Equal("All games", Focused(w));
-        Nav(w, Nightglass.Launcher.UI.Nav.Right); Assert.Contains(Focused(w), new[] { "Search", "Foxglove Station", "Gearhollow", "Lanterns of Brine", "Kiln" });
+        Nav(w, Nightglass.Launcher.UI.Nav.Right); Assert.Contains(Focused(w), new[] { "Surprise me", "Search", "Foxglove Station", "Gearhollow", "Lanterns of Brine", "Kiln" });
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab); await Until(() => Shows(w, "Winter update 1")); Shot(w, "news");
+        Assert.Contains("Winter update", Focused(w)!); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.True(Shows(w, "• New harbour")); Shot(w, "article"); Nav(w, Nightglass.Launcher.UI.Nav.Back);
         Nav(w, Nightglass.Launcher.UI.Nav.NextTab); Shot(w, "stores"); Assert.NotNull(Focused(w));
         Nav(w, Nightglass.Launcher.UI.Nav.NextTab); Shot(w, "settings"); Assert.Equal("Appearance", Focused(w));
         Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal("Volume", Focused(w));
         Nav(w, Nightglass.Launcher.UI.Nav.Right); Assert.Equal(45, _system.Volume);
         Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal("Sound and screen", Focused(w)); // first back to the groups, then home
         Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal("Kiln", Focused(w));
-        Nav(w, Nightglass.Launcher.UI.Nav.Details); Shot(w, "game"); Assert.Equal("Play", Focused(w));
-        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept);
+        Nav(w, Nightglass.Launcher.UI.Nav.Down); await Until(() => Shows(w, "12,840") && Shows(w, "Metacritic 84") && Shows(w, "Small fixes")); Shot(w, "game"); Assert.Equal("Play", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept);
         Assert.True(w.State.S.Library.Games.Single(g => g.Title == "Kiln").Record.Favorite);
-        Assert.Equal("Favourite", Focused(w));
+        Assert.Equal("Remove favourite", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept); Shot(w, "manage"); Assert.Equal("Performance", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Assert.True(w.State.S.Library.Games.Single(g => g.Title == "Kiln").Record.Hidden);
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.False(w.State.S.Library.Games.Single(g => g.Title == "Kiln").Record.Hidden);
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal("Manage", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Down); await Task.Delay(100); Shot(w, "game-pictures"); Assert.StartsWith("Picture", Focused(w)); Nav(w, Nightglass.Launcher.UI.Nav.Accept); await Task.Delay(100); Shot(w, "picture"); Nav(w, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Back);
+        Nav(w, Nightglass.Launcher.UI.Nav.Down); Assert.Contains("Winter update", Focused(w)!); Shot(w, "game-news");
         Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal("Kiln", Focused(w));
-        Nav(w, Nightglass.Launcher.UI.Nav.Down); Shot(w, "home-shelves"); Assert.Equal("Kiln", Focused(w)); // the favourites shelf now holds it too
-        Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal("Kiln", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Right); Shot(w, "home-right"); Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal("Kiln", Focused(w));
+    }
+
+    [AvaloniaFact] public async Task Areas_open_by_holding_a_shoulder_button()
+    {
+        var w = await OpenAsync();
+        Nav(w, Nightglass.Launcher.UI.Nav.Areas); Assert.IsType<AreasScreen>(w.Host.Top); Assert.Equal("Home", Focused(w)); Shot(w, "areas");
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal(Frame.Stores, Assert.IsType<Frame>(w.Host.Top).Page);
+    }
+
+    [AvaloniaFact] public async Task Offline_leaves_no_gaps_and_no_errors()
+    {
+        _steam.Offline = true;
+        var w = await OpenAsync();
+        Nav(w, Nightglass.Launcher.UI.Nav.Down); await Task.Delay(60); Settle(); Assert.False(Shows(w, "Pictures")); Assert.False(Shows(w, "Playing now")); Shot(w, "game-offline");
+        Nav(w, Nightglass.Launcher.UI.Nav.Back, Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.NextTab); await Until(() => Shows(w, "Connect to the internet first."));
     }
 
     [AvaloniaFact] public async Task Every_setting_can_be_reached_with_a_stick()
@@ -303,6 +354,9 @@ public class UiTests
         var seen = new List<Nav>(); var r = new NavRepeater(seen.Add); var t = DateTimeOffset.UnixEpoch;
         for (var ms = 0; ms <= 600; ms += 10) r.Tick(0.9, 0, t.AddMilliseconds(ms));
         Assert.Equal(4, seen.Count); // at 0, 380, 480 and 580 ms with 10 ms ticks
+        r.Reset(); seen.Clear();
+        r.Press("pad:rb"); r.Tick(0, 0, t); Assert.Empty(seen); r.Release("pad:rb"); Assert.Equal([Nightglass.Launcher.UI.Nav.NextTab], seen);
+        r.Press("pad:rb"); r.Tick(0, 0, t); r.Tick(0, 0, t.AddMilliseconds(450)); r.Release("pad:rb"); Assert.Equal([Nightglass.Launcher.UI.Nav.NextTab, Nightglass.Launcher.UI.Nav.Areas], seen);
         r.Tick(0.5, 0, t.AddMilliseconds(610)); r.Tick(0, 0, t.AddMilliseconds(620)); r.Press("pad:a");
         Assert.Equal(Nightglass.Launcher.UI.Nav.Accept, seen.Last());
     }

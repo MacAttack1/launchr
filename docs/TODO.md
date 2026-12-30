@@ -2,7 +2,8 @@
 
 ## Next: prove it on Windows
 - [x] Build the ISO on a Windows PC; it starts and installs Windows in Hyper-V
-- [ ] Confirm that 0.1.3 skips the setup questions and installs Nightglass by itself ([test plan](TEST-PLAN.md))
+- [ ] Run 0.2.0 on Windows, also as an update over an installed Vela 0.1.3 ([test plan](TEST-PLAN.md))
+- [ ] Decide where updates are published, then try a real update from one version to the next
 - [ ] Fix what that finds
 - [ ] Code signing, or a decision on Smart App Control
 
@@ -40,6 +41,6 @@
 
 ## Phase 6: deployment
 - [x] ISO builder, driver folder, setup with plan and undo, documentation
-- [ ] Update manager with signed packages
+- [ ] Sign update packages, on top of the checksum check
 - [ ] Tests on GitHub's Windows machines, once there is a repository
 - [ ] ARM64

@@ -7,8 +7,9 @@ namespace Nightglass.Launcher.UI.Text;
 /// </summary>
 public static class L
 {
-    public sealed record Language(string Code, string Name, string Culture);
-    public static readonly IReadOnlyList<Language> All = [new("en", "English", "en-US"), new("es", "Español", "es-ES"), new("fr", "Français", "fr-FR"), new("de", "Deutsch", "de-DE"), new("pt", "Português (Brasil)", "pt-BR")];
+    /// <param name="Steam">What Steam calls this language.</param>
+    public sealed record Language(string Code, string Name, string Culture, string Steam);
+    public static readonly IReadOnlyList<Language> All = [new("en", "English", "en-US", "english"), new("es", "Español", "es-ES", "spanish"), new("fr", "Français", "fr-FR", "french"), new("de", "Deutsch", "de-DE", "german"), new("pt", "Português (Brasil)", "pt-BR", "brazilian")];
     static readonly CultureInfo Windows = CultureInfo.CurrentCulture;
     static readonly CultureInfo WindowsText = CultureInfo.CurrentUICulture;
     static readonly Lazy<Dictionary<string, string[]>> Table = new(Read);

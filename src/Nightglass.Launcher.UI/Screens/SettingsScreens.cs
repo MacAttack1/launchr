@@ -81,7 +81,7 @@ public sealed class SettingsScreen : Screen
         Pick("search", T("Interface size"), () => $"{S.InterfaceScale:P0}", () => Host.Push(new PickerDialog(T("Interface size"), new[] { 0.85, 1, 1.15, 1.3 }.Select(v => ($"{v:P0}", Math.Abs(v - S.InterfaceScale) < .01, (Action)(() => { S.InterfaceScale = v; _state.S.SaveSettings(); Open(_group); _state.Tell(T("The new size is used the next time Gaming Mode starts.")); })))))),
         Toggle("activity", T("Reduce motion"), () => S.ReduceMotion, v => S.ReduceMotion = v),
     ];
-    Control?[] SoundAndScreen() => [ControlRows.Volume(_state), ControlRows.Brightness(_state), ControlRows.Display(_state, Host)];
+    Control?[] SoundAndScreen() => [ControlRows.Volume(_state), ControlRows.Brightness(_state), ControlRows.Display(_state, Host), Toggle("bell", T("Interface sounds"), () => S.Sounds, v => Sounds.On = S.Sounds = v)];
     Control?[] Connections() =>
     [
         ControlRows.Radio(_state, RadioKind.WiFi), Ui.Button(Ui.IconText("wifi", T("Wi-Fi networks")), () => Host.Push(new WifiScreen(_state))),
@@ -91,7 +91,7 @@ public sealed class SettingsScreen : Screen
     Control?[] Library() =>
     [
         Ui.Button(Ui.IconText("refresh-cw", T("Look for games again")), async () => { await _state.RefreshAsync(); _state.Tell(T("{0} games found", _state.S.Library.Games.Count)); }),
-        Toggle("download", T("Download missing artwork"), () => S.DownloadArtwork, v => S.DownloadArtwork = v)
+        Toggle("download", T("Download artwork and game news"), () => S.DownloadArtwork, v => S.DownloadArtwork = v)
     ];
     Control?[] Controls() =>
     [

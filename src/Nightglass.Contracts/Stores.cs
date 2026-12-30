@@ -25,7 +25,10 @@ public sealed record StoreGame(string StoreId, string GameId, string Title, Laun
     public string? ControllerSupport { get; init; }
     public TimeSpan? Playtime { get; init; }
     public DateTimeOffset? LastPlayed { get; init; }
+    public AchievementCount? Achievements { get; init; }
 }
+
+public sealed record AchievementCount(int Unlocked, int Total);
 
 /// <summary>
 /// A storefront integration. Implementations only read what the store has written on this PC.

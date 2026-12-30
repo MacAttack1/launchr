@@ -28,7 +28,7 @@ public sealed class LibraryScreen : Screen
         _searchButton = Ui.Button("", Search, "solid");
         _sortButton = Ui.Button("", () => { _recent = !_recent; Rebuild(); }, "solid");
         _count.VerticalAlignment = VerticalAlignment.Bottom; _count.Margin = new(0, 0, 0, 5);
-        var bar = Ui.Split(Ui.Line(14, _name, _count), Ui.Line(10, _searchButton, _sortButton));
+        var bar = Ui.Split(Ui.Line(14, _name, _count), Ui.Line(10, Ui.Button(Ui.IconText("shuffle", T("Surprise me")), Surprise, "solid"), _searchButton, _sortButton));
         bar.Margin = new(14, 0, 0, 6);
         _scroll.View.Content = _grid;
         var main = new DockPanel();
@@ -92,6 +92,16 @@ public sealed class LibraryScreen : Screen
     }
 
     string FilterName(string f) => f switch { "all" => T("All games"), "favourites" => T("Favourites"), "unplayed" => T("Not started yet"), "hidden" => T("Hidden"), _ when f.StartsWith("set:", StringComparison.Ordinal) => f[4..], _ => _state.StoreName(f) };
+
+    /// <summary>Picks from the open group, and prefers games that were never started.</summary>
+    void Surprise()
+    {
+        var games = _state.S.Library.Games.Where(g => Matches(g, _filter)).ToList();
+        if (games.Count == 0) return;
+        var fresh = games.Where(g => g.LastPlayed is null).ToList();
+        var from = fresh.Count > 0 ? fresh : games;
+        Host.Push(new GameScreen(_state, from[Random.Shared.Next(from.Count)]));
+    }
 
     void Search() => Host.Push(new TextDialog(T("Search your library"), _search, t => { _search = t.Trim(); Rebuild(); }, doneLabel: T("Search")));
 

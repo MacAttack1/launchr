@@ -10,8 +10,10 @@ using Nightglass.Core.Modes;
 using Nightglass.Core.Stores;
 using Nightglass.Core.Updates;
 using Nightglass.Launcher.UI;
+using Nightglass.Launcher.UI.Controls;
 using Nightglass.Launcher.UI.Text;
 using Nightglass.Platform.Windows;
+using Screen = Nightglass.Platform.Windows.Screen;
 
 static class Program
 {
@@ -42,7 +44,8 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         var link = new SessionLink(log);
         // Program Files is writable by administrators only, which is what makes loading plugins from it safe.
         var stores = StoreRegistry.Load(Path.Combine(AppContext.BaseDirectory, "plugins"), log.Info).Providers;
-        var services = new LauncherServices(new GameLibrary(paths.Library), stores, new WindowsStoreHost(log.Info), new SystemControls(paths, log.Info), link, new WindowPlatform(), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), log.Info);
+        var services = new LauncherServices(new GameLibrary(paths.Library), stores, new WindowsStoreHost(log.Info), new SystemControls(paths, log.Info), link, new WindowPlatform(), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), log.Info);
+        Speaker.Connect();
         var window = new MainWindow(services, still: software);
         window.Opened += async (_, _) =>
         {
@@ -128,6 +131,18 @@ sealed class StoreInstaller(Log log) : IStoreInstaller
             return p.ExitCode switch { 0 => StoreInstallResult.Done, 3 => StoreInstallResult.NotReady, _ => StoreInstallResult.SomeFailed };
         }
         catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 1223) { return StoreInstallResult.Declined; }
+    }
+}
+
+/// <summary>Plays the interface sounds from memory. A new sound replaces the one before it.</summary>
+static class Speaker
+{
+    [DllImport("winmm", EntryPoint = "PlaySoundW")] static extern bool PlaySound(nint data, nint module, uint flags);
+    public static void Connect()
+    {
+        // Windows reads the data while it plays, so it must stay at one place in memory for as long as the program runs.
+        var ready = Enum.GetValues<Cue>().ToDictionary(c => c, c => { var w = Sounds.Wave(c); var p = Marshal.AllocHGlobal(w.Length); Marshal.Copy(w, 0, p, w.Length); return p; });
+        Sounds.Output = c => PlaySound(ready[c], 0, 0x1 | 0x2 | 0x4); // asynchronous, no default sound, from memory
     }
 }
 

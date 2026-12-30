@@ -1,3 +1,4 @@
+using Nightglass.Core.Library;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -103,4 +104,21 @@ public sealed class UpdateTests : IDisposable
 
     [Fact] public void Store_packages_belong_to_known_stores() =>
         Assert.All(StorePackages.Winget, p => { Assert.Contains(p.Key, new[] { "steam", "epic", "gog", "ubisoft", "ea", "battlenet", "amazon", "itch", "rockstar" }); Assert.Contains('.', p.Value); });
+}
+
+public class GameInfoTests
+{
+    [Fact] public void News_becomes_plain_text()
+    {
+        Assert.Equal("Storms\nThe sea is rougher.\n\n• New harbour\n• Ice [soon]", SteamPages.Plain("[h1]Storms[/h1][p]The sea is [b]rougher[/b].[/p]\n[img]{STEAM_CLAN_IMAGE}/1/a.png[/img][list][*]New harbour[*]Ice \\[soon][/list]"));
+        Assert.Equal("Lamps & oil", SteamPages.Plain("<script>alert(1)</script><p>Lamps &amp; <a href=\"x\">oil</a></p>"));
+    }
+    [Fact] public void Missing_details_are_no_error()
+    {
+        Assert.Null(SteamPages.ReadDetails("""{"5":{"success":false}}""", "5"));
+        Assert.Null(SteamPages.ReadDetails("null", "5"));
+        Assert.Empty(SteamPages.ReadDetails("""{"5":{"success":true,"data":{"name":"x"}}}""", "5")!.Pictures);
+        Assert.Empty(SteamPages.ReadNews("{}", "5"));
+        Assert.Null(SteamPages.ReadPlayers("""{"response":{"result":42}}"""));
+    }
 }

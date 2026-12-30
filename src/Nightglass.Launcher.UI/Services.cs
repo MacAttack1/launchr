@@ -31,9 +31,9 @@ public enum StoreInstallResult { Done, SomeFailed, NotReady, Declined }
 
 public sealed record LauncherServices(
     GameLibrary Library, IReadOnlyList<IStoreProvider> Stores, IStoreHost StoreHost, ISystemControls System, ISessionLink Session,
-    IWindowPlatform Windows, AppPaths Paths, AppSettings Settings, UpdateFiles Updates, IStoreInstaller Installer, Action<string> Log)
+    IWindowPlatform Windows, AppPaths Paths, AppSettings Settings, UpdateFiles Updates, IStoreInstaller Installer, GameInfoLoader Info, Action<string> Log)
 {
     public void SaveSettings() => JsonStore.Save(Paths.Settings, Settings);
 }
 
-public enum Nav { Up, Down, Left, Right, Accept, Back, Details, Favorite, PreviousTab, NextTab, Menu }
+public enum Nav { Up, Down, Left, Right, Accept, Back, Details, Favorite, PreviousTab, NextTab, Menu, Areas }

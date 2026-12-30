@@ -9,7 +9,7 @@ namespace Nightglass.Launcher.UI.Screens;
 public sealed class LauncherState(LauncherServices services)
 {
     public LauncherServices S => services;
-    public ArtLoader Art { get; } = new(services.Paths.ArtCache, () => services.Settings.DownloadArtwork, services.Log);
+    public ArtLoader Art { get; } = new(services.Info.Http, services.Paths.ArtCache, () => services.Settings.DownloadArtwork, services.Log);
     public (string Key, string Title)? Running { get; private set; }
     public OperatingMode Mode { get; private set; } = OperatingMode.Gaming;
     /// <summary>Kept here because a language change rebuilds the screens.</summary>
@@ -39,7 +39,7 @@ public sealed class LauncherState(LauncherServices services)
             if (!services.System.ApplyProfile(profile)) Tell(T("The performance profile for this game could not be applied."));
         }
         services.Windows.AllowNextForeground();
-        Tell(T("Starting {0}", game.Title));
+        Launching?.Invoke(game);
         Send(new LaunchGameRequest(game.Key, game.Title, game.EffectiveLaunch));
     }
 
@@ -53,11 +53,12 @@ public sealed class LauncherState(LauncherServices services)
     public async void Send(SessionMessage message)
     {
         try { await services.Session.SendAsync(message); }
-        catch (Exception e) { services.Log($"Send {message.GetType().Name}: {e.Message}"); EndOverride(); Tell(T("The background service is not answering. Restart the device if this continues.")); }
+        catch (Exception e) { services.Log($"Send {message.GetType().Name}: {e.Message}"); EndOverride(); LaunchSettled?.Invoke(); Tell(T("The background service is not answering. Restart the device if this continues.")); }
     }
 
     public void OnMessage(SessionMessage message)
     {
+        if (message is GameStarted or GameEnded or RequestFailed or ModeChanged) LaunchSettled?.Invoke();
         switch (message)
         {
             case GameStarted g: Running = (g.GameKey, g.Title); break;
@@ -87,12 +88,15 @@ public sealed class LauncherState(LauncherServices services)
     public void ToggleFavorite(Game g) { services.Library.Update(g.Key, r => r.Favorite = !r.Favorite); Tell(g.Record.Favorite ? T("{0} added to favourites", g.Title) : T("{0} removed from favourites", g.Title)); Raise(); }
     public string StoreName(string id) => id == "manual" ? T("Added by you") : services.Stores.FirstOrDefault(s => s.Id == id)?.DisplayName ?? id;
 
-    public static string Played(Game g) => g.Playtime.TotalMinutes < 1 ? "" : g.Playtime.TotalHours < 2 ? T("{0:0} minutes played", g.Playtime.TotalMinutes) : T("{0:0} hours played", g.Playtime.TotalHours);
-    public static string Last(Game g, DateTimeOffset now)
+    /// <summary>The game came up, failed or was refused, so nothing has to cover the wait any more.</summary>
+    public event Action? LaunchSettled;
+    public event Action<Game>? Launching;
+
+    public static string Day(Game g, DateTimeOffset now)
     {
-        if (g.LastPlayed is not { } t) return T("Not played yet");
+        if (g.LastPlayed is not { } t) return T("Never");
         var days = (now.LocalDateTime.Date - t.LocalDateTime.Date).Days;
-        return days switch { <= 0 => T("Last played today"), 1 => T("Last played yesterday"), < 7 => T("Last played {0} days ago", days), _ => T("Last played {0}", t.LocalDateTime.ToString("d MMMM yyyy", CultureInfo.CurrentCulture)) };
+        return days switch { <= 0 => T("Today"), 1 => T("Yesterday"), < 7 => T("{0} days ago", days), _ => t.LocalDateTime.ToString(t.Year == now.Year ? "d MMMM" : "d MMM yyyy", CultureInfo.CurrentCulture) };
     }
     public static string State(Game g) => g.Preferred switch
     {

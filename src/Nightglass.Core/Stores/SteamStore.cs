@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Nightglass.Contracts;
 namespace Nightglass.Core.Stores;
 
@@ -20,12 +21,13 @@ public sealed class SteamStore : IStoreProvider
     {
         if (Root(host) is not { } root) yield break;
         var usage = ReadUsage(host, root);
+        var achievements = ReadAchievements(host, root);
         foreach (var library in Libraries(host, root))
         {
             var apps = Path.Combine(library, "steamapps");
             if (!Directory.Exists(apps)) continue;
             foreach (var manifest in Directory.EnumerateFiles(apps, "appmanifest_*.acf"))
-                if (host.Try(manifest, () => ReadGame(root, apps, manifest, usage)) is { } game) yield return game;
+                if (host.Try(manifest, () => ReadGame(root, apps, manifest, usage)) is { } game) yield return game with { Achievements = achievements.GetValueOrDefault(game.GameId) };
         }
     }
 
@@ -69,6 +71,26 @@ public sealed class SteamStore : IStoreProvider
         var folder = Path.Combine(cache, id);
         return StoreHelpers.FirstFile(Path.Combine(folder, name), Path.Combine(cache, $"{id}_{name}"))
             ?? (Directory.Exists(folder) ? Directory.EnumerateFiles(folder, name, SearchOption.AllDirectories).FirstOrDefault() : null);
+    }
+
+    /// <summary>Steam keeps a summary of the signed-in player's achievements for its own library view.</summary>
+    static Dictionary<string, AchievementCount> ReadAchievements(IStoreHost host, string root)
+    {
+        var result = new Dictionary<string, AchievementCount>();
+        var users = Path.Combine(root, "userdata");
+        if (!Directory.Exists(users)) return result;
+        var file = Directory.EnumerateDirectories(users).Select(d => Path.Combine(d, "config", "librarycache", "achievement_progress.json"))
+            .Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        if (file is null) return result;
+        host.Try(file, () =>
+        {
+            using var json = JsonDocument.Parse(File.ReadAllText(file));
+            foreach (var entry in json.RootElement.GetProperty("mapCache").EnumerateArray())
+                if (entry[1].TryGetProperty("total", out var total) && total.GetInt32() is > 0 and var all && entry[1].TryGetProperty("unlocked", out var unlocked))
+                    result[entry[0].ToString()] = new(Math.Min(unlocked.GetInt32(), all), all);
+            return result;
+        });
+        return result;
     }
 
     static Dictionary<string, (TimeSpan, DateTimeOffset?)> ReadUsage(IStoreHost host, string root)

@@ -16,25 +16,16 @@ Library	Biblioteca	Bibliothèque	Bibliothek	Biblioteca
 Stores	Tiendas	Boutiques	Stores	Lojas
 Settings	Ajustes	Réglages	Einstellungen	Ajustes
 Update ready	Actualización lista	Mise à jour prête	Update bereit	Atualização pronta
-Switch page	Cambiar de página	Changer de page	Seite wechseln	Trocar de página
 Something went wrong. The details are in the log.	Algo ha fallado. Los detalles están en el registro.	Un problème est survenu. Les détails sont dans le journal.	Etwas ist schiefgelaufen. Einzelheiten stehen im Protokoll.	Algo deu errado. Os detalhes estão no registro.
 {0} is already running.	{0} ya está abierto.	{0} est déjà ouvert.	{0} läuft bereits.	{0} já está aberto.
 Close {0} before starting another game.	Cierra {0} antes de abrir otro juego.	Fermez {0} avant de lancer un autre jeu.	Schließe {0}, bevor du ein anderes Spiel startest.	Feche {0} antes de abrir outro jogo.
 The performance profile for this game could not be applied.	No se pudo aplicar el perfil de rendimiento de este juego.	Le profil de performances de ce jeu n'a pas pu être appliqué.	Das Leistungsprofil für dieses Spiel konnte nicht angewendet werden.	Não foi possível aplicar o perfil de desempenho deste jogo.
-Starting {0}	Abriendo {0}	Lancement de {0}	{0} wird gestartet	Abrindo {0}
 {0} could not be opened.	No se pudo abrir {0}.	Impossible d'ouvrir {0}.	{0} konnte nicht geöffnet werden.	Não foi possível abrir {0}.
 The background service is not answering. Restart the device if this continues.	El servicio en segundo plano no responde. Reinicia el dispositivo si continúa.	Le service en arrière-plan ne répond pas. Redémarrez l'appareil si cela continue.	Der Hintergrunddienst antwortet nicht. Starte das Gerät neu, wenn das so bleibt.	O serviço em segundo plano não responde. Reinicie o dispositivo se continuar.
 {0} did not start. Its store may need attention in Desktop Mode.	{0} no se ha abierto. Puede que su tienda necesite atención en el modo escritorio.	{0} ne s'est pas lancé. Sa boutique attend peut-être une action en mode Bureau.	{0} wurde nicht gestartet. Vielleicht wartet der Store im Desktopmodus auf dich.	{0} não abriu. Talvez a loja precise de atenção no modo desktop.
 {0} added to favourites	{0} añadido a favoritos	{0} ajouté aux favoris	{0} zu den Favoriten hinzugefügt	{0} adicionado aos favoritos
 {0} removed from favourites	{0} quitado de favoritos	{0} retiré des favoris	{0} aus den Favoriten entfernt	{0} removido dos favoritos
 Added by you	Añadido por ti	Ajouté par vous	Von dir hinzugefügt	Adicionado por você
-{0:0} minutes played	{0:0} minutos jugados	{0:0} minutes de jeu	{0:0} Minuten gespielt	{0:0} minutos jogados
-{0:0} hours played	{0:0} horas jugadas	{0:0} heures de jeu	{0:0} Stunden gespielt	{0:0} horas jogadas
-Not played yet	Sin jugar todavía	Pas encore joué	Noch nicht gespielt	Ainda não jogado
-Last played today	Jugado hoy	Joué aujourd'hui	Heute gespielt	Jogado hoje
-Last played yesterday	Jugado ayer	Joué hier	Gestern gespielt	Jogado ontem
-Last played {0} days ago	Jugado hace {0} días	Joué il y a {0} jours	Vor {0} Tagen gespielt	Jogado há {0} dias
-Last played {0}	Jugado el {0}	Joué le {0}	Gespielt am {0}	Jogado em {0}
 Downloading, {0:P0}	Descargando, {0:P0}	Téléchargement, {0:P0}	Lädt, {0:P0}	Baixando, {0:P0}
 Downloading	Descargando	Téléchargement	Wird geladen	Baixando
 Update needed	Necesita actualizarse	Mise à jour requise	Update nötig	Precisa de atualização
@@ -97,7 +88,6 @@ Reduce motion	Reducir el movimiento	Réduire les animations	Bewegung reduzieren	
 Performance overlay	Medidor de rendimiento	Indicateur de performances	Leistungsanzeige	Medidor de desempenho
 Look for games again	Buscar juegos de nuevo	Rechercher à nouveau les jeux	Erneut nach Spielen suchen	Procurar jogos de novo
 {0} games found	{0} juegos encontrados	{0} jeux trouvés	{0} Spiele gefunden	{0} jogos encontrados
-Download missing artwork	Descargar las imágenes que faltan	Télécharger les images manquantes	Fehlende Bilder laden	Baixar imagens que faltam
 Buttons	Botones	Boutons	Tasten	Botões
 Programs that start in Gaming Mode	Programas que se abren en el modo juego	Programmes lancés en mode Jeu	Programme, die im Spielmodus starten	Programas que abrem no modo jogo
 System information	Información del sistema	Informations système	Systeminformationen	Informações do sistema
@@ -229,8 +219,6 @@ When an update is ready, the next restart installs it.	Cuando hay una actualizac
 Remove favourite	Quitar favorito	Retirer des favoris	Favorit entfernen	Remover favorito
 Add favourite	Añadir favorito	Ajouter aux favoris	Als Favorit	Adicionar favorito
 Quick menu	Menú rápido	Menu rapide	Schnellmenü	Menu rápido
-Continue playing	Seguir jugando	Continuer à jouer	Weiterspielen	Continuar jogando
-Your games	Tus juegos	Vos jeux	Deine Spiele	Seus jogos
 Choose your stores	Elige tus tiendas	Choisir vos boutiques	Wähle deine Stores	Escolha suas lojas
 Connect to Wi-Fi	Conectar al Wi-Fi	Se connecter au Wi-Fi	Mit WLAN verbinden	Conectar ao Wi-Fi
 Your games will appear here	Tus juegos aparecerán aquí	Vos jeux apparaîtront ici	Hier erscheinen deine Spiele	Seus jogos vão aparecer aqui
@@ -260,3 +248,32 @@ Aurora	Aurora	Aurore	Polarlicht	Aurora
 Ember	Ascuas	Braise	Glut	Brasa
 Moonless	Sin luna	Sans lune	Mondlos	Sem lua
 {0} was updated to version {1}. Settings, Updates shows what is new.	{0} se actualizó a la versión {1}. Las novedades están en Ajustes, Actualizaciones.	{0} est passé à la version {1}. Les nouveautés sont dans Réglages, Mises à jour.	{0} wurde auf Version {1} aktualisiert. Neues steht unter Einstellungen, Updates.	{0} foi atualizado para a versão {1}. As novidades estão em Ajustes, Atualizações.
+News	Noticias	Actualités	Neuigkeiten	Notícias
+Switch page, hold for all	Cambiar de página, mantener para ver todas	Changer de page, maintenir pour tout voir	Seite wechseln, halten für alle	Trocar de página, segure para ver todas
+Never	Nunca	Jamais	Nie	Nunca
+Today	Hoy	Aujourd'hui	Heute	Hoje
+Yesterday	Ayer	Hier	Gestern	Ontem
+{0} days ago	Hace {0} días	Il y a {0} jours	Vor {0} Tagen	Há {0} dias
+Surprise me	Sorpréndeme	Surprise	Überrasch mich	Surpreenda-me
+Interface sounds	Sonidos de la interfaz	Sons de l'interface	Oberflächentöne	Sons da interface
+Download artwork and game news	Descargar imágenes y noticias de juegos	Télécharger images et actualités des jeux	Bilder und Spiele-Neuigkeiten laden	Baixar imagens e notícias dos jogos
+Manage	Gestionar	Gérer	Verwalten	Gerenciar
+Picture {0}	Imagen {0}	Image {0}	Bild {0}	Imagem {0}
+Pictures	Imágenes	Images	Bilder	Imagens
+Next picture	Siguiente imagen	Image suivante	Nächstes Bild	Próxima imagem
+Hide	Ocultar	Masquer	Ausblenden	Ocultar
+Starting with {0}	Abriendo con {0}	Lancement avec {0}	Start über {0}	Abrindo com {0}
+Read	Leer	Lire	Lesen	Ler
+News for your games	Noticias de tus juegos	Actualités de vos jeux	Neuigkeiten zu deinen Spielen	Notícias dos seus jogos
+News comes from Steam. It appears here once a Steam game is installed.	Las noticias vienen de Steam. Aparecen aquí cuando hay un juego de Steam instalado.	Les actualités viennent de Steam. Elles apparaissent ici dès qu'un jeu Steam est installé.	Neuigkeiten kommen von Steam. Sie erscheinen hier, sobald ein Steam-Spiel installiert ist.	As notícias vêm da Steam. Elas aparecem aqui quando há um jogo da Steam instalado.
+Turn on "Download artwork and game news" in Settings, Library to see news here.	Activa «Descargar imágenes y noticias de juegos» en Ajustes, Biblioteca para ver noticias aquí.	Activez « Télécharger images et actualités des jeux » dans Réglages, Bibliothèque pour voir les actualités ici.	Schalte „Bilder und Spiele-Neuigkeiten laden“ unter Einstellungen, Bibliothek ein, um hier Neuigkeiten zu sehen.	Ligue "Baixar imagens e notícias dos jogos" em Ajustes, Biblioteca para ver notícias aqui.
+Looking for news	Buscando noticias	Recherche d'actualités	Neuigkeiten werden gesucht	Procurando notícias
+There is no news right now.	No hay noticias ahora mismo.	Aucune actualité pour le moment.	Gerade gibt es keine Neuigkeiten.	Não há notícias agora.
+Scroll	Desplazar	Faire défiler	Blättern	Rolar
+Open	Abrir	Ouvrir	Öffnen	Abrir
+More	Más	Plus	Mehr	Mais
+Installed	Instalado	Installé	Installiert	Instalado
+Time played	Tiempo jugado	Temps de jeu	Spielzeit	Tempo de jogo
+Last played	Última partida	Dernière partie	Zuletzt gespielt	Última partida
+Achievements	Logros	Succès	Erfolge	Conquistas
+Playing now	Jugando ahora	En jeu actuellement	Spielen gerade	Jogando agora

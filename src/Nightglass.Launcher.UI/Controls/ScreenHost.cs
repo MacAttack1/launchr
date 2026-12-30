@@ -117,7 +117,17 @@ public sealed class ScreenHost : Decorator
 
     public void Navigate(Nav nav)
     {
-        if (Top is not { } top || top.OnNav(nav)) return;
+        if (Top is not { } top) return;
+        var before = SpatialFocus.Targets(top).FirstOrDefault(b => b.IsFocused);
+        var depth = _stack.Count;
+        if (!top.OnNav(nav)) Act(top, nav);
+        if (nav == Nav.Accept) Sounds.Play(Cue.Select);
+        else if (nav == Nav.Back && _stack.Count < depth) Sounds.Play(Cue.Back);
+        else if (_stack.Count == depth && !ReferenceEquals(before, SpatialFocus.Targets(top).FirstOrDefault(b => b.IsFocused))) Sounds.Play(Cue.Move);
+    }
+
+    void Act(Screen top, Nav nav)
+    {
         var focused = SpatialFocus.Targets(top).FirstOrDefault(b => b.IsFocused);
         switch (nav)
         {
@@ -131,6 +141,6 @@ public sealed class ScreenHost : Decorator
     public static Nav? FromKey(Key key) => key switch
     {
         Key.Up => Nav.Up, Key.Down => Nav.Down, Key.Left => Nav.Left, Key.Right => Nav.Right, Key.Enter or Key.Space => Nav.Accept, Key.Escape or Key.BrowserBack => Nav.Back,
-        Key.F2 or Key.Apps => Nav.Details, Key.F3 => Nav.Favorite, Key.PageUp => Nav.PreviousTab, Key.PageDown => Nav.NextTab, Key.F10 => Nav.Menu, _ => null
+        Key.F2 or Key.Apps => Nav.Details, Key.F3 => Nav.Favorite, Key.PageUp => Nav.PreviousTab, Key.PageDown => Nav.NextTab, Key.F10 => Nav.Menu, Key.F4 or Key.Home => Nav.Areas, _ => null
     };
 }

@@ -9,126 +9,98 @@ using Nightglass.Core.Library;
 using Nightglass.Launcher.UI.Controls;
 namespace Nightglass.Launcher.UI.Screens;
 
-/// <summary>The chosen game seen through the lens, with shelves of games below it.</summary>
+/// <summary>One row of large covers over the chosen game's own picture. Down opens everything about that game.</summary>
 public sealed class HomeScreen : Screen
 {
-    const double CoverWidth = 164, CoverHeight = 246, HeroHeight = 312;
+    const double CoverWidth = 204, CoverHeight = 306, Gap = 26;
     readonly LauncherState _state;
     readonly Action _selected;
-    readonly TextBlock _title = Ui.Text("", "title");
-    readonly StackPanel _facts = Ui.Line(10);
-    readonly TextBlock _about = Ui.Paragraph("", 560);
+    readonly TextBlock _title = Ui.Text("", "title"), _line = Ui.Text("", "quiet");
+    readonly StatsBar _stats = new();
     readonly Panel _body = new();
-    readonly List<Shelf> _shelves = [];
-    Glide _page = new(horizontal: false);
+    StackPanel _covers = new();
+    Glide _strip = new(horizontal: true);
     Game? _current;
-    int _shelf;
-
-    sealed record Shelf(string Name, Glide Strip, StackPanel Covers, TextBlock Caption, Control Whole);
 
     public override IReadOnlyList<(string, string)> Hints => _current is null ? [("A", T("Select"))] :
-        [("A", T("Play")), ("X", T("Details")), ("Y", _current.Record.Favorite ? T("Remove favourite") : T("Add favourite")), ("Menu", T("Quick menu"))];
-
-    /// <summary>0 while the first shelf and the lens are in view, 1 further down.</summary>
-    public event Action<double>? Descended;
+        [("A", T("Play")), ("▼", T("More")), ("Y", _current.Record.Favorite ? T("Remove favourite") : T("Add favourite")), ("Menu", T("Quick menu"))];
 
     public HomeScreen(LauncherState state, Action selected)
     {
         (_state, _selected) = (state, selected);
-        _title.MaxLines = 2; _about.MaxLines = 2; _about.LineHeight = 27; _title.MaxWidth = 660; _title.HorizontalAlignment = HorizontalAlignment.Left;
+        _title.MaxLines = 2; _title.MaxWidth = 900; _title.HorizontalAlignment = HorizontalAlignment.Left;
+        _line.FontSize = 20; _line.Foreground = Ui.Brush("Canvas"); _line.Opacity = .82;
         Content = _body;
         Rebuild();
     }
 
-    public void ShowBehind() => _state.ShowBehind(_current, View.Glass);
+    public void ShowBehind() => _state.ShowBehind(_current, _current is null ? View.Glass : View.Home);
 
     public void Rebuild()
     {
-        var (keep, keepShelf) = (_current?.Key, _shelves.ElementAtOrDefault(_shelf)?.Name);
+        var keep = _current?.Key;
         var games = _state.S.Library.Games.Where(g => !g.Record.Hidden).ToList();
-        _body.Children.Clear(); _shelves.Clear();
-        if (games.Count == 0) { _current = null; _body.Children.Add(Empty()); return; }
+        _body.Children.Clear();
+        if (games.Count == 0) { _current = null; _covers = new(); _body.Children.Add(Empty()); return; }
 
-        var recent = games.Where(g => g.LastPlayed is not null).OrderByDescending(g => g.LastPlayed).Take(16).ToList();
+        // What was played last comes first, then favourites, then what still waits to be started.
+        var row = games.OrderByDescending(g => g.LastPlayed ?? DateTimeOffset.MinValue).ThenByDescending(g => g.Record.Favorite).ThenBy(g => g.Title).Take(20).ToList();
         (_title.Parent as Panel)?.Children.Clear();
-        var hero = Ui.Stack(14, _title, _facts, _about);
-        hero.Margin = new(56, 0, 56, 26); hero.VerticalAlignment = VerticalAlignment.Bottom;
-        var page = new StackPanel { Children = { new Panel { Height = HeroHeight, Children = { hero } } } };
-        void Add(string name, IReadOnlyCollection<Game> list) { if (list.Count == 0) return; var s = Build(name, list, _shelves.Count); _shelves.Add(s); page.Children.Add(s.Whole); }
-        Add(T("Continue playing"), recent);
-        Add(T("Favourites"), [.. games.Where(g => g.Record.Favorite).Take(24)]);
-        Add(recent.Count == 0 ? T("Your games") : T("Not started yet"), [.. games.Where(g => g.LastPlayed is null).Take(24)]);
-        if (_state.S.Library.Games.SelectMany(g => g.Sources).Select(s => s.StoreId).Distinct().Count() > 1)
-            foreach (var store in games.GroupBy(g => g.Preferred.StoreId).Where(g => g.Count() > 2).OrderByDescending(g => g.Count()).Take(4)) Add(_state.StoreName(store.Key), [.. store.Take(24)]);
-        page.Children.Add(new Panel { Height = 120 });
-        _page = new(horizontal: false) { View = { Content = page } };
-        _body.Children.Add(_page.View);
+        (_stats.Parent as Panel)?.Children.Remove(_stats);
+        var head = Ui.Stack(6, _title, _line); head.Margin = new(60, 0, 56, 0); head.VerticalAlignment = VerticalAlignment.Bottom;
+        // The margins leave room for the chosen cover, which floats above the row.
+        _covers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Gap, Margin = new(60, 54, 60, 28) };
+        foreach (var g in row)
+        {
+            var b = CoverButton(_state, g, CoverWidth, CoverHeight, () => _state.Play(g));
+            b.Classes.Add("large");
+            b.Tag = g;
+            b.GotFocus += (_, _) => Focused(b, g);
+            _covers.Children.Add(b);
+        }
+        if (games.Count > row.Count || row.Count > 5) _covers.Children.Add(AllGames(games.Count));
+        _strip = new(horizontal: true) { View = { Content = _covers } };
+        _stats.Margin = new(60, 0, 0, 8);
+        var page = new Grid { RowDefinitions = new("*,Auto,Auto") };
+        Grid.SetRow(_strip.View, 1); Grid.SetRow(_stats, 2);
+        page.Children.AddRange([head, _strip.View, _stats]);
+        _body.Children.Add(page);
 
-        var shelf = Math.Max(0, _shelves.FindIndex(s => s.Name == keepShelf));
-        var found = keep is null ? null : _shelves[shelf].Covers.Children.FirstOrDefault(c => (c.Tag as Game)?.Key == keep) ?? _shelves.SelectMany(s => s.Covers.Children).FirstOrDefault(c => (c.Tag as Game)?.Key == keep);
-        var first = found ?? _shelves[0].Covers.Children[0];
+        var found = keep is null ? null : _covers.Children.FirstOrDefault(c => (c.Tag as Game)?.Key == keep);
+        var first = found ?? _covers.Children[0];
         Describe((Game)first.Tag!);
         if (found is not null && IsAttached) Dispatcher.UIThread.Post(() => found.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
     }
     bool IsAttached => TopLevel.GetTopLevel(this) is not null && IsVisible && Host?.Top is Frame;
 
-    Shelf Build(string name, IReadOnlyCollection<Game> games, int index)
+    Button AllGames(int count)
     {
-        var covers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Margin = new(56, 24, 56, 22) };
-        var strip = new Glide(horizontal: true) { View = { Content = covers, ClipToBounds = false, Margin = new(0, -10, 0, 0) } };
-        var caption = Ui.Text("", "quiet"); caption.VerticalAlignment = VerticalAlignment.Bottom; caption.Margin = new(0, 0, 0, 2);
-        var label = Ui.Text(name, "group"); label.Margin = default;
-        var head = Ui.Line(16, label, caption); head.Margin = new(56, 0);
-        foreach (var g in games)
-        {
-            var b = CoverButton(_state, g, CoverWidth, CoverHeight, () => _state.Play(g));
-            b.Tag = g;
-            b.GotFocus += (_, _) => Focused(index, b, g);
-            covers.Children.Add(b);
-        }
-        return new(name, strip, covers, caption, new StackPanel { Children = { head, strip.View } });
+        var text = Ui.Stack(10, new Icon("library-big", 46), Ui.Text(T("All games"), "group"), Ui.Text(T("{0} games", count), "quiet"));
+        foreach (var c in text.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
+        ((Control)text.Children[1]).Margin = default;
+        text.VerticalAlignment = VerticalAlignment.Center;
+        var b = Ui.Button(text, () => (Host.Top as Frame)?.Show(Frame.Library), "solid", "large");
+        b.Width = CoverWidth; b.Height = CoverHeight; b.CornerRadius = new(20); b.HorizontalContentAlignment = HorizontalAlignment.Center;
+        b.GotFocus += (_, _) => Glide(b);
+        return b;
     }
 
-    void Focused(int shelf, Control cover, Game g)
-    {
-        foreach (var s in _shelves) s.Caption.Text = "";
-        if (shelf > 0) _shelves[shelf].Caption.Text = g.Title;
-        _shelf = shelf;
-        Describe(g);
-        _selected();
-        ShowBehind();
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (shelf >= _shelves.Count) return;
-            var s = _shelves[shelf];
-            // One cover stays visible on the left, so it is clear that there is a way back.
-            s.Strip.To(cover.Bounds.X - 56 - CoverWidth - 18);
-            _page.To(shelf == 0 ? 0 : s.Whole.Bounds.Y - 90);
-            Descended?.Invoke(shelf == 0 ? 0 : 1);
-        }, DispatcherPriority.Loaded);
-    }
+    void Glide(Control cover) => Dispatcher.UIThread.Post(() => _strip.To(cover.Bounds.X - 60 - CoverWidth * .62), DispatcherPriority.Loaded); // part of the previous cover stays visible
 
-    /// <summary>Back returns to the first shelf from further down.</summary>
-    public void Rise() { if (_shelf > 0 && _shelves.Count > 0) _shelves[0].Covers.Children[0].Focus(NavigationMethod.Directional); }
+    void Focused(Control cover, Game g) { Describe(g); _selected(); ShowBehind(); Glide(cover); }
+
+    /// <summary>Back returns to the first cover.</summary>
+    public void Rise() { if (_covers.Children.Count > 0) _covers.Children[0].Focus(NavigationMethod.Directional); }
 
     void Describe(Game g)
     {
         _current = g;
         _title.Text = g.Title;
-        _title.FontSize = g.Title.Length > 34 ? 46 : g.Title.Length > 18 ? 56 : 68; _title.LineHeight = _title.FontSize * 1.1;
-        _about.Text = g.Description; _about.IsVisible = g.Description is { Length: > 0 };
-        _facts.Children.Clear();
-        foreach (var (icon, text) in Facts(_state, g)) _facts.Children.Add(Chip(icon, text));
+        _title.FontSize = g.Title.Length > 34 ? 42 : g.Title.Length > 20 ? 50 : 62; _title.LineHeight = _title.FontSize * 1.08;
+        _line.Text = g.Description ?? ""; _line.IsVisible = g.Description is { Length: > 0 }; _line.MaxWidth = 820; _line.HorizontalAlignment = HorizontalAlignment.Left;
+        _stats.Show(_state, g);
     }
 
-    public static IEnumerable<(string Icon, string Text)> Facts(LauncherState state, Game g)
-    {
-        if (LauncherState.State(g) is { Length: > 0 } s) yield return ("download", s);
-        if (g.Record.Favorite) yield return ("star", T("Favourite"));
-        yield return ("store", state.StoreName(g.Preferred.StoreId));
-        if (LauncherState.Played(g) is { Length: > 0 } p) yield return ("hourglass", p);
-        yield return ("clock", LauncherState.Last(g, DateTimeOffset.Now));
-    }
     public static Border Chip(string icon, string text)
     {
         var t = Ui.Text(text, "small"); t.VerticalAlignment = VerticalAlignment.Center;
@@ -155,7 +127,7 @@ public sealed class HomeScreen : Screen
     public override bool OnNav(Nav nav)
     {
         if (_current is null) return false;
-        if (nav == Nav.Details) { Host.Push(new GameScreen(_state, _current)); return true; }
+        if (nav == Nav.Details || nav == Nav.Down && _covers.Children.Any(c => c.IsFocused && c.Tag is Game)) { Sounds.Play(Cue.Open); Host.Push(new GameScreen(_state, _current)); return true; }
         if (nav == Nav.Favorite) { _state.ToggleFavorite(_current); return true; }
         return false;
     }
@@ -163,14 +135,15 @@ public sealed class HomeScreen : Screen
     public static Button CoverButton(LauncherState state, Game g, double w, double h, Action click)
     {
         var lamp = Sky.Current.Lamp;
-        var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = new(17), Margin = new(-6), BoxShadow = new(new BoxShadow { Blur = 34, Spread = 2, Color = Color.FromArgb(0x80, lamp.R, lamp.G, lamp.B) }) };
+        var radius = w > 180 ? 20 : 12;
+        var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = new(radius + 5), Margin = new(-6), BoxShadow = new(new BoxShadow { Blur = 34, Spread = 2, Color = Color.FromArgb(0x80, lamp.R, lamp.G, lamp.B) }) };
         halo.Classes.Add("halo");
-        var panel = new Panel { Width = w, Children = { halo, new Cover(g, state.Art, w, h) } };
-        if (g.Record.Favorite) panel.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new(16), Background = new SolidColorBrush(Color.Parse("#B3000008")), Margin = new(8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = new Icon("star", 17) { Foreground = Ui.Brush("Signal"), HorizontalAlignment = HorizontalAlignment.Center } });
+        var panel = new Panel { Width = w, Children = { halo, new Cover(g, state.Art, w, h) { CornerRadius = new(radius) } } };
+        if (g.Record.Favorite) panel.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new(16), Background = new SolidColorBrush(Color.Parse("#B3000008")), Margin = new(10), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = new Icon("star", 17) { Foreground = Ui.Brush("Signal"), HorizontalAlignment = HorizontalAlignment.Center } });
         if (LauncherState.State(g) is { Length: > 0 } s)
         {
             var progress = g.Preferred.DownloadProgress is { } p ? new Border { Height = 5, CornerRadius = new(3), Background = new SolidColorBrush(Color.Parse("#40FFFFFF")), Child = new Border { Background = Ui.Brush("Signal"), CornerRadius = new(3), HorizontalAlignment = HorizontalAlignment.Left, Width = (w - 32) * p } } : null;
-            panel.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#CC000008")), CornerRadius = new(10), Margin = new(6), Padding = new(10, 7), VerticalAlignment = VerticalAlignment.Top, Child = Ui.Stack(6, Ui.Text(progress is null ? s : T("Downloading"), "small"), progress), MaxWidth = w - 12 });
+            panel.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse("#CC000008")), CornerRadius = new(radius - 4), Margin = new(6), Padding = new(10, 7), VerticalAlignment = VerticalAlignment.Top, Child = Ui.Stack(6, Ui.Text(progress is null || w > 180 ? s : T("Downloading"), "small"), progress), MaxWidth = w - 12 });
         }
         var b = Ui.Button(panel, click, "cover");
         Avalonia.Automation.AutomationProperties.SetName(b, g.Title);

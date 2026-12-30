@@ -41,7 +41,9 @@ public sealed class StoreTests : IDisposable
         _d.Write("games2/steamapps/appmanifest_620.acf", """ "AppState" { "appid" "620" "name" "Portal 2" "StateFlags" "1026" "installdir" "Portal 2" "BytesToDownload" "200" "BytesDownloaded" "50" } """);
         _d.Write("steam/appcache/librarycache/620/abcdef/library_600x900.jpg", "x");
         _d.Write("steam/userdata/1/config/localconfig.vdf", """ "UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" { "620" { "LastPlayed" "1700000000" "Playtime" "90" } } } } } } """);
+        _d.Write("steam/userdata/1/config/librarycache/achievement_progress.json", """{"nVersion":2,"mapCache":[[620,{"appid":620,"unlocked":12,"total":51,"percentage":23.5}],[1,{"unlocked":0,"total":0}]]}""");
         var games = Find(new SteamStore());
+        Assert.Equal(new AchievementCount(12, 51), games.Single(g => g.GameId == "620").Achievements);
         Assert.Equal(["Half \"Quoted\" Game", "Portal 2"], games.Select(g => g.Title).Order());
         var portal = games.Single(g => g.GameId == "620");
         Assert.Equal((InstallState.Downloading, 0.25), (portal.State, portal.DownloadProgress));

@@ -33,16 +33,17 @@ public sealed class Cover : Border
 }
 
 /// <summary>Decodes art off the interface thread at the size it is shown, and keeps a bounded number in memory.</summary>
-public sealed class ArtLoader(string cacheFolder, Func<bool> downloadsAllowed, Action<string> log)
+public sealed class ArtLoader(HttpClient http, string cacheFolder, Func<bool> downloadsAllowed, Action<string> log)
 {
     const int Limit = 160;
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 12 << 20 };
     readonly SemaphoreSlim _slots = new(3);
     readonly Dictionary<string, Bitmap> _cache = [];
     readonly Queue<string> _order = new();
 
     public Task<Bitmap?> CoverAsync(Game g, int width) => LoadAsync(g.CoverPath, g.CoverUrl, width);
     public Task<Bitmap?> BackgroundAsync(Game g, int width) => LoadAsync(g.BackgroundPath, g.BackgroundUrl, width);
+
+    public Task<Bitmap?> PictureAsync(string url, int width) => LoadAsync(null, url, width);
 
     /// <summary>The strongest colour in a game's art, for its Play button.</summary>
     public async Task<Color> AccentAsync(Game g)
@@ -95,7 +96,7 @@ public sealed class ArtLoader(string cacheFolder, Func<bool> downloadsAllowed, A
         var file = Path.Combine(cacheFolder, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(url)))[..32]);
         if (File.Exists(file)) return file;
         if (!downloadsAllowed()) return null;
-        var bytes = await Http.GetByteArrayAsync(uri);
+        var bytes = await http.GetByteArrayAsync(uri);
         Directory.CreateDirectory(cacheFolder);
         await File.WriteAllBytesAsync(file + ".tmp", bytes);
         File.Move(file + ".tmp", file, true);

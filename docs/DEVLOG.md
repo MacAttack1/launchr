@@ -34,3 +34,12 @@
 - Added a fallback "Install Vela" icon and an installation log, for when the answers are skipped or installation fails.
 - Found while testing that under Wine, and fixed: failing to turn off password expiry reported the whole installation as failed.
 - The builder refuses a source ISO that already has setup answers, such as one it made earlier.
+
+## 2026-12-30, version 0.2.0
+- Renamed Vela to Nightglass. Setup undoes an installed Vela with Vela's own ledger, then moves its library and settings.
+- New interface. The layout follows ideas common to console launchers, Orbit in particular: large covers over full-screen art,
+  Down for more, a side rail in the library, all areas on one screen. Drawings, code and artwork are our own.
+- First start setup, stores page (through winget), five languages, news, pictures, player numbers, sounds, updater.
+- Found by interface tests, and fixed: Down at the end of a settings group jumped to the rail; opening a group could leave the
+  focus behind; joined icon paths were drawn in the wrong place.
+- The updater notices when a restart did not install an update, instead of waiting for ever.

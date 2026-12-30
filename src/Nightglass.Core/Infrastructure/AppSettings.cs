@@ -19,6 +19,7 @@ public sealed class AppSettings
     public int SetupStep { get; set; }
     /// <summary>The version whose changes were last shown.</summary>
     public string? SeenVersion { get; set; }
+    public bool Sounds { get; set; } = true;
     public bool DownloadArtwork { get; set; } = true;
     public static AppSettings Load(string path) => JsonStore.Load(path, () => new AppSettings());
 }

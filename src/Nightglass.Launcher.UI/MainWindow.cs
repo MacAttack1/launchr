@@ -40,8 +40,10 @@ public sealed class MainWindow : Window
         _host.Push(_frame);
         if (!services.Settings.SetupDone) _host.Push(new SetupScreen(_state, services.Settings.SetupStep));
         // Pages opened from Home, such as Wi-Fi, need a calm background.
-        _host.Changed += () => { if (_host.Top is { IsDialog: false } and not (Frame or SetupScreen or GameScreen)) _state.ShowBehind(null, View.Sky); };
+        _host.Changed += () => { if (_host.Top is { IsDialog: false } and not (Frame or SetupScreen or GameScreen or LaunchScreen or ArticleScreen)) _state.ShowBehind(null, View.Sky); };
         Opened += (_, _) => SayUpdated();
+        Sounds.On = services.Settings.Sounds;
+        _state.Launching += g => { Sounds.Play(Cue.Open); _host.Push(new LaunchScreen(_state, g)); };
         _state.Relabelled += () => { var page = _frame.Page; _frame = NewFrame(page); _host.ReplaceBottom(_frame); };
         Content = new Panel { Children = { _backdrop, _host } };
         if (!Motion.Still) Opened += (_, _) => Greet();
@@ -52,7 +54,7 @@ public sealed class MainWindow : Window
     }
 
     readonly bool _alwaysStill;
-    Frame NewFrame(int page = 0) => new(_state, page, d => _backdrop.LensStrength = d > 0 ? .16 : 1);
+    Frame NewFrame(int page = 0) => new(_state, page);
     public LauncherState State => _state;
     public ScreenHost Host => _host;
     public QuickMenuWindow Quick => _quick;
@@ -68,6 +70,7 @@ public sealed class MainWindow : Window
     {
         if (_quick.IsVisible) _quick.Host.Navigate(nav);
         else if (nav == Nav.Menu && _host.Top is not TextDialog) _quick.Toggle();
+        else if (nav == Nav.Areas) { if (_host.Top is Frame) _host.Push(new AreasScreen(_state, _frame.Page, _frame.Show)); else if (_host.Top is AreasScreen) _host.Pop(); }
         else _host.Navigate(nav);
     }
 
@@ -137,7 +140,7 @@ public sealed class MainWindow : Window
 /// <summary>Pages, clock, button hints and messages around the main screens.</summary>
 public sealed class Frame : Screen
 {
-    public const int Home = 0, Library = 1, Stores = 2, Settings = 3;
+    public const int Home = 0, Library = 1, News = 2, Stores = 3, Settings = 4;
     readonly LauncherState _state;
     readonly Panel _body = new();
     readonly StackPanel _tabs = Ui.Line(2), _status = Ui.Line(18), _hints = Ui.Line(26);
@@ -145,6 +148,7 @@ public sealed class Frame : Screen
     readonly Border _noticeBox;
     readonly HomeScreen _home;
     readonly LibraryScreen _library;
+    readonly NewsScreen _news;
     readonly StoresScreen _stores;
     readonly SettingsScreen _settings;
     readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(10) };
@@ -152,13 +156,12 @@ public sealed class Frame : Screen
     int _index;
     public int Page => _index;
 
-    public Frame(LauncherState state, int page, Action<double> descended)
+    public Frame(LauncherState state, int page)
     {
         (_state, _index) = (state, page);
         _home = new(state, UpdateHints);
-        _home.Descended += descended;
-        _library = new(state); _stores = new(state); _settings = new(state);
-        string[] names = [T("Home"), T("Library"), T("Stores"), T("Settings")];
+        _library = new(state); _news = new(state); _stores = new(state); _settings = new(state);
+        string[] names = [T("Home"), T("Library"), T("News"), T("Stores"), T("Settings")];
         for (var i = 0; i < names.Length; i++) { var index = i; _tabs.Children.Add(Ui.Button(names[i], () => Show(index), "tab")); }
         var pill = Ui.Glass(_tabs, 4); pill.CornerRadius = new(27);
         var left = Ui.Line(20, new Mark(38), pill);
@@ -187,10 +190,10 @@ public sealed class Frame : Screen
         Dispatcher.UIThread.Post(() => { if (Host.Top == this && !SpatialFocus.Targets(this).Any(b => b.IsFocused)) SpatialFocus.Targets(Current).FirstOrDefault()?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Background);
     });
 
-    Screen Current => _index switch { Home => _home, Library => _library, Stores => _stores, _ => _settings };
+    Screen Current => _index switch { Home => _home, Library => _library, News => _news, Stores => _stores, _ => _settings };
     public override void OnShown()
     {
-        foreach (var s in new Screen[] { _home, _library, _stores, _settings }) s.Host = Host;
+        foreach (var s in new Screen[] { _home, _library, _news, _stores, _settings }) s.Host = Host;
         if (_body.Children.Count == 0) Show(_index); else Behind();
     }
     void Behind() { if (_index == Home) _home.ShowBehind(); else _state.ShowBehind(null, View.Sky); }
@@ -205,7 +208,7 @@ public sealed class Frame : Screen
         if (_index == Home) _home.Rebuild();
         Behind();
         UpdateHints();
-        Dispatcher.UIThread.Post(() => { if (Host.Top == this) (SpatialFocus.Targets(Current).FirstOrDefault(b => b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(Current).FirstOrDefault() ?? SpatialFocus.Targets(this).FirstOrDefault())?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() => { if (Host.Top == this) (SpatialFocus.Targets(Current).FirstOrDefault(b => b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(Current).FirstOrDefault() ?? (Button)_tabs.Children[_index]).Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);
     }
     public void ShowUpdates() { _settings.Host = Host; _settings.OpenUpdates(); Show(Settings); }
 
@@ -229,7 +232,7 @@ public sealed class Frame : Screen
     void UpdateHints()
     {
         _hints.Children.Clear();
-        foreach (var (button, text) in (_body.Children.Count == 0 ? [] : Current.Hints).Append(("LB RB", T("Switch page")))) _hints.Children.Add(Ui.Hint(button, text));
+        foreach (var (button, text) in (_body.Children.Count == 0 ? [] : Current.Hints).Append(("LB RB", T("Switch page, hold for all")))) _hints.Children.Add(Ui.Hint(button, text));
     }
 
     async void ShowNotice(string text)

@@ -33,8 +33,9 @@ arrows, Enter, Esc, F2 for options, F3 for favourite, Page Up and Page Down for 
    - `taskkill /f /im Nightglass.Session.exe` in Gaming Mode: Explorer within 30 seconds, and the next start is the normal desktop.
    - Rename `Nightglass.Launcher.exe` and restart: the desktop.
    - Hold Shift during sign-in: the desktop.
-5. **Undo.** `Nightglass.Setup.exe uninstall`, restart: normal Windows. `status` shows no active changes.
-6. **Real device.** Controller, each extra button in Settings, Wi-Fi password by controller, brightness, volume, sleep and wake,
+5. **First start.** Setup asks for language, internet, colours, stores, button and power. Install one store, sign in, install a game: it appears on Home.
+6. **Undo.** `Nightglass.Setup.exe uninstall`, restart: normal Windows. `status` shows no active changes.
+7. **Real device.** Controller, each extra button in Settings, Wi-Fi password by controller, brightness, volume, sleep and wake,
    one game per store, the quick menu over a borderless and a fullscreen game.
 
 Send back `%LOCALAPPDATA%\Nightglass\logs` and `C:\ProgramData\Nightglass\logs` with whatever failed.

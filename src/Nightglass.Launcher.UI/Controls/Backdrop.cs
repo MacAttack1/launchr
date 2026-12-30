@@ -9,11 +9,11 @@ using Avalonia.Threading;
 using Nightglass.Core.Library;
 namespace Nightglass.Launcher.UI.Controls;
 
-public enum View { Sky, Glass, Full }
+public enum View { Sky, Glass, Home, Full }
 
 /// <summary>
-/// What lies behind every screen. A night glass is a ship's telescope for the dark, so on Home the chosen game is seen
-/// through a large lens while its colours fill the room around it. Details show the same picture edge to edge.
+/// What lies behind every screen. A night glass is a ship's telescope for the dark, so setup and an empty Home look
+/// through a large lens. A chosen game fills the whole screen with its own picture.
 /// </summary>
 public sealed class Backdrop : Panel
 {
@@ -44,12 +44,9 @@ public sealed class Backdrop : Panel
     {
         var d = Sky.Current.Deep;
         Color A(byte a) => Color.FromArgb(a, d.R, d.G, d.B);
-        _shadeFoot.Background = Gradient(0, 1, 0, 0, (A(255), 0), (A(225), .26), (A(110), .55), (A(150), 1));
+        _shadeFoot.Background = Gradient(0, 1, 0, 0, (A(255), 0), (A(200), .22), (A(60), .55), (A(20), .8), (A(150), 1));
         _shadeSide.Background = Gradient(0, 0, 1, 0, (A(245), 0), (A(215), .38), (A(40), .78), (A(0), 1));
     }
-
-    /// <summary>The lens draws back while the shelves below Home are in view.</summary>
-    public double LensStrength { set => _lens.Opacity = _view == View.Glass && _key is not null ? value : 0; }
 
     protected override Size ArrangeOverride(Size s)
     {
@@ -72,10 +69,10 @@ public sealed class Backdrop : Panel
         var soft = await art.BackgroundAsync(game, 12) ?? await art.CoverAsync(game, 8) ?? NightScene.Get(game.Key, 10, 6);
         if (turn != _turn) return;
         Replace(_room, soft, .62);
-        Replace(_full, view == View.Full ? picture : null, .92);
+        Replace(_full, view is View.Full or View.Home ? picture : null, .96);
         _lens.Picture = picture;
         _lens.Opacity = view == View.Glass ? 1 : 0;
-        _shadeSide.Opacity = view == View.Full ? 1 : 0;
+        _shadeSide.Opacity = view == View.Full ? 1 : view == View.Home ? .55 : 0;
     }
 
     static void Replace(Panel layer, Bitmap? next, double opacity)
@@ -88,7 +85,10 @@ public sealed class Backdrop : Panel
             layer.Children.Add(image);
             if (!Motion.Still)
             {
-                image.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(320) }];
+                // A slow drift that ends by itself, so a resting screen costs no power.
+                image.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("scale(1)");
+                Dispatcher.UIThread.Post(() => image.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("scale(1.07)"), DispatcherPriority.Loaded);
+                image.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(320) }, new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromSeconds(14), Easing = new Avalonia.Animation.Easings.SineEaseOut() }];
                 Dispatcher.UIThread.Post(() => image.Opacity = opacity, DispatcherPriority.Loaded);
             }
         }

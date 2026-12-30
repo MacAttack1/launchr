@@ -2,9 +2,11 @@
 
 A console-style gaming system built on Windows 11. The device starts straight into a controller-first launcher, a
 button opens a quick menu over games, and a full Windows desktop is one press away without a restart.
-"Nightglass" is a working name. No trademark search has been done.
 
-**Status: 0.1, first build. It has not run on real Windows 11 yet.** Use a virtual machine or a spare device.
+![Home](docs/images/home.png)
+
+**Status: 0.2, early.** 0.1.3 was installed from its ISO in Hyper-V. Real handhelds, controllers and games are untested, so use
+a virtual machine or a spare device.
 See [Known limits](docs/KNOWN-LIMITS.md) before installing.
 
 ## Make the installer ISO
@@ -31,6 +33,17 @@ Setup still asks for the edition and the disk. **Installing Windows on a disk er
 
 In an administrator terminal: `app\Nightglass.Setup.exe plan` lists every change, `install` makes them after you confirm,
 and `uninstall` puts the old values back.
+
+## Updates
+
+The background service looks for a new release every 12 hours, checks the download against its published checksum and
+installs it at the next restart. Settings, Updates has the switch and a "Check now" button.
+`Nightglass.Setup.exe rollback` as administrator goes back one version.
+
+**While this repository is private, devices cannot see its releases** and say that no updates are published. The source is
+one line, `Repository` in `src/Nightglass.Core/Infrastructure/Product.cs`. Never put an access token in the app.
+
+To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.2.1`.
 
 ## Getting out
 

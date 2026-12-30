@@ -24,7 +24,7 @@ Winlogon
        ├─ Nightglass.Launcher.exe    interface and quick menu (JSON lines over a pipe only this user can open)
        ├─ explorer.exe         Desktop Mode only
        └─ games
-Nightglass.Service.exe          LocalSystem watchdog. Accepts no commands
+Nightglass.Service.exe          LocalSystem watchdog and updater
 Nightglass.Setup.exe            install, uninstall, plan, status
 ```
 
@@ -41,7 +41,7 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 | Windows Shell Integration | `Nightglass.Platform.Windows/ExplorerShell.cs` |
 | Recovery and Diagnostics | `BootGuard`, `CrashPolicy`, `WatchdogPolicy`, `Nightglass.Service`, logs |
 | Background Service Manager | Startup program choice only. See TODO |
-| Update Manager | Not built. See TODO |
+| Update Manager | `Nightglass.Core/Updates`, run by `Nightglass.Service` |
 
 ## Four layers against being locked out
 
@@ -60,7 +60,8 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
   arrives when you press one, instead of relying on a list of devices.
 - **Performance profiles use documented processor power settings**, with the originals saved. No services are disabled and no
   security feature is weakened, so there is little to break. Vendor power limits (TDP) and fans are not touched.
-- **The watchdog takes no commands**, so a LocalSystem service adds no way in.
+- **The service takes no commands**, so it adds no way in. The launcher can only leave two empty files: "no automatic updates"
+  and "check now". What to download is fixed in the program, and the checksum must match.
 - **Unattended setup leaves licence, edition and disk to you.** It answers only the questions after that.
   It uses first-sign-in commands because Windows [ignores SetupComplete.cmd](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup?view=windows-11) with a manufacturer's product key, which handhelds have.
 - **The answers go to `sources\$OEM$\$$\Panther\unattend.xml`, not the root of the disc.** Setup does not carry a file from the

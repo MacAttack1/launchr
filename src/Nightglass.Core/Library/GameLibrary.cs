@@ -41,6 +41,9 @@ public sealed record Game(string Key, string Title, IReadOnlyList<StoreGame> Sou
     public string? BackgroundPath => First(s => s.BackgroundPath);
     public string? CoverUrl => First(s => s.CoverUrl);
     public string? BackgroundUrl => First(s => s.BackgroundUrl);
+    public AchievementCount? Achievements => First(s => s.Achievements);
+    /// <summary>The number that Steam's public pages know this game by, when Steam is one of its stores.</summary>
+    public string? SteamId => Sources.FirstOrDefault(s => s.StoreId == "steam")?.GameId;
     public string? Description => First(s => s.Description);
     public DateTimeOffset? LastPlayed => Sources.Select(s => s.LastPlayed).Append(Record.LastPlayed).Max();
     /// <summary>Store totals already include sessions Nightglass tracked, so the larger number is used, never the sum.</summary>
