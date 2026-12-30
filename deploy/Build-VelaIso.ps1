@@ -9,6 +9,9 @@
   .\Build-VelaIso.ps1 -WindowsIso D:\Win11.iso -OutputIso D:\Vela.iso
 .EXAMPLE
   .\Build-VelaIso.ps1 -WindowsIso D:\Win11.iso -OutputIso D:\Vela.iso -DriverFolder D:\Drivers
+  .\Build-VelaIso.ps1 -CheckIso D:\Vela.iso
+  Checks that an ISO has a working UEFI boot entry. Changes nothing and needs no administrator rights.
+.NOTES
   D:\Drivers can hold one subfolder per device. Windows Setup picks the drivers that match.
 #>
 [CmdletBinding()]
@@ -17,6 +20,7 @@ param(
     [string]$OutputIso,
     [string]$AppFolder,
     [string]$DriverFolder,
+    [string]$CheckIso,
     [string]$UserName = 'Player',
     [string]$Region,
     [string]$Keyboard,
@@ -115,6 +119,38 @@ function Assert-AppFolder([string]$Folder) {
     }
 }
 
+# Follows the same trail as the firmware: boot record, boot catalogue, UEFI entry, boot image. Returns the problem, or nothing.
+function Get-IsoBootProblem([string]$Path, [string]$ExpectedBootImage) {
+    $file = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+    try {
+        function Read-At([long]$Offset, [int]$Count) {
+            $buffer = New-Object byte[] $Count
+            [void]$file.Seek($Offset, 'Begin')
+            $got = 0
+            while ($got -lt $Count) { $n = $file.Read($buffer, $got, $Count - $got); if ($n -le 0) { break }; $got += $n }
+            , $buffer
+        }
+        $record = Read-At (17 * 2048) 2048
+        if ([Text.Encoding]::ASCII.GetString($record, 0, 30) -notmatch 'CD001.*EL TORITO') { return 'It has no boot record.' }
+        $catalog = Read-At ([long][BitConverter]::ToUInt32($record, 71) * 2048) 2048
+        if ($catalog[0] -ne 1 -or $catalog[30] -ne 0x55 -or $catalog[31] -ne 0xAA) { return 'Its boot catalogue is damaged.' }
+        $platform = $catalog[1]
+        $entry = -1
+        if ($platform -eq 0xEF) { $entry = 32 }
+        for ($i = 64; $entry -lt 0 -and $i -lt 2016 -and $catalog[$i] -in 0x90, 0x91; $i += 32 * (1 + [BitConverter]::ToUInt16($catalog, $i + 2))) { if ($catalog[$i + 1] -eq 0xEF) { $entry = $i + 32 } }
+        if ($entry -lt 0) { return 'It has no UEFI boot entry.' }
+        if ($catalog[$entry] -ne 0x88) { return 'Its UEFI boot entry is switched off.' }
+        $start = [long][BitConverter]::ToUInt32($catalog, $entry + 8) * 2048
+        $sector = Read-At $start 512
+        if ($sector[510] -ne 0x55 -or $sector[511] -ne 0xAA) { return 'Its UEFI boot image is damaged.' }
+        if ($ExpectedBootImage) {
+            $expected = [IO.File]::ReadAllBytes($ExpectedBootImage)
+            if ([BitConverter]::ToString((Read-At $start $expected.Length)) -ne [BitConverter]::ToString($expected)) { return 'Its UEFI boot image differs from the one in Windows.' }
+        }
+    }
+    finally { $file.Dispose() }
+}
+
 function Write-BootableIso([string]$Folder, [string]$Path) {
     $boot = Join-Path $Folder 'efi\microsoft\boot\efisys.bin'
     if (-not (Test-Path -LiteralPath $boot)) { throw 'The Windows ISO has no UEFI boot image.' }
@@ -151,6 +187,7 @@ public static class VelaIsoWriter {
         $options.AssignBootImage($stream)
         $options.PlatformId = 0xEF; $options.Emulation = 0; $options.Manufacturer = 'Microsoft'
         $image.FileSystemsToCreate = 4      # UDF, because install.wim is larger than 4 GB
+        $image.UDFRevision = 0x102
         $image.FreeMediaBlocks = 0          # no disc size limit
         $image.VolumeName = 'VELA'
         $image.BootImageOptions = $options
@@ -195,7 +232,11 @@ function Invoke-VelaIsoBuild {
         Add-VelaToMedia -Media $media -AppFolder $AppFolder -Unattend $unattend -DriverFolder $DriverFolder
 
         Write-Host 'Writing the new ISO. This takes a few minutes'
-        try { Write-BootableIso $media $OutputIso } catch { Remove-Item -LiteralPath $OutputIso -ErrorAction SilentlyContinue; throw }
+        try {
+            Write-BootableIso $media $OutputIso
+            $problem = Get-IsoBootProblem $OutputIso ([IO.Path]::Combine($media, 'efi', 'microsoft', 'boot', 'efisys.bin'))
+            if ($problem) { throw "The new ISO would not start. $problem Install the Windows ADK Deployment Tools and run this again." }
+        } catch { Remove-Item -LiteralPath $OutputIso -ErrorAction SilentlyContinue; throw }
         Write-Host "Done: $OutputIso ($([Math]::Round((Get-Item -LiteralPath $OutputIso).Length / 1GB, 1)) GB)"
         Write-Host 'Try it in a virtual machine first. The ISO contains Windows, so keep it for your own devices.'
     }
@@ -207,4 +248,11 @@ function Invoke-VelaIsoBuild {
 }
 
 # Dot-sourcing loads the functions for tests without running a build.
-if ($MyInvocation.InvocationName -ne '.') { Invoke-VelaIsoBuild }
+if ($MyInvocation.InvocationName -ne '.') {
+    if ($CheckIso) {
+        $problem = Get-IsoBootProblem (Resolve-Path -LiteralPath $CheckIso).ProviderPath
+        if ($problem) { Write-Host "This ISO will not start on a UEFI PC. $problem"; exit 1 }
+        Write-Host 'The UEFI boot entry of this ISO is good.'
+    }
+    else { Invoke-VelaIsoBuild }
+}

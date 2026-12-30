@@ -54,6 +54,13 @@ public class SetupTests
         Assert.False(w.Observe(2, false, false, t.AddSeconds(201)));
     }
 
+    [Fact] public void Blank_screen_and_basic_adapters_are_recognised()
+    {
+        Assert.True(BlankScreen.IsBlank([0, 0xFF000000])); Assert.False(BlankScreen.IsBlank([0, 0x332B0C])); Assert.False(BlankScreen.IsBlank([]));
+        Assert.True(BlankScreen.NeedsBasicDrawing(["VirtualBox Graphics Adapter (WDDM)"])); Assert.True(BlankScreen.NeedsBasicDrawing(["Microsoft Basic Display Adapter"]));
+        Assert.False(BlankScreen.NeedsBasicDrawing(["AMD Radeon(TM) Graphics"])); Assert.False(BlankScreen.NeedsBasicDrawing(["Microsoft Basic Display Adapter", "NVIDIA GeForce RTX 4070"])); Assert.False(BlankScreen.NeedsBasicDrawing([]));
+    }
+
     [Fact] public void Every_profile_covers_every_managed_setting()
     {
         foreach (var p in Enum.GetValues<PerformanceProfile>()) Assert.Equal(PerformanceProfiles.Managed.Order(), PerformanceProfiles.For(p).Select(s => s.Setting).Order());

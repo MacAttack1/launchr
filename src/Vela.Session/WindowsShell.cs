@@ -10,6 +10,7 @@ sealed class WindowsShell(ExplorerShell explorer, string launcherPath, Action<st
     Process? _launcher;
     bool _stopping;
     int _crashes;
+    bool _basicDrawing;
 
     /// <summary>Raised when the launcher ends without being told to.</summary>
     public event Action? LauncherExited;
@@ -27,14 +28,19 @@ sealed class WindowsShell(ExplorerShell explorer, string launcherPath, Action<st
             if (_launcher is { HasExited: false }) return;
             _stopping = false;
             // Two crashes in a row can mean a broken graphics driver, so the next try draws without the GPU.
-            if (_crashes >= 2) log("Starting the launcher without GPU drawing");
-            var process = new Process { StartInfo = new(launcherPath, _crashes >= 2 ? "--software" : "") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(launcherPath) }, EnableRaisingEvents = true };
+            if (_basicDrawing || _crashes >= 2) log("Starting the launcher without GPU drawing");
+            var process = new Process { StartInfo = new(launcherPath, _basicDrawing || _crashes >= 2 ? "--software" : "") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(launcherPath) }, EnableRaisingEvents = true };
             process.Exited += (_, _) =>
             {
                 bool expected;
                 lock (_gate) expected = _stopping || process != _launcher;
                 log($"Launcher ended with code {process.ExitCode}");
                 if (expected) return;
+                if (process.ExitCode == BlankScreen.ExitCode && !_basicDrawing)
+                {
+                    _basicDrawing = true;
+                    try { EnsureLauncher(); return; } catch (Exception e) { log($"Restart failed: {e.Message}"); }
+                }
                 Interlocked.Increment(ref _crashes);
                 LauncherExited?.Invoke();
             };

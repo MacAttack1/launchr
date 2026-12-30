@@ -57,6 +57,9 @@ try {
     # The mounted disc has a drive letter only on Windows, so point the media checks at the folder.
     $realMedia = ${function:Assert-WindowsMedia}
     function Assert-WindowsMedia([string]$Root) { if ($Root -ne 'E:\') { throw "root was $Root" }; & $realMedia "$temp/disc" }
+    $realProblem = ${function:Get-IsoBootProblem}
+    function Get-IsoBootProblem($Path, $Expected) { $state.Problem }
+    $state.Problem = $null
     $WindowsIso = "$temp/win.iso"; $AppFolder = "$temp/app"; $DriverFolder = ''; $WorkFolder = "$temp/work"; $TimeZone = 'UTC'
     function Build($name) { $script:OutputIso = "$temp/out/$name.iso"; Invoke-VelaIsoBuild *> $null }
     function Clean { -not (Get-ChildItem "$temp/work" -ErrorAction SilentlyContinue) }
@@ -69,7 +72,18 @@ try {
     Check 'x64 as text is accepted' { $state.Arch = 'x64'; Build d; $true }
     Check 'ARM ISO is refused' { $state.Arch = 12; $t = Throws { Build e } '64-bit x86'; $state.Arch = 9; $t -and (Clean) }
     Check 'tampered setup.exe is refused' { $state.Signature = 'HashMismatch'; $t = Throws { Build f } 'not signed by Microsoft'; $state.Signature = 'NotSigned'; Build g; $state.Signature = 'Valid'; $t }
-    Check 'a failed write leaves no broken ISO behind' { $state.WriteFails = $true; $t = Throws { Build h } 'disc writer failed'; $t -and -not (Test-Path "$temp/out/h.iso") -and (Clean) }
+    Check 'a failed write leaves no broken ISO behind' { $state.WriteFails = $true; $t = Throws { Build h } 'disc writer failed'; $state.WriteFails = $false; $t -and -not (Test-Path "$temp/out/h.iso") -and (Clean) }
+    Check 'an ISO that would not start is refused and removed' { $state.Problem = 'It has no boot record.'; $t = Throws { Build i } 'would not start'; $state.Problem = $null; $t -and -not (Test-Path "$temp/out/i.iso") }
+    if (Get-Command xorriso -ErrorAction SilentlyContinue) {
+        $tree = New-Item -ItemType Directory "$temp/tree"; $efi = New-Object byte[] 1474560; $efi[0] = 0xEB; $efi[510] = 0x55; $efi[511] = 0xAA; $efi[900000] = 7
+        [IO.File]::WriteAllBytes("$tree/efi.bin", $efi); [IO.File]::WriteAllBytes("$tree/bios.bin", $efi[0..4095]); [IO.File]::WriteAllBytes("$temp/other.bin", (New-Object byte[] 1474560))
+        function Iso($name, $options) { & xorriso -as mkisofs -quiet -o "$temp/$name" @options "$tree" 2>$null; "$temp/$name" }
+        Check 'UEFI-only disc is good' { -not (& $realProblem (Iso 1.iso ('-e', 'efi.bin', '-no-emul-boot')) "$tree/efi.bin") }
+        Check 'BIOS and UEFI disc, like the original Windows ISO, is good' { -not (& $realProblem (Iso 2.iso ('-b', 'bios.bin', '-no-emul-boot', '-eltorito-alt-boot', '-e', 'efi.bin', '-no-emul-boot')) "$tree/efi.bin") }
+        Check 'BIOS-only disc is reported' { (& $realProblem (Iso 3.iso ('-b', 'bios.bin', '-no-emul-boot'))) -match 'no UEFI' }
+        Check 'disc without boot data is reported' { (& $realProblem (Iso 4.iso @())) -match 'no boot record' }
+        Check 'wrong boot image is reported' { (& $realProblem "$temp/1.iso" "$temp/other.bin") -match 'differs' }
+    }
     Check 'OneDrive paths are recognised' { $env:OneDrive = "$temp/One"; (Test-InOneDrive "$temp/One/x.iso") -and -not (Test-InOneDrive "$temp/OneMore/x.iso") }
 }
 finally { Remove-Item $temp -Recurse -Force }

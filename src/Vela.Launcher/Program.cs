@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Vela.Contracts;
 using Vela.Core.Infrastructure;
 using Vela.Core.Library;
+using Vela.Core.Modes;
 using Vela.Core.Stores;
 using Vela.Launcher.UI;
 using Vela.Platform.Windows;
@@ -20,15 +21,18 @@ static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => log.Error("Launcher crashed", e.ExceptionObject as Exception);
         try
         {
-            return AppBuilder.Configure(() => new LauncherApp(paths, log)).UseWin32().UseSkia()
-                .With(new Win32PlatformOptions { RenderingMode = args.Contains("--software") ? [Win32RenderingMode.Software] : [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software] })
+            var adapters = Screen.Adapters();
+            var software = args.Contains("--software") || BlankScreen.NeedsBasicDrawing(adapters);
+            log.Info($"Display adapters: {string.Join(", ", adapters)}. Drawing {(software ? "without" : "with")} the GPU");
+            return AppBuilder.Configure(() => new LauncherApp(paths, log, software)).UseWin32().UseSkia()
+                .With(new Win32PlatformOptions { RenderingMode = software ? [Win32RenderingMode.Software] : [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software] })
                 .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
         }
         catch (Exception e) { log.Error("Launcher failed", e); return 1; }
     }
 }
 
-sealed class LauncherApp(VelaPaths paths, Log log) : VelaApp
+sealed class LauncherApp(VelaPaths paths, Log log, bool software) : VelaApp
 {
     public override void OnFrameworkInitializationCompleted()
     {
@@ -40,7 +44,12 @@ sealed class LauncherApp(VelaPaths paths, Log log) : VelaApp
         var window = new MainWindow(services);
         window.Opened += async (_, _) =>
         {
-            // Being here means the interface is really on screen, which is what the session host waits for.
+            // The session host waits for this. Report ready only once something is really on the screen.
+            if (await StaysBlankAsync())
+            {
+                log.Error("The screen is black although the launcher is running");
+                if (!software) { Environment.Exit(BlankScreen.ExitCode); return; }
+            }
             await link.ConnectAsync();
             await window.State.RefreshAsync();
             if (settings.Profile is { } profile) await Task.Run(() => services.System.ApplyProfile(profile));
@@ -51,6 +60,16 @@ sealed class LauncherApp(VelaPaths paths, Log log) : VelaApp
         // One failing control must not take the whole shell down. Crash recovery is for what this cannot catch.
         Dispatcher.UIThread.UnhandledException += (_, e) => { log.Error("Interface error", e.Exception); e.Handled = true; window.State.Tell("Something went wrong. Vela saved the details in its log."); };
         base.OnFrameworkInitializationCompleted();
+    }
+
+    static async Task<bool> StaysBlankAsync()
+    {
+        for (var i = 0; i < 8; i++) // up to 4 seconds, normally done at the first look
+        {
+            await Task.Delay(500);
+            if (!BlankScreen.IsBlank(Screen.Sample())) return false;
+        }
+        return true;
     }
 
     static void StartController(MainWindow window)

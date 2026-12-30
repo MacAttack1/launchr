@@ -13,6 +13,11 @@ Use VirtualBox 7 or later, or Hyper-V. Take a snapshot after each part.
    Do not press a key at later restarts, or Setup starts over.
 5. The right Ctrl key releases the mouse and keyboard. Send Ctrl+Alt+Del from the Input, Keyboard menu.
 
+**Black screen in VirtualBox**
+- Before Windows Setup: run `Build-VelaIso.ps1 -CheckIso C:\Vela.iso` on the PC. If it reports a good boot entry, look at the
+  virtual machine: graphics controller VBoxSVGA, 128 MB video memory, 3D acceleration off, and press a key right after starting.
+- After installing: send Ctrl+Alt+Del. If Windows answers, open Task Manager, Run new task, `explorer`, and collect the logs.
+
 **Hyper-V:** generation 2 machine, TPM on, 2 processors, 8 GB memory, 80 GB disk.
 
 Keep the ISO attached until Vela has started once, because Setup may copy Vela from it after the first restart.

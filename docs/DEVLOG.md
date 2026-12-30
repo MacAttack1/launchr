@@ -17,3 +17,10 @@
 - The builder now copies the ISO first when Windows cannot mount it in place, waits for the drive letter, leaves an ISO you
   mounted yourself alone, warns when the output is inside OneDrive, and does not reject a setup.exe without an embedded signature.
 - Added a test of the whole build flow with stand-ins for the Windows-only steps.
+
+## 2026-12-30, version 0.1.2
+- Reported: black screen in VirtualBox, stage not known yet. The same black launcher had appeared under Wine with GPU drawing.
+- The launcher now looks at the real screen before it reports ready. If everything is black it restarts once without the GPU.
+  Confirmed under Wine, where GPU drawing is black. Not confirmed in VirtualBox.
+- Virtual machines and PCs without a graphics driver use drawing without the GPU from the start.
+- The builder reads the finished ISO's UEFI boot entry back and refuses a disc that would not start. `-CheckIso` does this for any ISO.
