@@ -236,6 +236,7 @@ public class UiTests
         FocusOn(w, "epic"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Shot(w, "setup-4-stores");
         _installer.Then = () => _epic.Present = true;
         FocusText(w, "Install 1 store"); Nav(w, Nightglass.Launcher.UI.Nav.Accept);
+        await Until(() => Shows(w, "Done. Open each store once")); // the library is read again in the background first
         Assert.Equal(["epic"], _installer.Asked); Shot(w, "setup-4-installed");
         FocusOn(w, "epic"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); // now it opens, to sign in
         Assert.Equal("store:epic", Assert.IsType<LaunchGameRequest>(_link.Sent.Last()).GameKey);
