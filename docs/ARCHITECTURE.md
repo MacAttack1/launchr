@@ -25,7 +25,8 @@ Winlogon
        ├─ explorer.exe         Desktop Mode only
        └─ games
 Nightglass.Service.exe          LocalSystem watchdog, updater, frame times
-  └─ PresentMon.exe          only while the performance overlay is on
+  ├─ PresentMon.exe          only while the performance overlay is on
+  └─ Nightglass.Sensors.exe  the same; apart, so that a fault in a graphics driver cannot stop the watchdog
 Nightglass.Setup.exe            install, uninstall, plan, status
 ```
 
@@ -40,7 +41,7 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 | Operating Mode Manager | `Nightglass.Core/Modes`, `Nightglass.Session` |
 | Hardware Input Manager | `Nightglass.Core/Input`, `Nightglass.Platform.Windows/InputSources.cs` |
 | Performance Manager | `Nightglass.Core/Performance`, `Nightglass.Platform.Windows/Power.cs` |
-| Performance overlay | `Nightglass.Launcher.UI/Overlay.cs`, `Hud.cs` and `Frames.cs` in `Nightglass.Core/Performance`, `Nightglass.Service/FrameServer.cs`, `Counters.cs` in `Nightglass.Platform.Windows` |
+| Performance overlay | `Nightglass.Launcher.UI/Overlay.cs`, `Hud.cs` and `Frames.cs` in `Nightglass.Core/Performance`, `Nightglass.Service/FrameServer.cs`, `Nightglass.Sensors`, `Counters.cs` in `Nightglass.Platform.Windows` |
 | Themes | `Nightglass.Core/Themes`, see [THEMES](THEMES.md) |
 | Windows Shell Integration | `Nightglass.Platform.Windows/ExplorerShell.cs` |
 | Recovery and Diagnostics | `BootGuard`, `CrashPolicy`, `WatchdogPolicy`, `Nightglass.Service`, logs |

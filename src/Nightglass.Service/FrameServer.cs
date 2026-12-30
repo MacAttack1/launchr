@@ -17,7 +17,9 @@ sealed class FrameServer
     readonly Log log;
     readonly FrameCollector _frames = new();
     readonly object _gate = new();
-    readonly Helper _monitor, _sensors;
+    readonly Helper[] _monitors; readonly Helper _sensors;
+    int _way; long _switched;
+    Helper Monitor => _monitors[_way];
     int _listeners;
     PresentMonReader _reader = new();
     volatile string? _reading;
@@ -25,10 +27,12 @@ sealed class FrameServer
     public FrameServer(Log log)
     {
         this.log = log;
-        // The display is tracked too: without it, PresentMon sees no games that draw with Vulkan or OpenGL. With the older set of
-        // measurements each frame is reported at once, also when it never reaches the screen.
-        _monitor = new(log, "PresentMon.exe", "--output_stdout --no_console_stats --v1_metrics --no_track_gpu --no_track_input --session_name NightglassFrames --stop_existing_session --exclude dwm.exe",
+        // PresentMon can count in two ways, and neither sees everything. Counting what programs hand to DirectX works on every device, but
+        // misses Vulkan and OpenGL. Following each frame to the screen sees those too, but counts nothing where no real screen or graphics
+        // card is, such as in a virtual machine. So the second way is tried when the first finds nothing in the game.
+        Helper Way(string extra) => new(log, "PresentMon.exe", "--output_stdout --no_console_stats --no_track_gpu --no_track_input " + extra + " --session_name NightglassFrames --stop_existing_session --exclude dwm.exe",
             line => { if (line.StartsWith("Application,", StringComparison.OrdinalIgnoreCase)) _reader = new(); if (_reader.Read(line) is { } f) _frames.Add(f); }, StopSession);
+        _monitors = [Way("--no_track_display"), Way("--v1_metrics")];
         _sensors = new(log, "Nightglass.Sensors.exe", "", line => { if (SensorReading.Read(line) is not null) _reading = line; }, () => _reading = null);
     }
 
@@ -69,7 +73,7 @@ sealed class FrameServer
         try
         {
             await using var _ = pipe;
-            var (wanted, turn) = (0, 0);
+            var (wanted, turn, tried, seen, last) = (0, 0, 0, Environment.TickCount64, 0);
             var asking = Task.Run(async () =>
             {
                 var one = new byte[1]; var line = new System.Text.StringBuilder();
@@ -88,10 +92,14 @@ sealed class FrameServer
             while (!over.IsCancellationRequested)
             {
                 string? problem;
-                lock (_gate) { _monitor.Ensure(); _sensors.Ensure(); problem = _monitor.Problem; }
+                lock (_gate) { Monitor.Ensure(); _sensors.Ensure(); problem = Monitor.Problem; }
                 await Task.Delay(500, over.Token);
                 var pid = Volatile.Read(ref wanted);
-                var answer = problem is not null ? "!" + problem + "\n" : FrameProtocol.Answer(pid, pid == 0 ? [] : _frames.Take(pid)) + "\n"; // also when nothing was drawn: the launcher then knows that all is well
+                var frames = pid == 0 ? [] : _frames.Take(pid);
+                var now = Environment.TickCount64;
+                if (pid != last || pid == 0 || frames.Length > 0) (last, seen, tried) = (pid, now, 0);
+                else if (now - seen > (tried < 2 ? 3000 : 15000)) { seen = now; tried++; OtherWay(pid); }
+                var answer = problem is not null ? "!" + problem + "\n" : FrameProtocol.Answer(pid, frames) + "\n"; // also when nothing was drawn: the launcher then knows that all is well
                 if (turn++ % 2 == 0 && _reading is { } reading) answer += reading + "\n";
                 await pipe.WriteAsync(System.Text.Encoding.ASCII.GetBytes(answer), over.Token);
             }
@@ -101,7 +109,17 @@ sealed class FrameServer
         finally { over.Cancel(); lock (_gate) if (--_listeners == 0) Halt(); }
     }
 
-    void Halt() { _monitor.Halt(); _sensors.Halt(); }
+    void OtherWay(int pid)
+    {
+        lock (_gate)
+        {
+            if (_listeners == 0 || Environment.TickCount64 - _switched < 2500) return;
+            Monitor.Halt(); _way ^= 1; _switched = Environment.TickCount64; Monitor.Ensure();
+        }
+        log.Info($"No frames from program {pid}, so they are counted {(_way == 1 ? "at the screen" : "at DirectX")} now");
+    }
+
+    void Halt() { foreach (var m in _monitors) m.Halt(); _sensors.Halt(); }
 
     /// <summary>A killed PresentMon leaves its listening session open in Windows, so it is closed here.</summary>
     static void StopSession()

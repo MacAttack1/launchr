@@ -96,7 +96,10 @@ public sealed class OverlayScreen : Screen
         };
         var (measured, sensors) = (_state.Measured, _state.Sensors);
         if (_driver is { } d)
+        {
+            d.IsVisible = on; // the sensors are read only while the overlay is on
             d.Value = _installing ? T("Installing") : !on ? "" : measured?.CpuCelsius is { } c ? $"{c:0} °C" : sensors is { Driver: false } ? T("Needs a driver") : T("Not reported");
+        }
         if (_items.Count == 0) return;
         var chosen = Overlay.Items(S);
         foreach (var (item, row) in _items) row.Value = !chosen.Contains(item) ? T("Off") : on && measured is { } m && Missing(item, m) ? T("Not reported") : T("On");

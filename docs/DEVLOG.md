@@ -68,3 +68,10 @@
 - Steam does not update its `appmanifest` during a download, so progress is read from `content_log.txt`.
 - MangoHud does not run on Windows. Its community port was looked at and not used: it loads into every game. See ARCHITECTURE.
 - Checked under Wine: the service's pipe and the overlay window, with a stand-in for PresentMon, which cannot work there.
+
+## 2026-12-30, version 0.4.1
+- Reported from Windows: no frame rate and no temperatures in the overlay.
+- Measured on a Windows machine at GitHub: service, pipe and PresentMon work for a DirectX program (718 frames drawn, 59.9 per second reported).
+- Found: `--no_track_display` keeps PresentMon from seeing Vulkan and OpenGL games at all, and nothing was shown over Nightglass's own
+  pages. Both changed. Which of the two it was on the reporter's device is not known.
+- Temperatures: Libre Hardware Monitor in a program of its own. The processor's sensor needs PawnIO, which is only offered.

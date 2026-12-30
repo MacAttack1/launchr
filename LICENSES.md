@@ -9,6 +9,9 @@
 | Bricolage Grotesque font | SIL Open Font License 1.1, text in `src/Nightglass.Launcher.UI/Assets` |
 | Microsoft Edge WebView2 SDK | BSD 3-Clause, text in `WebView2.txt` and `src/Nightglass.SignIn/licenses` |
 | Intel PresentMon 2.6.1 (`PresentMon.exe`, unchanged) | MIT, text in `PresentMon.txt` and `src/Nightglass.Service/licenses` |
+| LibreHardwareMonitorLib 0.9.6 (unchanged) | MPL 2.0, source: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor |
+| BlackSharp.Core, DiskInfoToolkit, RAMSPDToolkit-NDD (used by it, unchanged) | MPL 2.0, source: https://github.com/Blacktempel |
+| HidSharp, Mono.Posix, System.IO.Ports (used by it) | Apache 2.0, MIT, MIT |
 | Lucide icons | ISC, text in `src/Nightglass.Launcher.UI/Assets/licenses` |
 
 Two open source command line programs are not part of Nightglass. It downloads them from their own projects the first time
@@ -20,6 +23,9 @@ you sign in to the store they are for, checks that they are exactly the expected
 | gogdl 1.4.1 | GOG | GPL 3.0 | https://github.com/Heroic-Games-Launcher/heroic-gogdl |
 
 Neither is made or approved by Epic Games or GOG.
+
+PawnIO, the driver for the processor's temperature, is not part of Nightglass either. Only when you ask for it, Windows' package
+manager downloads it from [its own project](https://github.com/namazso/PawnIO.Setup).
 
 The performance overlay follows the presets, default colours and configuration file of [MangoHud](https://github.com/flightlessmango/MangoHud)
 (MIT). It contains no MangoHud code, and MangoHud's authors are not involved.

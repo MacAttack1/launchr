@@ -11,11 +11,13 @@
 | Windows programs start, connect, take keys, recover from being killed; setup installs and uninstalls | Wine on Linux, which is not Windows |
 | ISO builder: answer file, file placement, refusals | PowerShell on Linux |
 
-**Seen on Windows 11 build 26300 in Hyper-V:** 0.1.3 (then called Vela) installed from its ISO and opened. 0.2.0 was used on Windows too, up to signing in to Steam. With 0.3.0 a Steam game was downloaded on Windows. 0.4.0 has not been checked on Windows by its developer.
+**Seen on Windows 11 build 26300 in Hyper-V:** 0.1.3 (then called Vela) installed from its ISO and opened. 0.2.0 was used on Windows too, up to signing in to Steam. With 0.3.0 a Steam game was downloaded on Windows. 0.4.0 was used on Windows: its overlay had no frame rate and no temperatures there.
+
+**Checked by GitHub on Windows Server at every change:** the service, its pipe, and the frame rate of a DirectX 11 program. There is no graphics card in it.
 
 **Not tested at all:** starting as the real Windows shell, Explorer switching on
 Windows 11, GPU drawing, controllers, handheld buttons, Wi-Fi, Bluetooth, brightness, audio, display modes, sleep, power
-profiles, real store clients in the frame, a real download from Epic Games or GOG, the frame rate and temperatures of the overlay, the sign-in page itself (Wine has no WebView2), launching real games, anti-cheat.
+profiles, real store clients in the frame, a real download from Epic Games or GOG, the frame rate of Vulkan and OpenGL games, temperatures from real sensors, the sign-in page itself (Wine has no WebView2), launching real games, anti-cheat.
 
 ## Downloads and direct starts
 
@@ -47,10 +49,14 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
 - **It is not MangoHud itself.** MangoHud runs on Linux. A community version for Windows loads a DLL into every game, which anti-cheat
   programs can take for cheating, so Nightglass has its own overlay with MangoHud's look and reads its configuration file.
 - It is a window above the game. A game in **exclusive full screen** covers it: choose borderless or windowed full screen in the game.
-- **No processor temperature.** Windows gives it only to a kernel driver, and Nightglass installs none.
-- Graphics temperature and fan come from the graphics driver. Drivers that do not report them leave the value out, and so do many built-in graphics chips.
+- **The processor's temperature needs a driver.** Windows gives it only to a kernel driver. Nightglass brings none, and offers PawnIO on the
+  overlay's page: signed, open source, used by fan control programs. The consequence: any administrator program can use an installed driver to
+  reach deep into the hardware, and an anti-cheat program may refuse to run next to it. Remove it on the same page. Without it the overlay
+  shows the device's own sensor as SYS, if there is one that moves.
+- In a virtual machine there are no temperatures: it has no sensors.
+- Graphics temperature, power and fan come from the graphics driver, through Libre Hardware Monitor. Drivers that do not report them leave the value out, and so do many built-in graphics chips.
 - Frame rates come from Intel's PresentMon, run by Nightglass's service while the overlay is on. It counts the frames a game hands to Windows.
-- These MangoHud settings have no effect: limits (`fps_limit`), key shortcuts, logging, media player, Vulkan and Wine details, power in watts of the graphics card, per-core lists.
+- These MangoHud settings have no effect: limits (`fps_limit`), key shortcuts, logging, media player, Vulkan and Wine details, per-core lists.
 
 ## Risks
 

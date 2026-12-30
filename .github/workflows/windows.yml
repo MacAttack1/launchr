@@ -26,6 +26,17 @@ jobs:
           sc.exe start NightglassCheck
           Start-Sleep 3
           & artifacts\check\Nightglass.Windows.Check.exe; $code = $LASTEXITCODE
+          Write-Host "--- both ways to count, side by side"
+          sc.exe stop NightglassCheck | Out-Null; Start-Sleep 3
+          foreach ($way in "--no_track_display", "--v1_metrics", "--v1_metrics --no_track_display", "") {
+            $game = Start-Process artifacts\check\Nightglass.Windows.Check.exe draw -PassThru
+            $file = "$PWD\way.csv"; Remove-Item $file -ErrorAction SilentlyContinue
+            $p = Start-Process artifacts\app\PresentMon.exe "--output_file $file --no_console_stats --no_track_gpu --no_track_input $way --session_name Check --stop_existing_session --timed 6 --terminate_after_timed" -PassThru -Wait
+            $game.Kill()
+            $lines = if (Test-Path $file) { @(Get-Content $file) } else { @() }
+            Write-Host "way '$way': $($lines.Count) lines, $(@($lines -match 'Windows.Check').Count) of the program"; $lines | Select-Object -First 3
+          }
+          sc.exe start NightglassCheck | Out-Null; Start-Sleep 3
           Write-Host "--- with the temperature driver"
           & artifacts\app\Nightglass.Setup.exe sensor-driver | Out-Host; "setup: $LASTEXITCODE"
           Get-Service PawnIO -ErrorAction SilentlyContinue | Format-Table Name, Status

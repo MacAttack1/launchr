@@ -2,6 +2,13 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.4.1
+- Fixed: the overlay showed no frame rate in games that draw with Vulkan or OpenGL. It also counts Nightglass's own pages now, and shows a dash while it waits for the first frame.
+- The overlay has its own page: switch each of 18 items on or off, and put them below each other or side by side. It also says what is wrong if frames cannot be counted.
+- New in the overlay: power of graphics card and processor, and the processor's temperature. More graphics cards report temperature and fan.
+- The processor's own temperature needs the driver PawnIO. Nightglass installs it only if you ask for it on the overlay's page, and removes it there too.
+- Settings are down from eight groups to five, and nothing is in two places any more. Wi-Fi and Bluetooth have one row each, with the switch on their page.
+
 ## 0.4.0
 - Fixed: a game that Nightglass downloaded from Steam lost its artwork on Home once it was installed.
 - A download shows a loading bar on Home, on the cover and on the game page. It says whether the game is preparing, downloading or installing, with size, speed and time left.

@@ -3,6 +3,7 @@ using Nightglass.Core.Infrastructure;
 using Nightglass.Platform.Windows;
 
 // Runs on a real Windows with the service installed: draws like a game, and asks the service how fast it draws.
+if (args is ["draw"]) return Game.Run(TimeSpan.FromSeconds(60)) > 0 ? 0 : 1;
 var frames = 0; var answers = 0; double sum = 0;
 var feed = new FrameFeed(m => Console.WriteLine("feed: " + m));
 feed.Arrived += (_, t) => { answers++; frames += t.Length; sum += t.Sum(); };

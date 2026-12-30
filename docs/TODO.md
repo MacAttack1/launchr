@@ -46,5 +46,5 @@
 ## Phase 6: deployment
 - [x] ISO builder, driver folder, setup with plan and undo, documentation
 - [ ] Sign update packages, on top of the checksum check
-- [ ] Tests on GitHub's Windows machines, once there is a repository
+- [x] Tests on GitHub's Windows machines (`.github/workflows/windows.yml`)
 - [ ] ARM64
