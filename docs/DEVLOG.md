@@ -73,5 +73,7 @@
 - Reported from Windows: no frame rate and no temperatures in the overlay.
 - Measured on a Windows machine at GitHub: service, pipe and PresentMon work for a DirectX program (718 frames drawn, 59.9 per second reported).
 - Found: `--no_track_display` keeps PresentMon from seeing Vulkan and OpenGL games at all, and nothing was shown over Nightglass's own
-  pages. Both changed. Which of the two it was on the reporter's device is not known.
+  pages. Following frames to the screen sees Vulkan, but the same Windows test then counted nothing at all, because that machine has no
+  graphics card. So the service counts at DirectX first and changes over after three seconds without a frame. The cause on the
+  reporter's device is not known.
 - Temperatures: Libre Hardware Monitor in a program of its own. The processor's sensor needs PawnIO, which is only offered.
