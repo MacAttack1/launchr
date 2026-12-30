@@ -43,7 +43,7 @@ public sealed class MainWindow : Window
         if (!services.Settings.SetupDone) _host.Push(new SetupScreen(_state, services.Settings.SetupStep));
         // Pages opened from Home, such as Wi-Fi, need a calm background.
         _host.Changed += () => { if (_host.Top is not StoreScreen && _keys is { IsVisible: true }) _keys.Shut(); };
-        _host.Changed += () => { if (_host.Top is { IsDialog: false } and not (Frame or SetupScreen or GameScreen or LaunchScreen or ArticleScreen or StoreScreen)) _state.ShowBehind(null, View.Sky); };
+        _host.Changed += () => { if (_host.Top is { IsDialog: false } and not (Frame or SetupScreen or GameScreen or LaunchScreen or ArticleScreen or StoreScreen)) _state.ShowBehind(null, View.Calm); };
         Opened += (_, _) => SayUpdated();
         _keys = new(_state); _ring = new(_state);
         _state.StoreWanted += OpenStore;
@@ -227,7 +227,10 @@ public sealed class Frame : Screen
     readonly StackPanel _tabs = Ui.Line(2), _status = Ui.Line(18), _hints = Ui.Line(26);
     readonly TextBlock _notice = Ui.Text("");
     readonly Border _noticeBox;
-    readonly HomeScreen _home;
+    readonly HomePage _home;
+    readonly Core.Themes.Arrangement _layout = Sky.Current.Theme.Layout;
+    readonly StackPanel _heading = Ui.Line(14);
+    readonly StackPanel _before = Ui.Line(0), _after = Ui.Line(0);
     readonly LibraryScreen _library;
     readonly DownloadsScreen _downloads;
     readonly NewsScreen _news;
@@ -242,26 +245,85 @@ public sealed class Frame : Screen
     public Frame(LauncherState state, int page)
     {
         (_state, _index) = (state, page);
-        _home = new(state, UpdateHints);
+        _home = HomePage.Create(state, UpdateHints);
         _library = new(state); _downloads = new(state); _news = new(state); _stores = new(state); _settings = new(state);
         string[] names = [T("Home"), T("Library"), T("Downloads"), T("News"), T("Stores"), T("Settings")];
-        for (var i = 0; i < names.Length; i++) { var index = i; _tabs.Children.Add(Ui.Button(names[i], () => Show(index), "tab")); }
-        var pill = Ui.Glass(_tabs, 4); pill.CornerRadius = Sky.Round(27);
-        var left = Ui.Line(20, new Mark(38), pill);
-        var top = Ui.Split(left, _status); top.Margin = new(56, 24, 56, 14);
+        _names = names;
+        for (var i = 0; i < names.Length; i++) { var index = i; _pages.Add(Tab(index, () => Show(index))); }
+        var top = Ui.Split(Top(), _layout == Core.Themes.Arrangement.Strip ? Ui.Line(26, Ui.Line(6, _pages[Downloads], _pages[Settings]), _status) : _status); top.Margin = new(56, 24, 56, 14);
         _hints.HorizontalAlignment = HorizontalAlignment.Left; _hints.Margin = new(56, 14, 0, 22);
         _noticeBox = Ui.Glass(_notice, 0); _noticeBox.Padding = new(20, 12); _noticeBox.Background = Ui.Brush("Panel"); _noticeBox.HorizontalAlignment = HorizontalAlignment.Right; _noticeBox.VerticalAlignment = VerticalAlignment.Bottom; _noticeBox.Margin = new(0, 0, 40, 16); _noticeBox.IsVisible = false; _noticeBox.IsHitTestVisible = false; _noticeBox.MaxWidth = 620;
         _notice.TextWrapping = TextWrapping.Wrap;
         var dock = new DockPanel();
         DockPanel.SetDock(top, Dock.Top); DockPanel.SetDock(_hints, Dock.Bottom);
         dock.Children.AddRange([top, _hints, _body]);
-        Content = new Panel { Children = { dock, _noticeBox } };
+        Control whole = dock;
+        if (_layout == Core.Themes.Arrangement.Blades)
+        {
+            // The page lies between the edges of the others.
+            var g = new Grid { ColumnDefinitions = new("Auto,*,Auto") };
+            Grid.SetColumn(dock, 1); Grid.SetColumn(_after, 2);
+            g.Children.AddRange([_before, dock, _after]);
+            top.Margin = new(34, 24, 34, 14); _hints.Margin = new(34, 14, 0, 22);
+            whole = g;
+        }
+        Content = new Panel { Children = { whole, _noticeBox } };
         state.Changed += OnChanged; state.Notice += OnNotice; state.DownloadMoved += OnMoved;
         AddHandler(GotFocusEvent, (_, _) => { if (_index == Settings) UpdateHints(); }); // B leads to the rail or to Home
         _clock.Tick += (_, _) => UpdateStatus();
         AttachedToVisualTree += (_, _) => { UpdateStatus(); _clock.Start(); };
         DetachedFromVisualTree += (_, _) => _clock.Stop();
     }
+    readonly string[] _names;
+    readonly List<Button> _pages = [];
+    static readonly string[] Signs = ["house", "library-big", "download", "newspaper", "store", "settings"];
+
+    /// <summary>A word, or in some arrangements only a sign.</summary>
+    Button Tab(int index, Action go)
+    {
+        var sign = _layout == Core.Themes.Arrangement.Mosaic || _layout == Core.Themes.Arrangement.Strip && index is Downloads or Settings;
+        var b = Ui.Button(sign ? new Icon(Signs[index], 25) : index == Home && _layout == Core.Themes.Arrangement.Strip ? T("Games") : _names[index], go, "tab");
+        if (sign) { b.Width = b.Height = 48; b.Padding = default; b.CornerRadius = new(24); b.HorizontalContentAlignment = HorizontalAlignment.Center; }
+        else if (_layout == Core.Themes.Arrangement.Strip) { b.FontSize = 24; b.Padding = new(14, 0); b.Classes.Add("word"); }
+        Avalonia.Automation.AutomationProperties.SetName(b, _names[index]);
+        return b;
+    }
+
+    /// <summary>What stands at the top besides the clock.</summary>
+    Control Top()
+    {
+        switch (_layout)
+        {
+            case Core.Themes.Arrangement.Strip:
+                // Words at the left, the two signs next to the clock.
+                _tabs.Children.AddRange([_pages[Home], _pages[Library], _pages[News], _pages[Stores]]);
+                _tabs.Margin = new(-10, 0, 0, 0);
+                return _tabs;
+            case Core.Themes.Arrangement.Mosaic:
+                _tabs.Children.AddRange(_pages); _tabs.Spacing = 10;
+                return Ui.Line(22, new Mark(38), _tabs);
+            case Core.Themes.Arrangement.Nightglass:
+                _tabs.Children.AddRange(_pages);
+                var pill = Ui.Glass(_tabs, 4); pill.CornerRadius = Sky.Round(27);
+                return Ui.Line(20, new Mark(38), pill);
+            default:
+                _heading.MinHeight = 44;
+                return _heading;
+        }
+    }
+
+    void WriteHeading()
+    {
+        _heading.Children.Clear();
+        var text = _index != Home ? _names[_index] : _layout == Core.Themes.Arrangement.Blades ? T("Games") : _layout is Core.Themes.Arrangement.Blocks or Core.Themes.Arrangement.Cross ? DateTime.Now.ToString("d") : "";
+        if (_index != Home) _heading.Children.Add(new Icon(Signs[_index], 30));
+        var t = Ui.Text(text, "strong"); t.FontSize = _index == Home && _layout != Core.Themes.Arrangement.Blades ? 21 : 29; t.VerticalAlignment = VerticalAlignment.Center;
+        _heading.Children.Add(t);
+        if (_layout != Core.Themes.Arrangement.Blades) return;
+        _before.Children.Clear(); _after.Children.Clear();
+        for (var i = 0; i < _names.Length; i++) if (i != _index) { var index = i; (i < _index ? _before : _after).Children.Add(new Blade(i == Home ? T("Games") : _names[i], i < _index, () => Show(index))); }
+    }
+
     /// <summary>Stops listening, for a frame that a new one replaces.</summary>
     public void Retire() { _state.Changed -= OnChanged; _state.Notice -= OnNotice; _state.DownloadMoved -= OnMoved; _downloads.Retire(); }
     void OnMoved() { if (_progress is not null && _state.S.Downloads.Active is { } a) _progress.Text = Percent(a); }
@@ -272,7 +334,7 @@ public sealed class Frame : Screen
     {
         _home.Rebuild(); _library.Rebuild(); _downloads.Rebuild(); UpdateHints(); UpdateStatus();
         // Rebuilding can remove the focused control. A controller user must never be left without focus.
-        Dispatcher.UIThread.Post(() => { if (Host.Top == this && !SpatialFocus.Targets(this).Any(b => b.IsFocused)) SpatialFocus.Targets(Current).FirstOrDefault()?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() => { if (Host.Top == this && !SpatialFocus.Targets(this).Any(b => b.IsFocused)) (SpatialFocus.Targets(Current).FirstOrDefault(b => b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(Current).FirstOrDefault())?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Background);
     });
 
     Screen Current => _index switch { Home => _home, Library => _library, Downloads => _downloads, News => _news, Stores => _stores, _ => _settings };
@@ -281,28 +343,39 @@ public sealed class Frame : Screen
         foreach (var s in new Screen[] { _home, _library, _downloads, _news, _stores, _settings }) s.Host = Host;
         if (_body.Children.Count == 0) Show(_index); else Behind();
     }
-    void Behind() { if (_index == Home) _home.ShowBehind(); else _state.ShowBehind(null, View.Sky); }
+    void Behind() { if (_index == Home) _home.ShowBehind(); else _state.ShowBehind(null, _index == Settings && _layout == Core.Themes.Arrangement.Blocks ? View.Sky : View.Calm); }
 
     public void Show(int index)
     {
-        _index = Math.Clamp(index, 0, _tabs.Children.Count - 1);
+        _index = Math.Clamp(index, 0, _names.Length - 1);
         _body.Children.Clear();
         _body.Children.Add(Current);
         Current.OnShown();
-        for (var i = 0; i < _tabs.Children.Count; i++) _tabs.Children[i].Classes.Set("current", i == _index);
+        for (var i = 0; i < _names.Length; i++) _pages[i].Classes.Set("current", i == _index);
+        WriteHeading();
         if (_index == Home) _home.Rebuild();
         Behind();
         UpdateHints();
-        Dispatcher.UIThread.Post(() => { if (Host.Top == this) (SpatialFocus.Targets(Current).FirstOrDefault(b => b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(Current).FirstOrDefault() ?? (Button)_tabs.Children[_index]).Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() => { if (Host.Top == this) (SpatialFocus.Targets(Current).FirstOrDefault(b => b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(Current).FirstOrDefault() ?? _pages[_index]).Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);
     }
     public void ShowUpdates() { _settings.Host = Host; _settings.OpenUpdates(); Show(Settings); }
 
     public override bool OnNav(Nav nav)
     {
-        var count = _tabs.Children.Count;
-        if (nav is Nav.PreviousTab or Nav.NextTab) { Show((_index + (nav == Nav.NextTab ? 1 : count - 1)) % count); return true; }
+        var count = _names.Length;
+        if (nav is Nav.PreviousTab or Nav.NextTab) 
+        {
+            // In the order in which they are seen.
+            int[] order = _layout == Core.Themes.Arrangement.Strip ? [Home, Library, News, Stores, Downloads, Settings] : [.. Enumerable.Range(0, count)];
+            Show(order[(Array.IndexOf(order, _index) + (nav == Nav.NextTab ? 1 : count - 1)) % count]); return true;
+        }
         if (nav == Nav.Back) { if (_index == Settings && _settings.Back()) return true; if (_index != Home) Show(Home); else _home.Rise(); return true; }
-        return Current.OnNav(nav);
+        if (_layout != Core.Themes.Arrangement.Blades || nav is not (Nav.Left or Nav.Right or Nav.Up or Nav.Down)) return Current.OnNav(nav);
+        // Where nothing more lies in that direction, the next page slides in.
+        if (Current.OnNav(nav)) return true;
+        if (nav is Nav.Left or Nav.Right && SpatialFocus.Targets(Current).FirstOrDefault(b => b.IsFocused) is ValueRow { Adjust: not null }) return false;
+        if (!SpatialFocus.Move(Current, nav) && (nav == Nav.Left ? _index - 1 : nav == Nav.Right ? _index + 1 : -1) is var to && to >= 0 && to < count) Show(to);
+        return true;
     }
 
     void UpdateStatus()

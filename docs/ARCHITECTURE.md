@@ -42,7 +42,7 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 | Hardware Input Manager | `Nightglass.Core/Input`, `Nightglass.Platform.Windows/InputSources.cs` |
 | Performance Manager | `Nightglass.Core/Performance`, `Nightglass.Platform.Windows/Power.cs` |
 | Performance overlay | `Nightglass.Launcher.UI/Overlay.cs`, `Hud.cs` and `Frames.cs` in `Nightglass.Core/Performance`, `Nightglass.Service/FrameServer.cs`, `Nightglass.Sensors`, `Counters.cs` in `Nightglass.Platform.Windows` |
-| Themes | `Nightglass.Core/Themes`, see [THEMES](THEMES.md) |
+| Themes | `Nightglass.Core/Themes`, one Home per layout in `Nightglass.Launcher.UI/Screens/Homes`, glass blocks in `Controls/Glass3D.cs`, see [THEMES](THEMES.md) |
 | Windows Shell Integration | `Nightglass.Platform.Windows/ExplorerShell.cs` |
 | Recovery and Diagnostics | `BootGuard`, `CrashPolicy`, `WatchdogPolicy`, `Nightglass.Service`, logs |
 | Background Service Manager | Startup program choice only. See TODO |

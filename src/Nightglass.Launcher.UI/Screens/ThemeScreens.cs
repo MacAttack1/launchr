@@ -165,7 +165,12 @@ public sealed class ThemeEditor : Screen
         _preview.Source = Scenery.Preview(shown);
         _frame.CornerRadius = Sky.Round(18);
     }
-    static string Say(Scene s) => s switch { Scene.Stars => T("Stars"), Scene.Waves => T("Waves"), Scene.Silk => T("Silk ribbon"), Scene.Drift => T("Drifting light"), Scene.Towers => T("Towers in mist"), Scene.Core => T("Glowing core"), Scene.Blades => T("Great arcs"), Scene.Tiles => T("Soft squares"), _ => T("Plain") };
+    static string Say(Scene s) => s switch { Scene.Stars => T("Stars"), Scene.Waves => T("Waves"), Scene.Silk => T("Silk ribbon"), Scene.Drift => T("Drifting light"), Scene.Towers => T("Towers in mist"), Scene.Core => T("Glowing core"), Scene.Blades => T("Great arcs"), Scene.Tiles => T("Soft squares"), Scene.Rods => T("Glass clock"), _ => T("Plain") };
+    static string Say(Arrangement a) => a switch
+    {
+        Arrangement.Strip => T("Small row at the top") + " (PS5)", Arrangement.Shelf => T("Shelf with functions above") + " (PS4)", Arrangement.Cross => T("Cross of categories") + " (PS3)", Arrangement.Blocks => T("Glass blocks that turn") + " (PS2)",
+        Arrangement.Mosaic => T("Tiles of two sizes") + " (Xbox Series)", Arrangement.Blades => T("Pages that slide") + " (Xbox 360)", Arrangement.Orb => T("Menu around a ball") + " (Xbox)", _ => "Nightglass"
+    };
     static string Say(Lettering f) => f switch { Lettering.Plain => T("Plain"), Lettering.Technical => T("Technical"), _ => "Nightglass" };
 
     void Build()
@@ -183,6 +188,7 @@ public sealed class ThemeEditor : Screen
         Colour("text", T("Letters"), _now.Text, c => _now with { Text = c });
         Colour("quiet", T("Less important letters"), _now.Quiet, c => _now with { Quiet = c });
         Title(T("Shapes and background"));
+        Row("layout", "layers", T("Layout"), Say(_now.Layout), () => Host.Push(new PickerDialog(T("Layout"), Enum.GetValues<Arrangement>().Select(a => (Say(a), a == _now.Layout, (Action)(() => Set(_now with { Layout = a })))))));
         Row("scene", "moon", T("Background drawing"), Say(_now.Scene), () => Host.Push(new PickerDialog(T("Background drawing"), Enum.GetValues<Scene>().Select(s => (Say(s), s == _now.Scene, (Action)(() => Set(_now with { Scene = s })))))));
         var picture = _picture ?? _now.Picture;
         Row("picture", "image", T("Own picture"), picture is null or "" ? T("None") : _picture is null ? T("Yes") : Path.GetFileName(picture), PickPicture);

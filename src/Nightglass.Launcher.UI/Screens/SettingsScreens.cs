@@ -17,12 +17,14 @@ public sealed class SettingsScreen : Screen
     readonly ScrollViewer _panel = new();
     int _group { get => _state.SettingsGroup; set => _state.SettingsGroup = value; }
     public SettingsScreen(LauncherState state) => _state = state;
-    public override IReadOnlyList<(string, string)> Hints => [("A", T("Select")), ("B", _panel.IsKeyboardFocusWithin ? T("Back") : T("Home"))];
+    public override IReadOnlyList<(string, string)> Hints => [("A", T("Select")), ("B", _deep || _panel.IsKeyboardFocusWithin ? T("Back") : T("Home"))];
 
     (string Icon, string Name, Func<Control?[]> Rows)[] Groups => [
         ("palette", T("Appearance"), Appearance), ("monitor", T("Sound and screen"), SoundAndScreen), ("wifi", T("Connections"), Connections), ("gamepad-2", T("Games"), Games), ("info", T("System"), System)];
 
-    public override void OnShown() { if (Content is null) Build(); }
+    /// <summary>The groups by name, for a menu that lists them itself.</summary>
+    public static (string Icon, string Name)[] Names() => [.. new SettingsScreen(null!).Groups.Select(g => (g.Icon, g.Name))];
+    public override void OnShown() { if (Content is null) { if (Sky.Current.Theme.Layout == Core.Themes.Arrangement.Blocks) BuildRing(); else Build(); } }
 
     void Build()
     {
@@ -34,7 +36,7 @@ public sealed class SettingsScreen : Screen
             b.GotFocus += (_, _) => { if (_group != index) Open(index); };
             _rail.Children.Add(b);
         }
-        var rail = Ui.Glass(_rail, 10); rail.VerticalAlignment = VerticalAlignment.Top;
+        var rail = Ui.Glass(_rail, 10); if (Sky.Current.Theme.Layout is Core.Themes.Arrangement.Cross or Core.Themes.Arrangement.Shelf or Core.Themes.Arrangement.Strip or Core.Themes.Arrangement.Orb) rail.Classes.Clear(); rail.VerticalAlignment = VerticalAlignment.Top;
         var g = new Grid { ColumnDefinitions = new("290,*"), ColumnSpacing = 36, Margin = new(46, 8, 56, 0) };
         Grid.SetColumn(_panel, 1);
         g.Children.AddRange([rail, _panel]);
@@ -46,6 +48,7 @@ public sealed class SettingsScreen : Screen
     void Open(int index)
     {
         _group = index;
+        if (_ring is not null) { Turn(rows: true, _row); return; }
         for (var i = 0; i < _rail.Children.Count; i++) _rail.Children[i].Classes.Set("chosen", i == index);
         var rows = Ui.Stack(4, [Ui.Text(Groups[index].Name, "heading"), .. Groups[index].Rows()]);
         ((Control)rows.Children[0]).Margin = new(20, 0, 0, 12);
@@ -57,6 +60,7 @@ public sealed class SettingsScreen : Screen
     {
         var at = _row;
         Open(_group);
+        if (_ring is not null) return;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Host.Top is Frame or SettingsScreen && SpatialFocus.Targets(_panel).ToList() is { Count: > 0 } all) all[Math.Clamp(at, 0, all.Count - 1)].Focus(Avalonia.Input.NavigationMethod.Directional); });
     }
     int _row;
@@ -65,12 +69,59 @@ public sealed class SettingsScreen : Screen
     /// <summary>Returns to the rail first, and only then leaves the page.</summary>
     public override bool OnNav(Nav nav)
     {
+        if (_ring is { } ring)
+        {
+            if (nav is Nav.Up or Nav.Down) { Step(nav == Nav.Down ? 1 : -1); return true; }
+            ring.Wake();
+            return nav is Nav.Left or Nav.Right && _choices[ring.Chosen] is not ValueRow { Adjust: not null };
+        }
         // Up and down stay in the open group: at its end, the nearest control would be one in the rail.
         if (nav is Nav.Up or Nav.Down && _panel.IsKeyboardFocusWithin) { SpatialFocus.Move(_panel, nav); return true; }
         if (nav == Nav.Left && _panel.IsKeyboardFocusWithin && SpatialFocus.Targets(_panel).FirstOrDefault(b => b.IsFocused) is not ValueRow { Adjust: not null }) { return Back(); }
         return false;
     }
-    public bool Back() { if (!_panel.IsKeyboardFocusWithin) return false; _rail.Children[_group].Focus(Avalonia.Input.NavigationMethod.Directional); return true; }
+    public bool Back() { if (_ring is not null) { if (!_deep) return false; Turn(rows: false, _group); return true; } if (!_panel.IsKeyboardFocusWithin) return false; _rail.Children[_group].Focus(Avalonia.Input.NavigationMethod.Directional); return true; }
+
+    // As a ring of glass blocks: first one block for each group, then one for each setting in it.
+    BlockRing? _ring;
+    bool _deep;
+    readonly List<Button> _choices = [];
+    readonly Panel _words = new() { Width = 440, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBlock _where = Ui.Text("", "group"), _near = Ui.Text("", "quiet", "small");
+    void BuildRing()
+    {
+        _ring = new() { Width = 600, Height = 560, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new(120, 0, 0, 0) };
+        _where.Foreground = Ui.Brush("Signal"); _where.FontSize = 27; _where.Margin = new(0, 0, 0, 12);
+        var signs = Ui.Stack(2, new Icon("arrow-up", 20), new Icon("arrow-down", 20)); signs.Opacity = .7; signs.VerticalAlignment = VerticalAlignment.Center;
+        _near.Margin = new(0, 14, 0, 0);
+        var side = Ui.Stack(0, _where, Ui.Line(20, _words, signs), _near); side.HorizontalAlignment = HorizontalAlignment.Left; side.VerticalAlignment = VerticalAlignment.Center; side.Margin = new(752, 0, 0, 0);
+        var both = new Panel { Children = { _ring, side } };
+        both.SizeChanged += (_, e) => { var x = e.NewSize.Width * .36 - 341; _ring.Margin = new(x, 0, 0, 0); side.Margin = new(x + 632, 0, 0, 0); }; // over the clock in the background
+        Content = both;
+        Turn(rows: false, _group);
+    }
+    void Turn(bool rows, int at)
+    {
+        _deep = rows;
+        _choices.Clear();
+        if (rows) _choices.AddRange(Groups[_group].Rows().OfType<Button>());
+        else for (var i = 0; i < Groups.Length; i++) { var index = i; _choices.Add(Ui.Button(Ui.IconText(Groups[i].Icon, Groups[i].Name), () => { _row = 0; Open(index); })); }
+        _words.Children.Clear();
+        foreach (var b in _choices) { b.Classes.Add("bare"); b.Classes.Add("words"); foreach (var i in Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(b).OfType<Icon>()) i.IsVisible = false; /* the block shows it */ b.HorizontalAlignment = HorizontalAlignment.Stretch; _words.Children.Add(b); }
+        _where.Text = rows ? Groups[_group].Name : T("System settings");
+        at = Math.Clamp(at, 0, _choices.Count - 1);
+        _ring!.Show(_choices.Select(b => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(b).OfType<Icon>().FirstOrDefault()?.Sign ?? "settings"), at);
+        Show(at);
+    }
+    void Step(int by) { _ring!.Turn(by); Show(_ring.Chosen); }
+    void Show(int at)
+    {
+        if (_deep) _row = at; else _group = at;
+        for (var i = 0; i < _choices.Count; i++) { _choices[i].IsVisible = i == at; _choices[i].Classes.Set("chosen", i == at); }
+        _near.Text = $"{at + 1} / {_choices.Count}";
+        _words.UpdateLayout();
+        if (Host?.Top is Frame { Page: Frame.Settings } or SettingsScreen) _choices[at].Focus(Avalonia.Input.NavigationMethod.Directional);
+    }
 
     AppSettings S => _state.S.Settings;
     static string OnOff(bool on) => on ? T("On") : T("Off");

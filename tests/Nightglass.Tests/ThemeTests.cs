@@ -36,6 +36,13 @@ public sealed class ThemeTests : IDisposable
         Assert.Equal(got.Id, other.Import(file).Id); Assert.Single(other.List()); // the same theme again replaces itself
         Assert.Null(other.Save(got, "").Picture); other.Delete(got); Assert.Empty(Directory.GetFiles(_d.Folder("other")));
     }
+    [Fact] public void A_theme_file_chooses_the_layout()
+    {
+        Assert.Equal(Arrangement.Blocks, _s.Import(Pack("""{ "nightglassTheme": 1, "name": "A", "layout": "blocks", "scene": "rods" }""")).Layout);
+        Assert.Equal(Arrangement.Nightglass, _s.Import(Pack("""{ "nightglassTheme": 1, "name": "B" }""")).Layout);
+        Assert.Equal(ThemeProblem.NotATheme, Refused(Pack("""{ "nightglassTheme": 1, "name": "C", "layout": "something else" }""")));
+        Assert.Equal(7, BuiltInThemes.Consoles.Select(t => t.Layout).Distinct().Count());
+    }
     [Fact] public void Built_in_themes_are_copied_and_never_changed()
     {
         var copy = _s.Save(BuiltInThemes.Colours[0] with { Name = "Mine" }); Assert.StartsWith("my-", copy.Id);

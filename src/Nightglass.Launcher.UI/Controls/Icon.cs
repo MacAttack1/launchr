@@ -13,8 +13,12 @@ public sealed class Icon : Control
     static Icon() => AffectsRender<Icon>(ForegroundProperty);
     public IBrush? Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
 
+    public string Sign { get; }
+    public static Geometry Shape(string name) => new Icon(name)._shape;
+
     public Icon(string name, double size = 24)
     {
+        Sign = name;
         Width = Height = size;
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
         if (!Parsed.TryGetValue(name, out var g)) Parsed[name] = g = StreamGeometry.Parse(Paths[name].Replace(" m", " M0 0 m")) /* joined paths each count from the corner */;

@@ -10,7 +10,7 @@ using Nightglass.Launcher.UI.Controls;
 namespace Nightglass.Launcher.UI.Screens;
 
 /// <summary>One row of large covers over the chosen game's own picture. Down opens everything about that game.</summary>
-public sealed class HomeScreen : Screen
+public sealed class HomeScreen : HomePage
 {
     // As large as the theme's shape allows with the same height for the whole page.
     static double CoverWidth => Sky.Current.Theme.Tiles == Core.Themes.TileShape.Square ? 252 : 204;
@@ -29,7 +29,7 @@ public sealed class HomeScreen : Screen
     public override IReadOnlyList<(string, string)> Hints => _current is null ? [("A", T("Select"))] :
         [("A", _current.Installed ? T("Play") : T("Details")), ("▼", T("More")), ("Y", _current.Record.Favorite ? T("Remove favourite") : T("Add favourite")), ("Menu", T("Quick menu"))];
 
-    public HomeScreen(LauncherState state, Action selected)
+    public HomeScreen(LauncherState state, Action selected) : base(state, selected)
     {
         (_state, _selected) = (state, selected);
         _progress = new(state, _stats);
@@ -39,17 +39,16 @@ public sealed class HomeScreen : Screen
         Rebuild();
     }
 
-    public void ShowBehind() => _state.ShowBehind(_current is null || _state.SceneOnHome ? null : _current, _current is null ? View.Glass : _state.SceneOnHome ? View.Sky : View.Home);
+    public override void ShowBehind() => _state.ShowBehind(_current is null || _state.SceneOnHome ? null : _current, _current is null ? View.Glass : _state.SceneOnHome ? View.Sky : View.Home);
 
-    public void Rebuild()
+    public override void Rebuild()
     {
         var keep = _current?.Key;
         var games = _state.S.Library.Games.Where(g => !g.Record.Hidden).ToList();
         _body.Children.Clear();
         if (games.Count == 0) { _current = null; _covers = new(); _body.Children.Add(Empty()); return; }
 
-        // What is being downloaded comes first, so that it can be watched. Then what was played last, then favourites, then what still waits to be started.
-        var row = games.OrderByDescending(g => _state.Download(g)?.State == Core.Downloads.DownloadState.Running).ThenByDescending(g => g.Installed).ThenByDescending(g => _state.Download(g) is not null).ThenByDescending(g => g.LastPlayed ?? DateTimeOffset.MinValue).ThenByDescending(g => g.Record.Favorite).ThenBy(g => g.Title).Take(20).ToList();
+        var row = Games();
         (_title.Parent as Panel)?.Children.Clear();
         (_stats.Parent as Panel)?.Children.Clear();
         var head = Ui.Stack(6, _title, _line); head.Margin = new(60, 0, 56, 0); head.VerticalAlignment = VerticalAlignment.Bottom;
@@ -95,7 +94,7 @@ public sealed class HomeScreen : Screen
     void Focused(Control cover, Game g) { Describe(g); _selected(); ShowBehind(); Glide(cover); }
 
     /// <summary>Back returns to the first cover.</summary>
-    public void Rise() { if (_covers.Children.Count > 0) _covers.Children[0].Focus(NavigationMethod.Directional); }
+    public override void Rise() { if (_covers.Children.Count > 0) _covers.Children[0].Focus(NavigationMethod.Directional); }
 
     void Describe(Game g)
     {
@@ -112,22 +111,6 @@ public sealed class HomeScreen : Screen
         var t = Ui.Text(text, "small"); t.VerticalAlignment = VerticalAlignment.Center;
         var b = Ui.Glass(Ui.Line(8, new Icon(icon, 17), t), 0); b.Padding = new(13, 7); b.CornerRadius = Sky.Round(18);
         return b;
-    }
-
-    Control Empty()
-    {
-        var stores = _state.S.Stores.Where(s => s.IsPresent(_state.S.StoreHost)).ToList();
-        var buttons = Ui.Stack(10, Ui.Button(Ui.IconText("store", T("Choose your stores")), () => (Host.Top as Frame)?.Show(Frame.Stores), "solid"),
-            Ui.Button(Ui.IconText("wifi", T("Connect to Wi-Fi")), () => Host.Push(new WifiScreen(_state)), "solid"),
-            Ui.Button(Ui.IconText("monitor", T("Go to Desktop Mode")), () => _state.Send(new SwitchModeRequest(OperatingMode.Desktop)), "solid"));
-        foreach (var b in buttons.Children.OfType<Button>()) b.HorizontalContentAlignment = HorizontalAlignment.Left;
-        buttons.Width = 420; buttons.HorizontalAlignment = HorizontalAlignment.Left;
-        var p = Ui.Stack(20, Ui.Text(T("Your games will appear here"), "title"), Ui.Paragraph(stores.Count == 0
-            ? T("Add the stores you use, sign in once, and everything you install shows up in one library.")
-            : T("Install something in one of your stores and it appears here by itself."), 560), buttons);
-        ((Control)p.Children[0]).MaxWidth = 640; ((Control)p.Children[0]).HorizontalAlignment = HorizontalAlignment.Left;
-        p.Margin = new(56, 0, 56, 40); p.VerticalAlignment = VerticalAlignment.Center;
-        return p;
     }
 
     public override bool OnNav(Nav nav)

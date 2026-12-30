@@ -161,7 +161,7 @@ public class UiTests
     UpdateFiles Updates => new(Path.Combine(_dir, "shared"), Path.Combine(_dir, "protected"));
 
     readonly FakeWindows _windows = new(); readonly FakeFeed _feed = new();
-    async Task<MainWindow> OpenAsync(int w = 1280, int h = 800, bool empty = false, bool setupDone = true, string? language = "en", string sky = "Midwatch")
+    async Task<MainWindow> OpenAsync(int w = 1280, int h = 800, bool empty = false, bool setupDone = true, string? language = "en", string sky = "Midwatch", bool moving = false)
     {
         // Invented titles: these are layout samples, not a claim about any real game.
         string[] titles = ["Lanterns of Brine", "Kiln", "The Long Meridian: Definitive Edition", "Saltmarsh Rally", "Paper Leviathan", "Outpost Nine", "Tidewrack", "Gearhollow", "Moth & Marrow", "Quiet Orbit", "Umber Court", "Foxglove Station"];
@@ -172,7 +172,7 @@ public class UiTests
         }).ToArray();
         _store = new FakeStore(empty ? [] : games);
         var lib = new GameLibrary(Path.Combine(_dir, "lib.json"));
-        var window = new MainWindow(new(lib, [_store, _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, _windows, _desk, new AppPaths(_dir), new AppSettings { ReduceMotion = true, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), Queue(), _accounts ? [_account] : [], new(Path.Combine(_dir, "themes"), _ => { }), _ => { }) { Frames = _feed });
+        var window = new MainWindow(new(lib, [_store, _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, _windows, _desk, new AppPaths(_dir), new AppSettings { ReduceMotion = !moving, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), Queue(), _accounts ? [_account] : [], new(Path.Combine(_dir, "themes"), _ => { }), _ => { }) { Frames = _feed });
         window.State.ShareFolders = () => [("Downloads", Path.Combine(_dir, "down")), ("USB stick (E:)", Path.Combine(_dir, "usb"))];
         window.State.Drives = () => [new("C:\\", "Windows (C:)", 212L << 30, 931L << 30), new("D:\\", "SD card (D:)", 340L << 30, 477L << 30)];
         window.Width = w; window.Height = h;
@@ -455,6 +455,47 @@ public class UiTests
         w.Host.Push(new ThemesScreen(w.State)); Settle(); Assert.Equal(ThemesScreen.NameOf(Sky.Current.Theme), Focused(w)); Shot(w, "themes-" + id);
         Sky.Use(BuiltInThemes.Colours[0]);
     }
+    public static TheoryData<string> ConsoleThemes => [.. BuiltInThemes.Consoles.Select(t => t.Id)];
+    /// <summary>However a theme arranges the pages: every page, the first game and every setting can be reached with the stick, and B leads back.</summary>
+    [AvaloniaTheory, MemberData(nameof(ConsoleThemes))] public async Task Every_arrangement_can_be_used(string id)
+    {
+        var w = await OpenAsync(sky: id);
+        const Nav A = Nightglass.Launcher.UI.Nav.Accept, B = Nightglass.Launcher.UI.Nav.Back, U = Nightglass.Launcher.UI.Nav.Up, D = Nightglass.Launcher.UI.Nav.Down, L = Nightglass.Launcher.UI.Nav.Left, R = Nightglass.Launcher.UI.Nav.Right, Next = Nightglass.Launcher.UI.Nav.NextTab;
+        var layout = Sky.Current.Theme.Layout; var frame = (Frame)w.Host.Top!;
+        bool Has() => SpatialFocus.Targets(w).Any(b => b.IsFocused);
+        Assert.True(Has()); Shot(w, $"console-{id}-1");
+        if (layout is Arrangement.Blocks or Arrangement.Orb) { Nav(w, D, D, U, U, A); Shot(w, $"console-{id}-2"); }
+        else if (layout == Arrangement.Cross) { Nav(w, D); Shot(w, $"console-{id}-2"); Nav(w, L); Shot(w, $"console-{id}-3"); Nav(w, L, D); Shot(w, $"console-{id}-4"); Nav(w, R, R, R); Shot(w, $"console-{id}-5"); Nav(w, B, U, U, U, U); }
+        else { Nav(w, R); Shot(w, $"console-{id}-2"); Nav(w, layout == Arrangement.Blades ? D : L, D); Shot(w, $"console-{id}-3"); if (w.Host.Depth > 1) Nav(w, B); Nav(w, B, U, U); Shot(w, $"console-{id}-4"); Nav(w, B, B); }
+        Assert.True(Has());
+        w.Navigate(Nightglass.Launcher.UI.Nav.Details); Settle();
+        if (w.Host.Top is GameScreen) { Nav(w, B); Assert.IsType<Frame>(w.Host.Top); Assert.True(Has()); }
+        Nav(w, B, B);
+        var seen = new HashSet<int>();
+        for (var i = 0; i < 6; i++) { Nav(w, Next); seen.Add(frame.Page); Assert.True(Has(), $"no focus on page {frame.Page}"); if (frame.Page == Frame.Library) Shot(w, $"console-{id}-library"); if (frame.Page == Frame.Downloads) Shot(w, $"console-{id}-downloads"); }
+        Assert.Equal(6, seen.Count); Assert.Equal(Frame.Home, frame.Page);
+        frame.Show(Frame.Settings); Settle(); Shot(w, $"console-{id}-settings"); Assert.Equal("Appearance", Focused(w));
+        if (layout == Arrangement.Blocks)
+        {
+            string[] groups = ["Sound and screen", "Connections", "Games", "System", "Appearance"]; foreach (var g in groups) { Nav(w, D); Assert.Equal(g, Focused(w)); } // the ring has no end
+            Nav(w, U, U); Assert.Equal("Games", Focused(w)); Nav(w, D, D, D, A); Assert.Equal("Volume", Focused(w)); Shot(w, $"console-{id}-setting"); Nav(w, U); Assert.Equal("Interface sounds", Focused(w)); Nav(w, A); Assert.Equal("Interface sounds", Focused(w)); Assert.False(w.State.S.Settings.Sounds); Nav(w, A, B); Assert.Equal("Sound and screen", Focused(w));
+        }
+        Nav(w, B, B); Assert.Equal(Frame.Home, frame.Page); Assert.True(Has());
+        w.State.Raise(); Settle(); Assert.True(Has()); // a change in the library keeps the focus
+        Sky.Use(BuiltInThemes.Colours[0]);
+    }
+    /// <summary>The same on a wide screen with moving pictures, in a language with long words, and before there is any game.</summary>
+    [AvaloniaTheory, MemberData(nameof(ConsoleThemes))] public async Task Every_arrangement_fits_and_moves(string id)
+    {
+        const Nav A = Nightglass.Launcher.UI.Nav.Accept, D = Nightglass.Launcher.UI.Nav.Down, R = Nightglass.Launcher.UI.Nav.Right;
+        var w = await OpenAsync(1920, 1080, language: "de", sky: id, moving: true);
+        Nav(w, R, D); for (var i = 0; i < 30; i++) { await Task.Delay(20); Settle(); }
+        Shot(w, $"wide-{id}-1"); if (w.Host.Top is not Frame) Nav(w, Nightglass.Launcher.UI.Nav.Back); ((Frame)w.Host.Top!).Show(Frame.Settings); Settle(); Nav(w, D, A, D); for (var i = 0; i < 40; i++) { await Task.Delay(20); Settle(); }
+        Shot(w, $"wide-{id}-2"); Assert.Contains(SpatialFocus.Targets(w), b => b.IsFocused);
+        w.Hide(); Motion.Still = true;
+        w = await OpenAsync(empty: true, sky: id); Shot(w, $"empty-{id}"); Assert.Contains(SpatialFocus.Targets(w), b => b.IsFocused); Nav(w, D, A); Assert.Contains(SpatialFocus.Targets(w), b => b.IsFocused);
+        Sky.Use(BuiltInThemes.Colours[0]);
+    }
     async Task Begin(MainWindow w)
     {
         _store.Owned = [Mine("steam", "91", "Copper Tide"), Mine("steam", "92", "Nightjar")]; await w.State.RefreshAsync(); Settle();
@@ -473,15 +514,16 @@ public class UiTests
         FocusText(w, "Round corners"); Go(R, R); Assert.True(Sky.Current.Theme.Corners > 1);
         Directory.CreateDirectory(Path.Combine(_dir, "down")); NightScene.Get("x", 320, 200).Save(Path.Combine(_dir, "down", "Hill.png"));
         FocusText(w, "Own picture"); Go(A); FocusText(w, "Hill.png"); Go(A); Assert.NotNull(Sky.Current.Picture); Shot(w, "editor-picture");
+        FocusText(w, "Layout"); Go(A); Shot(w, "editor-layout"); FocusText(w, "Cross of categories"); Go(A); Assert.Equal(Arrangement.Cross, Sky.Current.Theme.Layout);
         Go(B); FocusText(w, "Go on with it"); Go(A); // nothing is lost by accident
         FocusText(w, "Save"); Go(A); var name = Assert.IsType<TextDialog>(w.Host.Top); foreach (var c in "Low Sun") name.OnPhysicalKey(Avalonia.Input.Key.None, c.ToString()); name.OnPhysicalKey(Avalonia.Input.Key.Enter, null); Settle(); Settle();
         Assert.IsType<ThemesScreen>(w.Host.Top); var mine = Assert.Single(w.State.S.Themes.List()); Assert.Equal((mine.Id, "Low Sun", accent), (w.State.S.Settings.Sky, mine.Name, mine.Accent)); Assert.Equal("Low Sun", Focused(w)); Shot(w, "themes-own");
         Go(X); FocusText(w, "Share as a file"); Go(A); FocusText(w, "USB stick"); Go(A); Assert.True(File.Exists(Path.Combine(_dir, "usb", "Low Sun.ngtheme")));
         Go(X); FocusText(w, "Delete"); Go(A); FocusText(w, "Delete"); Go(A); Assert.Empty(w.State.S.Themes.List()); Assert.Equal("Midwatch", Sky.Current.Theme.Id);
-        FocusText(w, "Import a theme"); Go(A); Shot(w, "import"); FocusText(w, "Low Sun"); Go(A); Assert.Equal("Low Sun", Sky.Current.Theme.Name); Assert.Equal("Low Sun", Focused(w));
+        FocusText(w, "Import a theme"); Go(A); Shot(w, "import"); FocusText(w, "Low Sun"); Go(A); Assert.Equal(("Low Sun", Arrangement.Cross), (Sky.Current.Theme.Name, Sky.Current.Theme.Layout)); Assert.Equal("Low Sun", Focused(w));
         File.WriteAllText(Path.Combine(_dir, "usb", "Bad.ngtheme"), "x"); FocusText(w, "Import a theme"); Go(A); FocusText(w, "Bad, USB"); Go(A); Assert.Single(w.State.S.Themes.List());
         FocusText(w, "Make your own"); Go(A); FocusText(w, "Games on Home"); Go(A); Assert.Equal(TileShape.Square, Sky.Current.Theme.Tiles); Go(B); FocusText(w, "Do not save"); Go(A); Assert.Equal(TileShape.Tall, Sky.Current.Theme.Tiles); // the one from before
-        Go(B); Assert.IsType<Frame>(w.Host.Top); Sky.Use(BuiltInThemes.Colours[0]);
+        Go(B); Assert.IsType<Frame>(w.Host.Top); Assert.Single(w.GetVisualDescendants().OfType<CrossHome>()); Shot(w, "own-layout"); Sky.Use(BuiltInThemes.Colours[0]);
     }
 
     [AvaloniaFact] public async Task A_download_shows_a_bar_with_what_it_does()

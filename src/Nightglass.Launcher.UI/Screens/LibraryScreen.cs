@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Nightglass.Core.Library;
 using Nightglass.Launcher.UI.Controls;
@@ -17,6 +18,7 @@ public sealed class LibraryScreen : Screen
     readonly Glide _scroll = new(horizontal: false);
     readonly TextBlock _name = Ui.Text("", "heading"), _count = Ui.Text("", "quiet");
     readonly Button _sortButton, _searchButton;
+    readonly bool _narrow = Sky.Current.Theme.Layout == Core.Themes.Arrangement.Blades;
     string _filter = "all", _search = "";
     bool _recent;
     Game? _focused;
@@ -28,14 +30,18 @@ public sealed class LibraryScreen : Screen
         _searchButton = Ui.Button("", Search, "solid");
         _sortButton = Ui.Button("", () => { _recent = !_recent; Rebuild(); }, "solid");
         _count.VerticalAlignment = VerticalAlignment.Bottom; _count.Margin = new(0, 0, 0, 5);
-        var bar = Ui.Split(Ui.Line(14, _name, _count), Ui.Line(10, Ui.Button(Ui.IconText("shuffle", T("Surprise me")), Surprise, "solid"), _searchButton, _sortButton));
+        // Between the edges of other pages there is less room.
+
+        var surprise = Ui.Button(_narrow ? new Icon("shuffle") : Ui.IconText("shuffle", T("Surprise me")), Surprise, "solid");
+        Avalonia.Automation.AutomationProperties.SetName(surprise, T("Surprise me"));
+        var bar = Ui.Split(Ui.Line(14, _name, _count), Ui.Line(10, surprise, _searchButton, _sortButton));
         bar.Margin = new(14, 0, 0, 6);
         _scroll.View.Content = _grid;
         var main = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
         main.Children.AddRange([bar, _scroll.View]);
         var rail = Ui.Glass(new ScrollViewer { Content = _rail }, 10); rail.Margin = new(0, 0, 0, 14);
-        var g = new Grid { ColumnDefinitions = new("270,*"), ColumnSpacing = 22, Margin = new(46, 8, 40, 0) };
+        var g = new Grid { ColumnDefinitions = new(_narrow ? "252,*" : "270,*"), ColumnSpacing = _narrow ? 12 : 22, Margin = _narrow ? new(26, 8, 12, 0) : new(46, 8, 40, 0) };
         Grid.SetColumn(main, 1);
         g.Children.AddRange([rail, main]);
         Content = g;
@@ -80,7 +86,10 @@ public sealed class LibraryScreen : Screen
         var games = _state.S.Library.Games;
         void Add(string filter, string icon)
         {
-            var b = Ui.Button(Ui.Split(Ui.IconText(icon, FilterName(filter)), Ui.Text($"{games.Count(g => Matches(g, filter))}", "quiet")), () => { _filter = filter; Rebuild(); _scroll.To(0); });
+            var name = Ui.Text(FilterName(filter)); name.TextTrimming = TextTrimming.CharacterEllipsis; name.TextWrapping = TextWrapping.NoWrap;
+            var sign = new Icon(icon, 22) { Margin = new(0, 0, _narrow ? 8 : 12, 0) };
+            if (_narrow) name.FontSize = 18;
+            var b = Ui.Button(Ui.Split(new DockPanel { Children = { sign, name } }, Ui.Text($"{games.Count(g => Matches(g, filter))}", "quiet")), () => { _filter = filter; Rebuild(); _scroll.To(0); });
             b.Tag = filter; b.Padding = new(14, 8); b.MinHeight = 50; b.Classes.Set("chosen", filter == _filter);
             _rail.Children.Add(b);
             if (focused == filter) Dispatcher.UIThread.Post(() => b.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);

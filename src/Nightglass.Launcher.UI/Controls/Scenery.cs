@@ -63,18 +63,64 @@ public sealed class Scenery : Control
         using (var c = made.CreateDrawingContext())
         {
             Draw(c, w, h, sky, 8);
-            var (tw, th) = theme.Tiles == TileShape.Square ? (74.0, 74.0) : (62.0, 93.0);
-            var round = 10 * theme.Corners;
-            for (var i = 0; i < 4; i++)
-            {
-                var at = new Rect(34 + i * (tw + 13), 178 - th, tw, th);
-                if (i == 0) { at = at.Inflate(6); c.DrawRectangle(null, new Pen(new SolidColorBrush(sky.Lamp), 4), at.Inflate(5), round + 5, round + 5); }
-                c.DrawRectangle(new SolidColorBrush(A(i == 0 ? Mix(sky.Raised, sky.Lamp, .35) : sky.Raised, i == 0 ? 1 : .85)), null, at, round, round);
-            }
-            c.DrawRectangle(new SolidColorBrush(sky.Ink), null, new Rect(34, 206, 150, 9), 4.5 * theme.Corners, 4.5 * theme.Corners);
-            c.DrawRectangle(new SolidColorBrush(Color.Parse(theme.Quiet)), null, new Rect(34, 223, 96, 6), 3 * theme.Corners, 3 * theme.Corners);
+            Sketch(c, w, h, sky);
         }
         return Previews[theme] = made;
+    }
+
+    /// <summary>How the first page is arranged, in a few strokes.</summary>
+    static void Sketch(DrawingContext c, double w, double h, Sky s)
+    {
+        var (theme, square) = (s.Theme, s.Theme.Tiles == TileShape.Square);
+        IBrush lamp = new SolidColorBrush(s.Lamp), ink = new SolidColorBrush(s.Ink), quiet = new SolidColorBrush(Color.Parse(theme.Quiet));
+        void Tile(double x, double y, double tw, double th, bool chosen = false, double light = .85)
+        {
+            var round = 10 * theme.Corners; var at = new Rect(x, y, tw, th);
+            if (chosen) c.DrawRectangle(null, new Pen(lamp, 4), at.Inflate(5), round + 5, round + 5);
+            c.DrawRectangle(new SolidColorBrush(A(chosen ? Mix(s.Raised, s.Lamp, .35) : s.Raised, chosen ? 1 : light)), null, at, round, round);
+        }
+        void Words(double x, double y, double wide, bool strong = true) => c.DrawRectangle(strong ? ink : quiet, null, new Rect(x, y, wide, strong ? 9 : 6), 3, 3);
+        switch (theme.Layout)
+        {
+            case Arrangement.Strip:
+                Tile(34, 30, 54, 54, true); for (var i = 0; i < 8; i++) Tile(102 + i * 44, 30, 36, 36);
+                Words(34, 150, 150); Words(34, 168, 110, false);
+                c.DrawRectangle(Brushes.White, null, new Rect(34, 190, 86, 26), 13, 13); break;
+            case Arrangement.Shelf:
+                for (var i = 0; i < 6; i++) c.DrawEllipse(new SolidColorBrush(A(s.Ink, .55)), null, new(44 + i * 26, 34), 8, 8);
+                Tile(34, 66, 104, 104, true); for (var i = 0; i < 5; i++) Tile(152 + i * 76, 66, 70, 70);
+                c.FillRectangle(lamp, new(29, 178, 114, 17)); Words(158, 182, 120); Words(34, 214, 190, false); break;
+            case Arrangement.Cross:
+                for (var i = 0; i < 6; i++) c.DrawRectangle(new SolidColorBrush(A(s.Ink, i == 2 ? 1 : .5)), null, new Rect(28 + i * 64 - (i == 2 ? 4 : 0), 66 - (i == 2 ? 4 : 0), i == 2 ? 36 : 28, i == 2 ? 36 : 28), 7, 7);
+                for (var i = 0; i < 4; i++) { Tile(152, 122 + i * 32, 25, 25, light: 1); Words(188, 126 + i * 32, i == 0 ? 150 : 100, i == 0); } break;
+            case Arrangement.Blocks:
+            {
+                var space = new Glass3D(c, new(w * .36, h * .5), h * .30);
+                for (var i = 1; i < 6; i++) space.Block(new Point3(Math.Cos(i * 1.047), Math.Sin(i * 1.047), 0), .5, p => p.TurnX(i * .5).TurnY(i * .7), Mix(s.Ink, s.Horizon, .5), 0, 0, null, default);
+                space.Block(new Point3(1.1, 0, -.3), .62, p => p.TurnY(.2), s.Lamp, .75, 1, null, default);
+                c.DrawRectangle(lamp, null, new Rect(268, 108, 96, 8), 3, 3); Words(268, 126, 132); Words(268, 144, 70, false); break;
+            }
+            case Arrangement.Mosaic:
+                for (var i = 0; i < 6; i++) c.DrawEllipse(new SolidColorBrush(A(i == 0 ? s.Lamp : s.Ink, i == 0 ? 1 : .45)), null, new(44 + i * 24, 30), 8, 8);
+                Tile(34, 96, 82, 82, true); for (var i = 0; i < 6; i++) Tile(128 + i * 60, 126, 52, 52);
+                for (var i = 0; i < 4; i++) Tile(34 + i * 96, 192, 88, 30); break;
+            case Arrangement.Blades:
+                for (var i = 0; i < 6; i++) { if (i == 0) c.DrawRectangle(lamp, null, new Rect(26, 40, 130, 20), 10, 10); else c.DrawRectangle(new SolidColorBrush(s.Raised), null, new Rect(26, 40 + i * 28, 130, 20), 10, 10); }
+                Tile(176, 40, 146, 148, light: 1); Words(190, 160, 90);
+                for (var i = 0; i < 4; i++) c.DrawGeometry(new SolidColorBrush(A(s.Raised, .95)), new Pen(new SolidColorBrush(s.Horizon), 1.5), Shape(Enumerable.Range(0, 13).Select(k => new Point(346 + i * 24 + 9 * (1 - Math.Pow(k / 6.0 - 1, 2)), h * k / 12)).Concat([new(w, h), new(w, 0)]), true)); break;
+            case Arrangement.Orb:
+                for (var i = -2; i <= 2; i++)
+                {
+                    var (x, y) = (w * .27 + Math.Sqrt(118 * 118 - i * i * 34 * 34), h * .5 + i * 34);
+                    c.DrawLine(new Pen(new SolidColorBrush(A(s.Lamp, .6)), 2), new(w * .27 + (x - w * .27) * .58, h * .5 + i * 20), new(x, y));
+                    c.DrawRectangle(i == 0 ? lamp : new SolidColorBrush(A(s.Raised, .95)), null, new Rect(x, y - 11, 150, 22), 11, 11);
+                }
+                break;
+            default:
+                var (tw, th) = square ? (74.0, 74.0) : (62.0, 93.0);
+                for (var i = 0; i < 4; i++) { var grow = i == 0 ? 6 : 0; Tile(34 + i * (tw + 13) - grow, 178 - th - grow, tw + grow * 2, th + grow * 2, i == 0); }
+                Words(34, 206, 150); Words(34, 223, 96, false); break;
+        }
     }
 
     static void Draw(DrawingContext c, double w, double h, Sky s, double t)
@@ -188,7 +234,7 @@ public sealed class Scenery : Control
 
             case Scene.Core: // a glowing ball in a dark machine
             {
-                var (x, y, r) = (w * .76, h * .50, h * .27);
+                var (x, y, r) = (w * (s.Theme.Layout == Arrangement.Orb ? .27 : .76), h * .50, h * .27);
                 Glow(x, y, w * .55, h * .85, .5);
                 for (var i = 0; i < 9; i++)
                 {
@@ -226,6 +272,31 @@ public sealed class Scenery : Control
                     c.DrawRectangle(new SolidColorBrush(A(lit ? s.Horizon : white, (lit ? .20 : .030) * (.75 + .25 * Math.Sin(t * .4 + i * 2)))), new Pen(new SolidColorBrush(A(lit ? s.Lamp : white, lit ? .16 : .05)), 1), at, size * .06, size * .06);
                 }
                 break;
+
+            case Scene.Rods: // twelve rods of glass around a round of wandering lights, like the hours of a clock
+            {
+                for (var i = 0; i < 14; i++) c.DrawEllipse(Round((A(Mix(s.Horizon, i % 3 == 0 ? Color.Parse("#B06A90") : s.High, .35), .26), 0), (A(s.Horizon, 0), 1)), null, new(R(-.1, 1.1) * w + Math.Sin(t * .05 + i) * w * .03, R(-.1, 1.1) * h), w * R(.18, .42), h * R(.2, .5));
+                var (x, y) = (w * .36, h * .48);
+                c.DrawEllipse(Round((A(s.Deep, .96), 0), (A(s.Deep, .85), .35), (A(s.Deep, 0), 1)), null, new(x, y), h * .62, h * .56);
+                var space = new Glass3D(c, new(x, y), h * .44);
+                var ice = Mix(s.Lamp, Color.Parse("#1E8C9C"), .55);
+                var hour = DateTime.Now.Hour % 12;
+                foreach (var i in Enumerable.Range(0, 12).OrderByDescending(i => Math.Sin(i * Math.PI / 6 + t * .03) * Math.Sin(-1)))
+                {
+                    var angle = i * Math.PI / 6 - Math.PI / 2 + t * .03;
+                    space.Rod(angle, .40, .92 + (i == hour ? .12 : 0), .075, t * .12 + i, .72, i == hour ? s.Lamp : Mix(ice, s.Horizon, .22 + .2 * Math.Sin(i * 2.1)), i == hour ? .9 : .15);
+                }
+                for (var i = 0; i < 7; i++)
+                {
+                    var (speed, tilt, start) = (.35 + i * .045, .5 + i * .75, i * .9);
+                    Point On(double k) => space.Flat(new Point3(Math.Cos(k * speed + start), Math.Sin(k * speed + start), 0).TurnX(tilt).TurnZ(i * .5) * .30);
+                    for (var k = 1; k < 26; k++) c.DrawLine(new Pen(new SolidColorBrush(A(Mix(s.Lamp, s.Horizon, .3), .5 * (1 - k / 26.0))), h * .0028), On(t - (k - 1) * .09), On(t - k * .09));
+                    var head = On(t);
+                    c.DrawEllipse(Round((A(s.Lamp, .8), 0), (A(s.Lamp, 0), 1)), null, head, h * .026, h * .026);
+                    c.DrawEllipse(Brushes.White, null, head, h * .0055, h * .0055);
+                }
+                break;
+            }
 
             default: Glow(w * .75, h * .85, w * .7, h * .7, s.Light ? .55 : .4); break;
         }

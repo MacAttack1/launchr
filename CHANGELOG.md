@@ -2,6 +2,14 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.5.0
+- The console themes now change the whole launcher, not only its colours. Each has its own Home, its own way to move around and its own top bar.
+- PS5: a small row of games at the top with the chosen game filling the screen. PS4: large squares, with the functions above them and the game below.
+- PS3: categories from left to right and their entries from top to bottom. PS2: a short menu beside a glass clock, games as blocks, and settings on a ring of glass blocks that turns.
+- Xbox Series: tiles of two sizes and round shortcuts. Xbox 360: pages that slide sideways. First Xbox: a menu around a glowing ball.
+- Theme maker: choose any of these layouts for your own theme, with your own colours and picture. Theme files have a new line for it, "layout".
+- New background: Glass clock.
+
 ## 0.4.1
 - Fixed: the overlay showed no frame rate in games that draw with Vulkan or OpenGL. It also counts Nightglass's own pages now, and shows a dash while it waits for the first frame.
 - The overlay has its own page: switch each of 18 items on or off, and put them below each other or side by side. It also says what is wrong if frames cannot be counted.

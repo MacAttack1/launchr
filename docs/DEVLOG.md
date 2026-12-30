@@ -77,3 +77,11 @@
   graphics card. So the service counts at DirectX first and changes over after three seconds without a frame. The cause on the
   reporter's device is not known.
 - Temperatures: Libre Hardware Monitor in a program of its own. The processor's sensor needs PawnIO, which is only offered.
+
+## 2026-12-30, version 0.5.0
+- Asked for: console themes that look and work like the real ones, and the PS2 theme like its settings menu with the turning block.
+- A theme now names a layout. Home is one class per layout, and the frame around the pages follows it.
+- Looked at for the layouts: manuals, reviews and pictures of each console, and the open source recreations CrystalOSD and osdsys-three
+  for how the PS2 menu moves. Nothing was copied from them. The glass blocks and rods are drawn by a small 3D painter of our own.
+- Checked in the UI tests: every layout with a controller only, at 1280x800 and 1920x1080, with and without motion, in German, and
+  with an empty library. Not checked: how smooth the turning is on a real graphics card.

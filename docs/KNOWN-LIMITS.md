@@ -79,6 +79,8 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
 - The language setting covers Nightglass, not Windows, whose language comes from the ISO.
 - News, screenshots, genres and player numbers come from Steam's public pages, so other stores' games do not have them.
   Achievements come from a file of the Steam client. Its format is not documented and could change.
+- The console themes follow each console's layout and movement from public pictures and descriptions. Drawings, icons and letters are
+  Nightglass's own, there are no console sounds, and smaller pages such as Library, Downloads and a game's page keep Nightglass's shape in most of them.
 - There are no trailers and no "time to beat". The sources for play lengths need a developer key or have no public interface.
 
 - The maker's logo and Windows spinner still show at power-on. Changing them on Home and Pro means altering the boot chain.

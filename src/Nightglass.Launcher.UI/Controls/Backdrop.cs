@@ -9,7 +9,8 @@ using Avalonia.Threading;
 using Nightglass.Core.Library;
 namespace Nightglass.Launcher.UI.Controls;
 
-public enum View { Sky, Glass, Home, Full }
+/// <summary>Calm is the sky behind lists of words: drawings that stand out in the middle become faint there.</summary>
+public enum View { Sky, Calm, Glass, Home, Full }
 
 /// <summary>
 /// What lies behind every screen. A night glass is a ship's telescope for the dark, so setup and an empty Home look
@@ -31,7 +32,7 @@ public sealed class Backdrop : Panel
         Children.AddRange([_scene, _room, _full, _shadeSide, _shadeFoot, _lens]);
         Paint();
         Sky.Changed += Paint;
-        if (!Motion.Still) foreach (var c in new Control[] { _lens, _shadeSide, _full, _room }) c.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(260) }];
+        if (!Motion.Still) foreach (var c in new Control[] { _lens, _shadeSide, _full, _room, _scene }) c.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(260) }];
     }
 
     static LinearGradientBrush Gradient(double x1, double y1, double x2, double y2, params (Color, double)[] stops)
@@ -67,6 +68,7 @@ public sealed class Backdrop : Panel
         if (turn != _turn) return;
         (_key, _view) = (game?.Key, view);
         _scene.Covered = game is not null;
+        _scene.Opacity = view == View.Calm && (Sky.Current.Theme.Scene is Core.Themes.Scene.Rods or Core.Themes.Scene.Core) ? .2 : 1;
         if (game is null) { Replace(_room, null, 0); Replace(_full, null, 0); _lens.Opacity = _shadeSide.Opacity = 0; if (view == View.Glass) { _key = ""; _lens.Picture = NightScene.Get("setup open water", 800, 800); _lens.Opacity = 1; } return; }
         var picture = await art.BackgroundAsync(game, 1600) ?? await art.CoverAsync(game, 700) ?? NightScene.Get(game.Key, 1280, 800);
         var soft = await art.BackgroundAsync(game, 12) ?? await art.CoverAsync(game, 8) ?? NightScene.Get(game.Key, 10, 6);
