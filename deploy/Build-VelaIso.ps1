@@ -51,7 +51,15 @@ function Add-VelaToMedia {
     $payload = [IO.Path]::Combine($Media, 'sources', '$OEM$', '$1', 'VelaSetup')
     New-Item -ItemType Directory -Force -Path $payload | Out-Null
     Copy-Item -Path (Join-Path $AppFolder '*') -Destination $payload -Recurse -Force
-    [IO.File]::WriteAllText((Join-Path $Media 'autounattend.xml'), $Unattend, (New-Object Text.UTF8Encoding $false))
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.cmd') -Destination $payload
+    # Setup copies $OEM$\$$ into C:\Windows. The answers go straight to Panther, because Setup finds a file in the root of
+    # the disc but does not carry it over to the installed Windows unless it has a windowsPE pass. Rufus does the same.
+    $windows = [IO.Path]::Combine($Media, 'sources', '$OEM$', '$$')
+    $panther = Join-Path $windows 'Panther'
+    $scripts = [IO.Path]::Combine($windows, 'Setup', 'Scripts')
+    New-Item -ItemType Directory -Force -Path $panther, $scripts | Out-Null
+    [IO.File]::WriteAllText((Join-Path $panther 'unattend.xml'), $Unattend, (New-Object Text.UTF8Encoding $false))
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'SetupComplete.cmd') -Destination $scripts
     if ($DriverFolder) {
         if (-not (Get-ChildItem -LiteralPath $DriverFolder -Recurse -Filter *.inf | Select-Object -First 1)) { throw "No .inf drivers in $DriverFolder. Unpack driver installers first." }
         # Windows Setup searches this folder by name, both while installing and for the installed system.
@@ -102,6 +110,8 @@ function Mount-WindowsIso([string]$Path, [string]$TempFolder) {
 function Assert-WindowsMedia([string]$Root) {
     $wim = 'install.wim', 'install.esd' | ForEach-Object { [IO.Path]::Combine($Root, 'sources', $_) } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $wim) { throw 'This is not a Windows installation ISO.' }
+    # Such answers could win over Vela's. An ISO made by an older version of this script has one too.
+    if (Test-Path -LiteralPath (Join-Path $Root 'autounattend.xml')) { throw 'This ISO already has its own setup answers. Use the original Windows ISO from microsoft.com.' }
     $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $Root 'setup.exe')
     if ("$($signature.Status)" -eq 'NotSigned') { Write-Warning 'setup.exe has no signature inside the file, so its origin could not be checked. Only continue with an ISO from microsoft.com.' }
     elseif ("$($signature.Status)" -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "setup.exe is not signed by Microsoft ($($signature.Status)). Use an unmodified ISO." }
@@ -205,6 +215,9 @@ function Invoke-VelaIsoBuild {
     if (-not $OutputIso) { throw 'Give the path of the new ISO with -OutputIso.' }
     if (Test-Path -LiteralPath $OutputIso) { throw "$OutputIso already exists. Choose another name or delete it first." }
     Assert-AppFolder $AppFolder
+    foreach ($file in 'autounattend.template.xml', 'install.cmd', 'SetupComplete.cmd') {
+        if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $file))) { throw "$file is missing next to this script. Unzip the whole release into a new folder." }
+    }
     $WindowsIso = (Resolve-Path -LiteralPath $WindowsIso).ProviderPath
     $OutputIso = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputIso)
     if (Test-InOneDrive $OutputIso) { Write-Warning 'The new ISO will be inside OneDrive, which will start uploading about 8 GB. A folder such as C:\Vela avoids that.' }

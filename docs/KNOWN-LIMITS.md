@@ -9,7 +9,10 @@
 | Windows programs start, connect, take keys, recover from being killed; setup installs and uninstalls | Wine on Linux, which is not Windows |
 | ISO builder: answer file, file placement, refusals | PowerShell on Linux |
 
-**Not tested at all:** installing from a built ISO, writing the ISO, starting as the real Windows shell, Explorer switching on
+**Seen on Windows 11 build 26300 in Hyper-V (version 0.1.2):** the ISO is written, starts and installs Windows, and Vela's files
+arrive. The setup answers were ignored. 0.1.3 changes where they go, which has not been tested on Windows yet.
+
+**Not tested at all:** starting as the real Windows shell, Explorer switching on
 Windows 11, GPU drawing, controllers, handheld buttons, Wi-Fi, Bluetooth, brightness, audio, display modes, sleep, power
 profiles, real store clients, launching real games, anti-cheat.
 

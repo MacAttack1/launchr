@@ -63,6 +63,11 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 - **The watchdog takes no commands**, so a LocalSystem service adds no way in.
 - **Unattended setup leaves licence, edition and disk to you.** It answers only the questions after that.
   It uses first-sign-in commands because Windows [ignores SetupComplete.cmd](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup?view=windows-11) with a manufacturer's product key, which handhelds have.
+- **The answers go to `sources\$OEM$\$$\Panther\unattend.xml`, not the root of the disc.** Setup does not carry a file from the
+  root into the installed Windows unless it has a windowsPE pass, and ours has none so that the disk stays your choice.
+  [Rufus](https://github.com/pbatard/rufus/blob/master/src/wue.c) uses the same place for the same reason.
+- **If the answers are still skipped**, SetupComplete.cmd leaves an "Install Vela" icon on the desktop. A failed automatic
+  installation leaves it too, with its output in `C:\VelaSetup\install.log`. A successful one removes it.
 
 ## Security consequences to know
 

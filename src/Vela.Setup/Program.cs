@@ -85,7 +85,9 @@ int Install()
     AddService();
     Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "Gaming Mode.lnk"), Path.Combine(target, "Vela.Session.exe"), "--gaming");
     foreach (var c in InstallPlan.Build(options)) { log.Info($@"Set {c.Key}\{c.Name}: {c.Reason}"); ledger.Apply(c); }
-    if (options.AutoSignInUser is { } account) KeepBlankPassword(account);
+    if (options.AutoSignInUser is { } account)
+        try { KeepBlankPassword(account); }
+        catch (Exception e) { log.Error("Password expiry", e); Console.WriteLine($"Password expiry could not be turned off for {account}. Windows may ask for a new password in about 42 days."); }
     log.Info("Installed");
     Console.WriteLine("\nVela is installed. Restart to begin in Gaming Mode.");
     return 0;

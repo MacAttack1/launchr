@@ -12,7 +12,8 @@ $ns = @{ u = 'urn:schemas-microsoft-com:unattend' }
 
 Check 'no placeholders are left' { (New-VelaUnattend @good) -notmatch '\{\{' }
 Check 'no windowsPE pass, so the disk is always chosen by hand' { -not (Select-Xml $xml -XPath "//u:settings[@pass='windowsPE']" -Namespace $ns) }
-Check 'specialize command fits the 259 character limit' { (Select-Xml $xml -XPath '//u:RunSynchronousCommand/u:Path' -Namespace $ns).Node.InnerText.Length -le 259 }
+Check 'only the first-start pass is used, which Windows reads from the Panther folder' { (@(Select-Xml $xml -XPath '//u:settings/@pass' -Namespace $ns).Node.Value -join ',') -eq 'oobeSystem' }
+Check 'first sign-in runs the installer script' { (Select-Xml $xml -XPath '//u:FirstLogonCommands//u:CommandLine' -Namespace $ns).Node.InnerText -eq 'cmd /c C:\VelaSetup\install.cmd auto' }
 Check 'account and automatic sign-in match' { (Select-Xml $xml -XPath '//u:LocalAccount/u:Name' -Namespace $ns).Node.InnerText -eq (Select-Xml $xml -XPath '//u:AutoLogon/u:Username' -Namespace $ns).Node.InnerText }
 Check 'special characters are escaped' { $a = $good.Clone(); $a.UserName = "Tom & Jo"; ([xml](New-VelaUnattend @a)).OuterXml -match 'Tom &amp; Jo' }
 foreach ($bad in 'a/b', 'Administrator', '', 'name.', ('x' * 21)) { Check "account name '$bad' is refused" { $a = $good.Clone(); $a.UserName = $bad; Throws { New-VelaUnattend @a } } }
@@ -27,7 +28,12 @@ try {
     Set-Content "$temp/drivers/ally/wifi.inf" x
     Add-VelaToMedia "$temp/media" "$temp/app" '<x/>' "$temp/drivers"
     Check 'files land where Setup and the fallback look' { (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$1/VelaSetup/sub/a.dll") -and (Test-Path -LiteralPath "$temp/media/`$WinPEDriver`$/ally/wifi.inf") }
-    Check 'answer file has no byte order mark' { [IO.File]::ReadAllBytes("$temp/media/autounattend.xml")[0] -eq 0x3C }
+    $answers = "$temp/media/sources/`$OEM`$/`$`$/Panther/unattend.xml"
+    # In the root of the disc, Windows Setup drops an answer file that has no windowsPE pass (seen on build 26300).
+    Check 'answer file goes to the installed Windows, not the disc root' { (Test-Path -LiteralPath $answers) -and -not (Test-Path "$temp/media/autounattend.xml") }
+    Check 'answer file has no byte order mark' { [IO.File]::ReadAllBytes($answers)[0] -eq 0x3C }
+    Check 'fallback installer is on the disc' { (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$1/VelaSetup/install.cmd") -and (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$`$/Setup/Scripts/SetupComplete.cmd") }
+    Check 'command scripts have Windows line endings' { -not ('install.cmd', 'SetupComplete.cmd' | Where-Object { [IO.File]::ReadAllText((Join-Path $repo "deploy/$_")) -match '(?<!\r)\n' }) }
 }
 finally { Remove-Item $temp -Recurse -Force }
 
@@ -64,13 +70,14 @@ try {
     function Build($name) { $script:OutputIso = "$temp/out/$name.iso"; Invoke-VelaIsoBuild *> $null }
     function Clean { -not (Get-ChildItem "$temp/work" -ErrorAction SilentlyContinue) }
 
-    Check 'full build writes an ISO holding Windows, Vela and the answers' { Build a; (Test-Path "$temp/out/a.iso") -and -not ('install.wim', 'Vela.Setup.exe', 'autounattend.xml' | Where-Object { $_ -notin $state.Media }) }
+    Check 'full build writes an ISO holding Windows, Vela and the answers' { Build a; (Test-Path "$temp/out/a.iso") -and -not ('install.wim', 'Vela.Setup.exe', 'unattend.xml', 'install.cmd' | Where-Object { $_ -notin $state.Media }) }
     Check 'temporary files are removed and the ISO is dismounted' { (Clean) -and $state.Dismounted -eq 1 }
     Check 'an existing output file is never overwritten' { (Throws { Build a } 'already exists') -and (Get-Content "$temp/out/a.iso") -eq 'iso' }
     Check 'an ISO that cannot be mounted in place is copied first' { $state.MountFails = 1; Build b; $state.MountedPath -like '*windows.iso' -and (Clean) }
     Check 'an ISO you had already mounted stays mounted' { $state.Mounted = $true; $n = $state.Dismounted; Build c; $state.Mounted = $false; $state.Dismounted -eq $n }
     Check 'x64 as text is accepted' { $state.Arch = 'x64'; Build d; $true }
     Check 'ARM ISO is refused' { $state.Arch = 12; $t = Throws { Build e } '64-bit x86'; $state.Arch = 9; $t -and (Clean) }
+    Check 'an ISO that already has setup answers is refused' { Set-Content "$temp/disc/autounattend.xml" x; $t = Throws { Build j } 'original Windows ISO'; Remove-Item "$temp/disc/autounattend.xml"; $t }
     Check 'tampered setup.exe is refused' { $state.Signature = 'HashMismatch'; $t = Throws { Build f } 'not signed by Microsoft'; $state.Signature = 'NotSigned'; Build g; $state.Signature = 'Valid'; $t }
     Check 'a failed write leaves no broken ISO behind' { $state.WriteFails = $true; $t = Throws { Build h } 'disc writer failed'; $state.WriteFails = $false; $t -and -not (Test-Path "$temp/out/h.iso") -and (Clean) }
     Check 'an ISO that would not start is refused and removed' { $state.Problem = 'It has no boot record.'; $t = Throws { Build i } 'would not start'; $state.Problem = $null; $t -and -not (Test-Path "$temp/out/i.iso") }

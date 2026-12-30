@@ -24,3 +24,13 @@
   Confirmed under Wine, where GPU drawing is black. Not confirmed in VirtualBox.
 - Virtual machines and PCs without a graphics driver use drawing without the GPU from the start.
 - The builder reads the finished ISO's UEFI boot entry back and refuses a disc that would not start. `-CheckIso` does this for any ISO.
+
+## 2026-12-30, version 0.1.3
+- First result on real Windows (Hyper-V, build 26300): the ISO starts, Windows installs, all Vela files arrive. The first-start
+  questions appeared and there was no unattend.xml in C:\Windows\Panther, so the answer file had been ignored.
+- Cause: Setup does not carry an answer file from the disc root into Windows unless it has a windowsPE pass. Rufus documents
+  the same. The file now goes through $OEM$ straight to Panther. Not confirmed on Windows yet.
+- The black screen in VirtualBox also happened with the normal Windows ISO, so it was the virtual machine's setup.
+- Added a fallback "Install Vela" icon and an installation log, for when the answers are skipped or installation fails.
+- Found while testing that under Wine, and fixed: failing to turn off password expiry reported the whole installation as failed.
+- The builder refuses a source ISO that already has setup answers, such as one it made earlier.
