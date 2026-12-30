@@ -478,7 +478,7 @@ public class UiTests
         if (layout == Arrangement.Blocks)
         {
             string[] groups = ["Sound and screen", "Connections", "Games", "System", "Appearance"]; foreach (var g in groups) { Nav(w, D); Assert.Equal(g, Focused(w)); } // the ring has no end
-            Nav(w, U, U); Assert.Equal("Games", Focused(w)); Nav(w, D, D, D, A); Assert.Equal("Volume", Focused(w)); Shot(w, $"console-{id}-setting"); Nav(w, U); Assert.Equal("Sounds for this theme", Focused(w)); Nav(w, A); Assert.Equal("Interface sounds", Focused(w)); Assert.False(w.State.S.Settings.Sounds); Nav(w, A, B); Assert.Equal("Sound and screen", Focused(w));
+            Nav(w, U, U); Assert.Equal("Games", Focused(w)); Nav(w, D, D, D, A); Assert.Equal("Volume", Focused(w)); Shot(w, $"console-{id}-setting"); Nav(w, U); Assert.Equal("Sounds for this theme", Focused(w)); Nav(w, U, U, U); Assert.Equal("Interface sounds", Focused(w)); Nav(w, A); Assert.Equal("Interface sounds", Focused(w)); Assert.False(w.State.S.Settings.Sounds); Nav(w, A, B); Assert.Equal("Sound and screen", Focused(w));
         }
         Nav(w, B, B); Assert.Equal(Frame.Home, frame.Page); Assert.True(Has());
         w.State.Raise(); Settle(); Assert.True(Has()); // a change in the library keeps the focus
