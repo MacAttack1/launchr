@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../Vela.Contracts/Vela.Contracts.csproj" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.*" />
-  </ItemGroup>
-</Project>

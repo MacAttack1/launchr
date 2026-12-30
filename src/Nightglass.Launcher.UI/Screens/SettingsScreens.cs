@@ -1,0 +1,318 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Nightglass.Contracts;
+using Nightglass.Core.Device;
+using Nightglass.Core.Infrastructure;
+using Nightglass.Core.Input;
+using Nightglass.Core.Updates;
+using Nightglass.Launcher.UI.Controls;
+namespace Nightglass.Launcher.UI.Screens;
+
+/// <summary>Settings in groups. Moving through the rail shows each group at once; Right or A goes into it.</summary>
+public sealed class SettingsScreen : Screen
+{
+    readonly LauncherState _state;
+    readonly StackPanel _rail = Ui.Stack(2);
+    readonly ScrollViewer _panel = new();
+    int _group { get => _state.SettingsGroup; set => _state.SettingsGroup = value; }
+    public SettingsScreen(LauncherState state) => _state = state;
+    public override IReadOnlyList<(string, string)> Hints => [("A", T("Select")), ("B", _panel.IsKeyboardFocusWithin ? T("Back") : T("Home"))];
+
+    (string Icon, string Name, Func<Control?[]> Rows)[] Groups => [
+        ("palette", T("Appearance"), Appearance), ("monitor", T("Sound and screen"), SoundAndScreen), ("wifi", T("Connections"), Connections), ("gauge", T("Performance"), Performance),
+        ("library-big", T("Library"), Library), ("gamepad-2", T("Controls"), Controls), ("refresh-cw", T("Updates"), Updates), ("info", T("System"), System)];
+
+    public override void OnShown() { if (Content is null) Build(); }
+
+    void Build()
+    {
+        for (var i = 0; i < Groups.Length; i++)
+        {
+            var index = i;
+            var b = Ui.Button(Ui.IconText(Groups[i].Icon, Groups[i].Name), () => { if (_group != index) { Open(index); _panel.UpdateLayout(); } SpatialFocus.Targets(_panel).FirstOrDefault()?.Focus(Avalonia.Input.NavigationMethod.Directional); });
+            b.Padding = new(14, 8);
+            b.GotFocus += (_, _) => { if (_group != index) Open(index); };
+            _rail.Children.Add(b);
+        }
+        var rail = Ui.Glass(_rail, 10); rail.VerticalAlignment = VerticalAlignment.Top;
+        var g = new Grid { ColumnDefinitions = new("290,*"), ColumnSpacing = 36, Margin = new(46, 8, 56, 0) };
+        Grid.SetColumn(_panel, 1);
+        g.Children.AddRange([rail, _panel]);
+        Content = g;
+        Open(_group);
+    }
+
+    void Open(int index)
+    {
+        _group = index;
+        for (var i = 0; i < _rail.Children.Count; i++) _rail.Children[i].Classes.Set("chosen", i == index);
+        var rows = Ui.Stack(4, [Ui.Text(Groups[index].Name, "heading"), .. Groups[index].Rows()]);
+        ((Control)rows.Children[0]).Margin = new(20, 0, 0, 12);
+        rows.MaxWidth = 860; rows.HorizontalAlignment = HorizontalAlignment.Stretch; rows.Margin = new(0, 0, 0, 40);
+        _panel.Content = rows;
+    }
+    public void OpenUpdates() { OnShown(); Open(6); }
+
+    /// <summary>Returns to the rail first, and only then leaves the page.</summary>
+    public override bool OnNav(Nav nav)
+    {
+        // Up and down stay in the open group: at its end, the nearest control would be one in the rail.
+        if (nav is Nav.Up or Nav.Down && _panel.IsKeyboardFocusWithin) { SpatialFocus.Move(_panel, nav); return true; }
+        if (nav == Nav.Left && _panel.IsKeyboardFocusWithin && SpatialFocus.Targets(_panel).FirstOrDefault(b => b.IsFocused) is not ValueRow { Adjust: not null }) { return Back(); }
+        return false;
+    }
+    public bool Back() { if (!_panel.IsKeyboardFocusWithin) return false; _rail.Children[_group].Focus(Avalonia.Input.NavigationMethod.Directional); return true; }
+
+    AppSettings S => _state.S.Settings;
+    static string OnOff(bool on) => on ? T("On") : T("Off");
+    ValueRow Toggle(string icon, string label, Func<bool> get, Action<bool> set)
+    {
+        var row = new ValueRow(label, OnOff(get()), icon: icon);
+        row.Click += (_, _) => { set(!get()); _state.S.SaveSettings(); row.Value = OnOff(get()); _state.Raise(); };
+        return row;
+    }
+    static ValueRow Pick(string icon, string label, Func<string> value, Action click) { var row = new ValueRow(label, value(), icon: icon); row.Click += (_, _) => click(); return row; }
+
+    Control?[] Appearance() =>
+    [
+        Pick("globe", T("Language"), () => L.Current.Name, () => Host.Push(new PickerDialog(T("Language"), L.All.Select(l => (l.Name, l == L.Current, (Action)(() => _state.UseLanguage(l.Code))))))),
+        Pick("moon", T("Night sky"), () => T(Sky.Current.Name), () => Host.Push(new PickerDialog(T("Night sky"), Sky.All.Select(k => (T(k.Name), k == Sky.Current, (Action)(() => { _state.UseSky(k.Id); Open(_group); })))))),
+        Pick("search", T("Interface size"), () => $"{S.InterfaceScale:P0}", () => Host.Push(new PickerDialog(T("Interface size"), new[] { 0.85, 1, 1.15, 1.3 }.Select(v => ($"{v:P0}", Math.Abs(v - S.InterfaceScale) < .01, (Action)(() => { S.InterfaceScale = v; _state.S.SaveSettings(); Open(_group); _state.Tell(T("The new size is used the next time Gaming Mode starts.")); })))))),
+        Toggle("activity", T("Reduce motion"), () => S.ReduceMotion, v => S.ReduceMotion = v),
+    ];
+    Control?[] SoundAndScreen() => [ControlRows.Volume(_state), ControlRows.Brightness(_state), ControlRows.Display(_state, Host)];
+    Control?[] Connections() =>
+    [
+        ControlRows.Radio(_state, RadioKind.WiFi), Ui.Button(Ui.IconText("wifi", T("Wi-Fi networks")), () => Host.Push(new WifiScreen(_state))),
+        ControlRows.Radio(_state, RadioKind.Bluetooth), Ui.Button(Ui.IconText("bluetooth", T("Bluetooth devices")), () => Host.Push(new BluetoothScreen(_state)))
+    ];
+    Control?[] Performance() => [ControlRows.Profile(_state, Host), Toggle("activity", T("Performance overlay"), () => S.ShowPerformanceOverlay, v => S.ShowPerformanceOverlay = v)];
+    Control?[] Library() =>
+    [
+        Ui.Button(Ui.IconText("refresh-cw", T("Look for games again")), async () => { await _state.RefreshAsync(); _state.Tell(T("{0} games found", _state.S.Library.Games.Count)); }),
+        Toggle("download", T("Download missing artwork"), () => S.DownloadArtwork, v => S.DownloadArtwork = v)
+    ];
+    Control?[] Controls() =>
+    [
+        Ui.Button(Ui.IconText("gamepad-2", T("Buttons")), () => Host.Push(new ButtonsScreen(_state))),
+        Ui.Button(Ui.IconText("rocket", T("Programs that start in Gaming Mode")), () => Host.Push(new StartupScreen(_state)))
+    ];
+    Control?[] Updates() => [new UpdatesPanel(_state)];
+    Control?[] System() =>
+    [
+        Ui.Button(Ui.IconText("info", T("System information")), () => Host.Push(new SystemInfoScreen(_state))),
+        Ui.Button(Ui.IconText("rotate-ccw", T("Run setup again")), () => Host.Push(new SetupScreen(_state, 0))),
+        Ui.Button(Ui.IconText("monitor", T("Go to Desktop Mode")), () => _state.Send(new SwitchModeRequest(OperatingMode.Desktop))),
+        Ui.Button(Ui.IconText("power", T("Power")), () => Host.Push(new PowerDialog(_state)))
+    ];
+}
+
+/// <summary>Shows what the update service is doing. The service works by itself; this only reads its status.</summary>
+public sealed class UpdatesPanel : UserControl
+{
+    readonly LauncherState _state;
+    readonly TextBlock _headline = Ui.Text("", "group"), _detail = Ui.Paragraph("", 760), _notes = Ui.Paragraph("", 760);
+    readonly Button _restart;
+    readonly Avalonia.Threading.DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    DateTimeOffset _asked;
+
+    public UpdatesPanel(LauncherState state)
+    {
+        _state = state;
+        var updates = state.S.Updates;
+        var auto = new ValueRow(T("Update automatically"), updates.Automatic ? T("On") : T("Off"), icon: "download");
+        auto.Click += (_, _) =>
+        {
+            try { updates.Automatic = !updates.Automatic; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { state.S.Log("Update switch: " + e.Message); state.Tell(T("Windows did not allow that change.")); }
+            auto.Value = updates.Automatic ? T("On") : T("Off");
+        };
+        _restart = Ui.Button(Ui.IconText("rotate-ccw", T("Restart and update")), () => _state.Send(new PowerRequest(PowerAction.Restart)), "solid");
+        _restart.HorizontalAlignment = HorizontalAlignment.Left;
+        var check = Ui.Button(Ui.IconText("refresh-cw", T("Check now")), () =>
+        {
+            try { updates.RequestCheck(); _asked = DateTimeOffset.Now; Show(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { state.S.Log("Update check: " + e.Message); state.Tell(T("Windows did not allow that change.")); }
+        });
+        var text = Ui.Glass(Ui.Stack(10, _headline, _detail, _notes, _restart), 20); text.Margin = new(0, 0, 0, 12); _headline.Margin = default;
+        Content = Ui.Stack(4, text, check, auto);
+        _timer.Tick += (_, _) => Show();
+        AttachedToVisualTree += (_, _) => { Show(); _timer.Start(); };
+        DetachedFromVisualTree += (_, _) => _timer.Stop();
+    }
+
+    void Show()
+    {
+        var s = _state.S.Updates.Status;
+        var version = Product.Version.ToString();
+        var waiting = DateTimeOffset.Now - _asked < TimeSpan.FromSeconds(12) && s.State is not (UpdateState.Ready or UpdateState.Downloading) && !(s.Checked > _asked);
+        _headline.Text = waiting ? T("Checking for updates") : s.State switch
+        {
+            UpdateState.Ready => T("Version {0} is ready", s.Version), UpdateState.Downloading => T("Downloading version {0}, {1:P0}", s.Version, s.Progress), UpdateState.Checking => T("Checking for updates"),
+            UpdateState.Failed => T("The last check did not work"), UpdateState.UpToDate => T("You have the latest version"), UpdateState.Unavailable => T("No updates are published yet"), _ => T("Not checked yet")
+        };
+        var last = s.Checked is { } c ? " " + T("Last checked {0}.", c.LocalDateTime.ToString("g")) : "";
+        _detail.Text = s.State switch
+        {
+            UpdateState.Ready => T("It is installed when the device restarts. Shutting down is not enough."),
+            UpdateState.Failed => (s.Message switch { "offline" => T("The update server could not be reached."), "damaged" => T("The download was damaged and has been thrown away."), _ => T("The details are in the watchdog log.") }) + last,
+            _ => T("This is version {0}.", version) + last
+        };
+        _notes.Text = s.State is UpdateState.Ready or UpdateState.UpToDate ? s.Notes : null; _notes.IsVisible = _notes.Text is { Length: > 0 };
+        _restart.IsVisible = s.State == UpdateState.Ready;
+    }
+}
+
+public sealed class PowerDialog : Screen
+{
+    public override bool IsDialog => true;
+    public PowerDialog(LauncherState state)
+    {
+        void Ask(string title, PowerAction action, string verb)
+        {
+            void Go() { Host.Pop(); state.Send(new PowerRequest(action)); }
+            if (state.Running is { } r && action != PowerAction.Sleep) Host.Push(new ConfirmDialog(title, T("{0} is running. Anything you have not saved in it will be lost.", r.Title), (verb, Go, true), (T("Cancel"), null, false)));
+            else Go();
+        }
+        static Button Item(string icon, string text, Action go) { var b = Ui.Button(Ui.IconText(icon, text), go, "solid"); b.HorizontalContentAlignment = HorizontalAlignment.Left; return b; }
+        Content = Ui.Stack(10, Ui.Text(T("Power"), "heading"),
+            Item("moon", T("Sleep"), () => Ask(T("Sleep?"), PowerAction.Sleep, T("Sleep"))),
+            Item("rotate-ccw", T("Restart"), () => Ask(T("Restart?"), PowerAction.Restart, T("Restart"))),
+            Item("power", T("Shut down"), () => Ask(T("Shut down?"), PowerAction.ShutDown, T("Shut down"))),
+            Item("log-out", T("Sign out"), () => Ask(T("Sign out?"), PowerAction.SignOut, T("Sign out"))),
+            Item("wrench", T("Restart to Windows recovery"), () => Ask(T("Restart to recovery?"), PowerAction.RestartToRecovery, T("Restart"))));
+        MinWidth = 420;
+    }
+}
+
+public sealed class SystemInfoScreen : Screen
+{
+    readonly TextBlock _live = Ui.Text("");
+    readonly Avalonia.Threading.DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    public SystemInfoScreen(LauncherState state)
+    {
+        var rows = Ui.Stack(14);
+        rows.Children.Add(Ui.Paragraph(T("Reading device details")));
+        var p = Ui.Stack(20, Ui.Text(T("System information"), "heading"), _live, Ui.Glass(rows, 24), Ui.Button(T("Done"), () => Host.Pop(), "solid"));
+        p.Margin = new(56, 40); p.HorizontalAlignment = HorizontalAlignment.Left; p.MinWidth = 640; p.MaxWidth = 900;
+        Content = p;
+        _timer.Tick += (_, _) => _live.Text = PerformanceText(state);
+        AttachedToVisualTree += async (_, _) =>
+        {
+            _live.Text = PerformanceText(state); _timer.Start();
+            var d = await Task.Run(state.S.System.Describe);
+            rows.Children.Clear();
+            foreach (var (k, v) in new[] { (T("Device"), d.Model), (T("Processor"), d.Processor), (T("Graphics"), d.Graphics), (T("Memory"), d.Memory), (T("Storage"), d.Storage), ("Windows", d.Windows), (Product.Name, Product.Version.ToString()) })
+            {
+                var g = new Grid { ColumnDefinitions = new("160,*") };
+                var value = Ui.Text(v); value.TextWrapping = Avalonia.Media.TextWrapping.Wrap; Grid.SetColumn(value, 1);
+                g.Children.AddRange([Ui.Text(k, "quiet"), value]);
+                rows.Children.Add(g);
+            }
+        };
+        DetachedFromVisualTree += (_, _) => _timer.Stop();
+    }
+    public static string PerformanceText(LauncherState st)
+    {
+        var s = st.S.System.Sample();
+        var parts = new List<string> { $"CPU {s.CpuPercent:0}%" };
+        if (s.GpuPercent is { } g) parts.Add($"GPU {g:0}%");
+        parts.Add(T("Memory {0:0.0} of {1:0} GB", s.MemoryUsedGb, s.MemoryTotalGb));
+        if (st.S.System.Battery is { } b) parts.Add(T("Battery {0}%", b.Percent));
+        return string.Join("    ", parts);
+    }
+}
+
+public sealed class StartupScreen : Screen
+{
+    public StartupScreen(LauncherState state)
+    {
+        var s = state.S.Settings;
+        var list = Ui.Stack(4);
+        foreach (var app in state.S.System.StartupApps)
+        {
+            var row = new ValueRow(app.Name, s.GamingStartupApps.Contains(app.Name) ? T("Starts") : T("Off"));
+            row.Click += (_, _) => { if (!s.GamingStartupApps.Remove(app.Name)) s.GamingStartupApps.Add(app.Name); state.S.SaveSettings(); row.Value = s.GamingStartupApps.Contains(app.Name) ? T("Starts") : T("Off"); };
+            list.Children.Add(row);
+        }
+        if (list.Children.Count == 0) list.Children.Add(Ui.Paragraph(T("No programs are set to start with Windows.")));
+        list.Children.Add(Ui.Button(T("Done"), () => Host.Pop(), "solid"));
+        var p = Ui.Stack(14, Ui.Text(T("Programs that start in Gaming Mode"), "heading"), Ui.Paragraph(T("Windows starts these with the desktop. Turn on the ones your device needs for its own buttons or fans, and leave the rest off to save memory. Changes apply at the next start.")), new ScrollViewer { Content = list, MaxHeight = 460 });
+        p.Margin = new(56, 40); p.MaxWidth = 860; p.HorizontalAlignment = HorizontalAlignment.Left;
+        Content = p;
+    }
+}
+
+public sealed class ButtonsScreen : Screen
+{
+    readonly LauncherState _state;
+    readonly StackPanel _rows = Ui.Stack(4);
+    readonly TextBlock _status = Ui.Paragraph(T("Choose an action, then press the button you want for it. This works with buttons on the device itself, controllers and keyboards."));
+    SystemAction? _learning;
+    BindingSet _set;
+    static (SystemAction Action, string Name)[] Actions =>
+    [
+        (SystemAction.QuickMenu, T("Open quick menu")), (SystemAction.ToggleMode, T("Switch between Gaming and Desktop Mode")), (SystemAction.GamingMode, T("Go to Gaming Mode")), (SystemAction.DesktopMode, T("Go to Desktop Mode")),
+        (SystemAction.Home, T("Go to Home")), (SystemAction.Settings, T("Open settings")), (SystemAction.PerformanceOverlay, T("Performance overlay")), (SystemAction.SystemInfo, T("System information")), (SystemAction.PowerMenu, T("Power menu"))
+    ];
+
+    public ButtonsScreen(LauncherState state)
+    {
+        _state = state;
+        _set = JsonStore.Load(state.S.Paths.Bindings, BindingSet.Default);
+        var p = Ui.Stack(14, Ui.Text(T("Buttons"), "heading"), _status, new ScrollViewer { Content = _rows, MaxHeight = 540 });
+        p.Margin = new(56, 36); p.MaxWidth = 900; p.HorizontalAlignment = HorizontalAlignment.Left;
+        Content = p;
+        AttachedToVisualTree += (_, _) => state.S.Session.Received += OnMessage;
+        DetachedFromVisualTree += (_, _) => state.S.Session.Received -= OnMessage;
+        Build();
+    }
+
+    void Build()
+    {
+        _rows.Children.Clear();
+        foreach (var (action, name) in Actions)
+        {
+            var all = _set.Bindings.Where(b => b.Action == action).Select(Describe).ToList();
+            var row = new ValueRow(name, all.Count == 0 ? T("Not set") : string.Join(" / ", all.Take(2)) + (all.Count > 2 ? $"  +{all.Count - 2}" : ""));
+            row.Click += (_, _) => Host.Push(new PickerDialog(name,
+            [
+                (T("Add a button, short press"), false, () => Learn(action, PressKind.Tap)), (T("Add a button, long press"), false, () => Learn(action, PressKind.Hold)),
+                (T("Remove its buttons"), false, () => { _set.Bindings.RemoveAll(b => b.Action == action && !IsEmergency(b)); Save(); })
+            ]));
+            _rows.Children.Add(row);
+        }
+        _rows.Children.Add(Ui.Button(T("Restore the original buttons"), () => { _set = BindingSet.Default(); Save(); }));
+    }
+
+    // The keyboard route out of Gaming Mode always stays.
+    static bool IsEmergency(Binding b) => b is { Action: SystemAction.ToggleMode, Buttons.Length: 4 } && b.Buttons.All(k => k.StartsWith("key:", StringComparison.Ordinal));
+
+    public static bool UsedByGames(string id) => id is "pad:a" or "pad:b" or "pad:x" or "pad:y" or "pad:up" or "pad:down" or "pad:left" or "pad:right" or "pad:lb" or "pad:rb" or "pad:lt" or "pad:rt";
+    PressKind _press;
+    void Learn(SystemAction action, PressKind press) { (_learning, _press) = (action, press); _status.Text = T("Press the button now. Waiting 8 seconds."); _state.Send(new LearnButtonRequest()); }
+
+    void OnMessage(SessionMessage m) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (m is not ButtonLearned l || _learning is not { } action) return;
+        _learning = null;
+        if (l.ButtonId is null) { _status.Text = T("No button was seen. If this button belongs to the device maker's own app, turn that app on under Programs that start in Gaming Mode, or change the button there first."); return; }
+        if (_press == PressKind.Tap && UsedByGames(l.ButtonId)) { _status.Text = T("Games use that button. Choose another, or set it as a long press."); return; }
+        _set.Bindings.RemoveAll(b => b.Buttons is [var only] && only == l.ButtonId && b.Press == _press);
+        _set.Bindings.Add(new(action, [l.ButtonId], _press));
+        _status.Text = T("{0} is set.", l.DisplayName);
+        Save();
+    });
+
+    void Save() { JsonStore.Save(_state.S.Paths.Bindings, _set); _state.Send(new ReloadBindingsRequest()); Build(); }
+
+    public static string Describe(Binding b)
+    {
+        static string One(string id) => id switch
+        {
+            "pad:guide" => "Guide", "pad:start" => "Menu", "pad:back" => "View", "key:11" => "Ctrl", "key:12" => "Alt", "key:10" => "Shift",
+            _ when id.StartsWith("pad:", StringComparison.Ordinal) => id[4..].ToUpperInvariant(), _ when id.StartsWith("hid:", StringComparison.Ordinal) => T("Device button"),
+            _ => Convert.ToInt32(id[4..], 16) is var k && k is >= 0x30 and <= 0x5A ? ((char)k).ToString() : k is >= 0x70 and <= 0x87 ? $"F{k - 0x6F}" : $"Key {id[4..]}"
+        };
+        return (b.Press == PressKind.Hold ? T("Hold") + " " : "") + string.Join(" + ", b.Buttons.Select(One));
+    }
+}

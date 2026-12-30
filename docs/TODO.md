@@ -2,7 +2,7 @@
 
 ## Next: prove it on Windows
 - [x] Build the ISO on a Windows PC; it starts and installs Windows in Hyper-V
-- [ ] Confirm that 0.1.3 skips the setup questions and installs Vela by itself ([test plan](TEST-PLAN.md))
+- [ ] Confirm that 0.1.3 skips the setup questions and installs Nightglass by itself ([test plan](TEST-PLAN.md))
 - [ ] Fix what that finds
 - [ ] Code signing, or a decision on Smart App Control
 

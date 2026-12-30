@@ -1,9 +1,9 @@
 @echo off
-rem Installs Vela from C:\VelaSetup, then restarts into Gaming Mode.
+rem Installs Nightglass from C:\NightglassSetup, then restarts into Gaming Mode.
 rem "auto" is used by the first sign-in of a fresh installation. Without it, you are asked before anything changes.
 setlocal
-set "setup=%~dp0Vela.Setup.exe"
-set "icon=%PUBLIC%\Desktop\Install Vela.cmd"
+set "setup=%~dp0Nightglass.Setup.exe"
+set "icon=%PUBLIC%\Desktop\Install Nightglass.cmd"
 if /i "%~1"=="auto" goto auto
 
 fltmc >nul 2>&1
@@ -14,7 +14,7 @@ if errorlevel 1 (
 "%setup%" install
 if errorlevel 1 (
   echo.
-  echo Vela was not installed. The log is C:\ProgramData\Vela\logs\setup.log
+  echo Nightglass was not installed. The log is C:\ProgramData\Nightglass\logs\setup.log
   pause
   exit /b 1
 )
@@ -27,7 +27,7 @@ exit /b 0
 :auto
 "%setup%" install --quiet --auto-sign-in >"%~dp0install.log" 2>&1
 if errorlevel 1 (
-  echo Vela setup ended with an error. >>"%~dp0install.log"
+  echo Nightglass setup ended with an error. >>"%~dp0install.log"
   >"%icon%" echo @"%~f0"
   exit /b 1
 )

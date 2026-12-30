@@ -1,54 +1,54 @@
 # Runs on any PowerShell 7. Covers everything in the builder that does not need Windows.
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
-. (Join-Path $repo 'deploy/Build-VelaIso.ps1')
+. (Join-Path $repo 'deploy/Build-NightglassIso.ps1')
 $failed = 0
 function Check($name, [scriptblock]$test) { try { if (-not (& $test)) { throw 'returned false' }; "ok    $name" } catch { "FAIL  ${name}: $_"; $script:failed++ } }
 function Throws([scriptblock]$s, [string]$Because = '') { try { & $s | Out-Null; $false } catch { if ("$_" -notmatch $Because) { throw "wrong error: $_" }; $true } }
 $template = Join-Path $repo 'deploy/autounattend.template.xml'
 $good = @{ Template = $template; UserName = 'Player'; Language = 'en-US'; Region = 'en-GB'; Keyboard = 'en-GB'; TimeZone = 'GMT Standard Time' }
-$xml = [xml](New-VelaUnattend @good)
+$xml = [xml](New-NightglassUnattend @good)
 $ns = @{ u = 'urn:schemas-microsoft-com:unattend' }
 
-Check 'no placeholders are left' { (New-VelaUnattend @good) -notmatch '\{\{' }
+Check 'no placeholders are left' { (New-NightglassUnattend @good) -notmatch '\{\{' }
 Check 'no windowsPE pass, so the disk is always chosen by hand' { -not (Select-Xml $xml -XPath "//u:settings[@pass='windowsPE']" -Namespace $ns) }
 Check 'only the first-start pass is used, which Windows reads from the Panther folder' { (@(Select-Xml $xml -XPath '//u:settings/@pass' -Namespace $ns).Node.Value -join ',') -eq 'oobeSystem' }
-Check 'first sign-in runs the installer script' { (Select-Xml $xml -XPath '//u:FirstLogonCommands//u:CommandLine' -Namespace $ns).Node.InnerText -eq 'cmd /c C:\VelaSetup\install.cmd auto' }
+Check 'first sign-in runs the installer script' { (Select-Xml $xml -XPath '//u:FirstLogonCommands//u:CommandLine' -Namespace $ns).Node.InnerText -eq 'cmd /c C:\NightglassSetup\install.cmd auto' }
 Check 'account and automatic sign-in match' { (Select-Xml $xml -XPath '//u:LocalAccount/u:Name' -Namespace $ns).Node.InnerText -eq (Select-Xml $xml -XPath '//u:AutoLogon/u:Username' -Namespace $ns).Node.InnerText }
-Check 'special characters are escaped' { $a = $good.Clone(); $a.UserName = "Tom & Jo"; ([xml](New-VelaUnattend @a)).OuterXml -match 'Tom &amp; Jo' }
-foreach ($bad in 'a/b', 'Administrator', '', 'name.', ('x' * 21)) { Check "account name '$bad' is refused" { $a = $good.Clone(); $a.UserName = $bad; Throws { New-VelaUnattend @a } } }
+Check 'special characters are escaped' { $a = $good.Clone(); $a.UserName = "Tom & Jo"; ([xml](New-NightglassUnattend @a)).OuterXml -match 'Tom &amp; Jo' }
+foreach ($bad in 'a/b', 'Administrator', '', 'name.', ('x' * 21)) { Check "account name '$bad' is refused" { $a = $good.Clone(); $a.UserName = $bad; Throws { New-NightglassUnattend @a } } }
 
 $temp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
 try {
     $app = New-Item -ItemType Directory "$temp/app/sub"; $media = New-Item -ItemType Directory "$temp/media/sources"; $drivers = New-Item -ItemType Directory "$temp/drivers/ally"
     Check 'incomplete app folder is refused' { Throws { Assert-AppFolder "$temp/app" } }
-    'Setup', 'Session', 'Launcher', 'Service' | ForEach-Object { Set-Content "$temp/app/Vela.$_.exe" x }; Set-Content "$temp/app/sub/a.dll" x
+    'Setup', 'Session', 'Launcher', 'Service' | ForEach-Object { Set-Content "$temp/app/Nightglass.$_.exe" x }; Set-Content "$temp/app/sub/a.dll" x
     Check 'complete app folder is accepted' { Assert-AppFolder "$temp/app"; $true }
-    Check 'driver folder without drivers is refused' { Throws { Add-VelaToMedia "$temp/media" "$temp/app" '<x/>' "$temp/drivers" } }
+    Check 'driver folder without drivers is refused' { Throws { Add-NightglassToMedia "$temp/media" "$temp/app" '<x/>' "$temp/drivers" } }
     Set-Content "$temp/drivers/ally/wifi.inf" x
-    Add-VelaToMedia "$temp/media" "$temp/app" '<x/>' "$temp/drivers"
-    Check 'files land where Setup and the fallback look' { (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$1/VelaSetup/sub/a.dll") -and (Test-Path -LiteralPath "$temp/media/`$WinPEDriver`$/ally/wifi.inf") }
+    Add-NightglassToMedia "$temp/media" "$temp/app" '<x/>' "$temp/drivers"
+    Check 'files land where Setup and the fallback look' { (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$1/NightglassSetup/sub/a.dll") -and (Test-Path -LiteralPath "$temp/media/`$WinPEDriver`$/ally/wifi.inf") }
     $answers = "$temp/media/sources/`$OEM`$/`$`$/Panther/unattend.xml"
     # In the root of the disc, Windows Setup drops an answer file that has no windowsPE pass (seen on build 26300).
     Check 'answer file goes to the installed Windows, not the disc root' { (Test-Path -LiteralPath $answers) -and -not (Test-Path "$temp/media/autounattend.xml") }
     Check 'answer file has no byte order mark' { [IO.File]::ReadAllBytes($answers)[0] -eq 0x3C }
-    Check 'fallback installer is on the disc' { (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$1/VelaSetup/install.cmd") -and (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$`$/Setup/Scripts/SetupComplete.cmd") }
+    Check 'fallback installer is on the disc' { (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$1/NightglassSetup/install.cmd") -and (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$`$/Setup/Scripts/SetupComplete.cmd") }
     Check 'command scripts have Windows line endings' { -not ('install.cmd', 'SetupComplete.cmd' | Where-Object { [IO.File]::ReadAllText((Join-Path $repo "deploy/$_")) -match '(?<!\r)\n' }) }
 }
 finally { Remove-Item $temp -Recurse -Force }
 
 # --- Windows PowerShell 5.1 ---
-$script = Join-Path $repo 'deploy/Build-VelaIso.ps1'
+$script = Join-Path $repo 'deploy/Build-NightglassIso.ps1'
 $ast = [Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$null)
 Check 'no parameter default uses $PSScriptRoot, which 5.1 leaves empty there' { $ast.ParamBlock.Extent.Text -notmatch 'PSScriptRoot|PSCommandPath|MyInvocation' }
 Check 'script is plain ASCII, because 5.1 misreads other encodings' { -not ([IO.File]::ReadAllBytes($script) | Where-Object { $_ -gt 127 }) }
 
 # --- The whole build, with stand-ins for the steps that need Windows ---
-$temp = Join-Path ([IO.Path]::GetTempPath()) "vela $([Guid]::NewGuid())"
+$temp = Join-Path ([IO.Path]::GetTempPath()) "nightglass $([Guid]::NewGuid())"
 try {
     New-Item -ItemType Directory "$temp/disc/sources", "$temp/app", "$temp/out" | Out-Null
     Set-Content "$temp/disc/sources/install.wim" x; Set-Content "$temp/disc/setup.exe" x; Set-Content "$temp/win.iso" x
-    'Setup', 'Session', 'Launcher', 'Service' | ForEach-Object { Set-Content "$temp/app/Vela.$_.exe" x }
+    'Setup', 'Session', 'Launcher', 'Service' | ForEach-Object { Set-Content "$temp/app/Nightglass.$_.exe" x }
     $env:OS = 'Windows_NT'
     $state = @{ Dismounted = 0; Media = $null; MountFails = 0; Mounted = $false; MountedPath = $null; Signature = 'Valid'; Arch = 9; WriteFails = $false }
     function Test-Administrator { $true }
@@ -67,10 +67,10 @@ try {
     function Get-IsoBootProblem($Path, $Expected) { $state.Problem }
     $state.Problem = $null
     $WindowsIso = "$temp/win.iso"; $AppFolder = "$temp/app"; $DriverFolder = ''; $WorkFolder = "$temp/work"; $TimeZone = 'UTC'
-    function Build($name) { $script:OutputIso = "$temp/out/$name.iso"; Invoke-VelaIsoBuild *> $null }
+    function Build($name) { $script:OutputIso = "$temp/out/$name.iso"; Invoke-NightglassIsoBuild *> $null }
     function Clean { -not (Get-ChildItem "$temp/work" -ErrorAction SilentlyContinue) }
 
-    Check 'full build writes an ISO holding Windows, Vela and the answers' { Build a; (Test-Path "$temp/out/a.iso") -and -not ('install.wim', 'Vela.Setup.exe', 'unattend.xml', 'install.cmd' | Where-Object { $_ -notin $state.Media }) }
+    Check 'full build writes an ISO holding Windows, Nightglass and the answers' { Build a; (Test-Path "$temp/out/a.iso") -and -not ('install.wim', 'Nightglass.Setup.exe', 'unattend.xml', 'install.cmd' | Where-Object { $_ -notin $state.Media }) }
     Check 'temporary files are removed and the ISO is dismounted' { (Clean) -and $state.Dismounted -eq 1 }
     Check 'an existing output file is never overwritten' { (Throws { Build a } 'already exists') -and (Get-Content "$temp/out/a.iso") -eq 'iso' }
     Check 'an ISO that cannot be mounted in place is copied first' { $state.MountFails = 1; Build b; $state.MountedPath -like '*windows.iso' -and (Clean) }

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+    <EmbeddedResource Include="Text/translations.tsv" LogicalName="translations.tsv" />
+    <Using Include="Nightglass.Launcher.UI.Text.L" Static="true" />
+    <Using Include="Nightglass.Launcher.UI.Text" />
+    <PackageReference Include="Avalonia" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Simple" Version="11.3.24" />
+    <ProjectReference Include="../Nightglass.Core/Nightglass.Core.csproj" />
+  </ItemGroup>
+</Project>

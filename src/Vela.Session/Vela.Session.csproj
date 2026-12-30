@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>$(WindowsTfm)</TargetFramework>
-    <SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
-  </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../Vela.Platform.Windows/Vela.Platform.Windows.csproj" /></ItemGroup>
-</Project>

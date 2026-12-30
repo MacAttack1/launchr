@@ -1,0 +1,145 @@
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
+using Nightglass.Contracts;
+using Nightglass.Core.Infrastructure;
+using Nightglass.Core.Library;
+using Nightglass.Core.Modes;
+using Nightglass.Core.Stores;
+using Nightglass.Core.Updates;
+using Nightglass.Launcher.UI;
+using Nightglass.Launcher.UI.Text;
+using Nightglass.Platform.Windows;
+
+static class Program
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        var paths = AppPaths.ForCurrentUser();
+        var log = new Log(paths.Logs, "launcher");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => log.Error("Launcher crashed", e.ExceptionObject as Exception);
+        try
+        {
+            var adapters = Screen.Adapters();
+            var software = args.Contains("--software") || BlankScreen.NeedsBasicDrawing(adapters);
+            log.Info($"Display adapters: {string.Join(", ", adapters)}. Drawing {(software ? "without" : "with")} the GPU");
+            return AppBuilder.Configure(() => new LauncherApp(paths, log, software)).UseWin32().UseSkia()
+                .With(new Win32PlatformOptions { RenderingMode = software ? [Win32RenderingMode.Software] : [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software] })
+                .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+        }
+        catch (Exception e) { log.Error("Launcher failed", e); return 1; }
+    }
+}
+
+sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
+{
+    public override void OnFrameworkInitializationCompleted()
+    {
+        var settings = AppSettings.Load(paths.Settings);
+        var link = new SessionLink(log);
+        // Program Files is writable by administrators only, which is what makes loading plugins from it safe.
+        var stores = StoreRegistry.Load(Path.Combine(AppContext.BaseDirectory, "plugins"), log.Info).Providers;
+        var services = new LauncherServices(new GameLibrary(paths.Library), stores, new WindowsStoreHost(log.Info), new SystemControls(paths, log.Info), link, new WindowPlatform(), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), log.Info);
+        var window = new MainWindow(services, still: software);
+        window.Opened += async (_, _) =>
+        {
+            // The session host waits for this. Report ready only once something is really on the screen.
+            if (await StaysBlankAsync())
+            {
+                log.Error("The screen is black although the launcher is running");
+                if (!software) { Environment.Exit(BlankScreen.ExitCode); return; }
+            }
+            await link.ConnectAsync();
+            await window.State.RefreshAsync();
+            if (settings.Profile is { } profile) await Task.Run(() => services.System.ApplyProfile(profile));
+            window.State.Raise();
+        };
+        ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).MainWindow = window;
+        StartController(window);
+        // One failing control must not take the whole shell down. Crash recovery is for what this cannot catch.
+        Dispatcher.UIThread.UnhandledException += (_, e) => { log.Error("Interface error", e.Exception); e.Handled = true; window.State.Tell(L.T("Something went wrong. The details are in the log.")); };
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    static async Task<bool> StaysBlankAsync()
+    {
+        for (var i = 0; i < 8; i++) // up to 4 seconds, normally done at the first look
+        {
+            await Task.Delay(500);
+            if (!BlankScreen.IsBlank(Screen.Sample())) return false;
+        }
+        return true;
+    }
+
+    static void StartController(MainWindow window)
+    {
+        var pads = new XInput();
+        var repeat = new NavRepeater(window.Navigate);
+        var timer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(16) };
+        timer.Tick += (_, _) =>
+        {
+            var active = window.IsActive || window.Quick.IsActive;
+            timer.Interval = TimeSpan.FromMilliseconds(active ? 16 : 250); // almost no work while a game is in front
+            pads.Poll(b => { if (active) repeat.Press(b); }, repeat.Release, repeat.Reset);
+            if (active) repeat.Tick(pads.LeftStick.X, pads.LeftStick.Y, DateTimeOffset.UtcNow); else repeat.Reset();
+        };
+        timer.Start();
+    }
+}
+
+sealed class SessionLink(Log log) : ISessionLink
+{
+    MessageChannel? _channel;
+    public event Action<SessionMessage>? Received;
+    public Task SendAsync(SessionMessage message) => _channel?.SendAsync(message) ?? throw new InvalidOperationException("Not connected");
+
+    public async Task ConnectAsync()
+    {
+        if (await SessionPipe.ConnectAsync(TimeSpan.FromSeconds(10)) is not { } channel) { log.Error("No session host to connect to"); return; }
+        _channel = channel;
+        await channel.SendAsync(new LauncherReady(Environment.ProcessId));
+        _ = Task.Run(async () =>
+        {
+            try { while (await channel.ReceiveAsync() is { } m) Received?.Invoke(m); } catch (IOException) { }
+            _channel = null;
+            log.Error("The session host closed the connection");
+            _ = RetryAsync();
+        });
+    }
+    async Task RetryAsync() { while (_channel is null) { await Task.Delay(3000); await ConnectAsync(); } }
+}
+
+/// <summary>Runs the setup program with administrator rights, so Windows asks once however many stores are chosen.</summary>
+sealed class StoreInstaller(Log log) : IStoreInstaller
+{
+    public async Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> storeIds)
+    {
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Nightglass.Setup.exe")) { UseShellExecute = true, Verb = "runas", WindowStyle = System.Diagnostics.ProcessWindowStyle.Minimized };
+            start.ArgumentList.Add("install-stores");
+            foreach (var id in storeIds) start.ArgumentList.Add(id);
+            using var p = System.Diagnostics.Process.Start(start)!;
+            await p.WaitForExitAsync();
+            log.Info($"Store installation ended with {p.ExitCode}");
+            return p.ExitCode switch { 0 => StoreInstallResult.Done, 3 => StoreInstallResult.NotReady, _ => StoreInstallResult.SomeFailed };
+        }
+        catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 1223) { return StoreInstallResult.Declined; }
+    }
+}
+
+sealed class WindowPlatform : IWindowPlatform
+{
+    [DllImport("user32")] static extern bool AllowSetForegroundWindow(int pid);
+    [DllImport("user32")] static extern nint GetForegroundWindow();
+    [DllImport("user32", EntryPoint = "GetWindowLongPtrW")] static extern nint GetWindowLong(nint h, int i);
+    [DllImport("user32", EntryPoint = "SetWindowLongPtrW")] static extern nint SetWindowLong(nint h, int i, nint v);
+    public void AllowNextForeground() => AllowSetForegroundWindow(-1);
+    public void Activate(nint window) => StartConditions.Activate(window);
+    public nint Foreground => GetForegroundWindow();
+    // Transparent to the mouse, never activated, and absent from Alt+Tab.
+    public void MakeClickThrough(nint window) => SetWindowLong(window, -20, GetWindowLong(window, -20) | 0x20 | 0x80000 | 0x08000000 | 0x80);
+}

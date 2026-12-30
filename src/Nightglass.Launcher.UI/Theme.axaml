@@ -1,0 +1,86 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <!-- Recoloured by Sky.Use. Text colours stay the same in every theme. -->
+    <SolidColorBrush x:Key="Deep" Color="#090D22"/>
+    <SolidColorBrush x:Key="Panel" Color="#F2090D22"/>
+    <SolidColorBrush x:Key="Raised" Color="#B01D2650"/>
+    <SolidColorBrush x:Key="Hover" Color="#1D2650"/>
+    <SolidColorBrush x:Key="Glass" Color="#8C1D2650"/>
+    <SolidColorBrush x:Key="Signal" Color="#8FEBD2"/>
+    <SolidColorBrush x:Key="OnSignal" Color="#062019"/>
+    <SolidColorBrush x:Key="Canvas" Color="#F5F3EC"/>
+    <SolidColorBrush x:Key="Mist" Color="#B4BBD8"/>
+    <SolidColorBrush x:Key="Flare" Color="#FF8F80"/>
+    <LinearGradientBrush x:Key="Edge" StartPoint="0%,0%" EndPoint="60%,100%"><GradientStop Offset="0" Color="#59FFFFFF"/><GradientStop Offset="0.4" Color="#14FFFFFF"/><GradientStop Offset="1" Color="#26FFFFFF"/></LinearGradientBrush>
+    <FontFamily x:Key="Face">avares://Nightglass.Launcher.UI/Assets#Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
+  </Styles.Resources>
+
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="{StaticResource Face}"/>
+    <Setter Property="FontSize" Value="20"/>
+    <Setter Property="Foreground" Value="{StaticResource Canvas}"/>
+    <Setter Property="Background" Value="{StaticResource Deep}"/>
+  </Style>
+  <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="64"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LineHeight" Value="70"/><Setter Property="LetterSpacing" Value="-1"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+  <Style Selector="TextBlock.heading"><Setter Property="FontSize" Value="38"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LetterSpacing" Value="-0.4"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+  <Style Selector="TextBlock.group"><Setter Property="FontSize" Value="24"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,18,0,8"/></Style>
+  <Style Selector="TextBlock.quiet"><Setter Property="Foreground" Value="{StaticResource Mist}"/></Style>
+  <Style Selector="TextBlock.small"><Setter Property="FontSize" Value="17"/></Style>
+  <Style Selector="TextBlock.strong"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+
+  <Style Selector="Border.glass">
+    <Setter Property="Background" Value="{StaticResource Glass}"/><Setter Property="BorderBrush" Value="{StaticResource Edge}"/><Setter Property="BorderThickness" Value="1.2"/><Setter Property="CornerRadius" Value="22"/>
+  </Style>
+
+  <!-- Every focusable thing is a Button. Focus is the lamp-coloured fill, everywhere, so it is never in doubt. -->
+  <Style Selector="Button">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{StaticResource Canvas}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="20,12"/>
+    <Setter Property="CornerRadius" Value="14"/>
+    <Setter Property="FontSize" Value="20"/>
+    <Setter Property="MinHeight" Value="54"/>
+    <Setter Property="FocusAdorner" Value="{x:Null}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.cover /template/ ContentPresenter"><Setter Property="ClipToBounds" Value="False"/></Style>
+  <Style Selector="Button.solid"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource Edge}"/><Setter Property="BorderThickness" Value="1.2"/><Setter Property="HorizontalContentAlignment" Value="Center"/></Style>
+  <Style Selector="Button.play"><Setter Property="FontSize" Value="24"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="Foreground" Value="#0B0C14"/><Setter Property="MinHeight" Value="66"/><Setter Property="Padding" Value="30,14"/><Setter Property="CornerRadius" Value="33"/><Setter Property="BorderThickness" Value="4"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+  <Style Selector="Button.key"><Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="Padding" Value="6"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Margin" Value="3"/><Setter Property="CornerRadius" Value="10"/></Style>
+  <Style Selector="Button.danger"><Setter Property="Foreground" Value="{StaticResource Flare}"/></Style>
+  <Style Selector="Button:pointerover"><Setter Property="Background" Value="{StaticResource Hover}"/></Style>
+  <Style Selector="Button.chosen"><Setter Property="Background" Value="{StaticResource Raised}"/></Style>
+  <Style Selector="Button:focus"><Setter Property="Background" Value="{StaticResource Signal}"/><Setter Property="Foreground" Value="{StaticResource OnSignal}"/></Style>
+  <Style Selector="Button:focus TextBlock.quiet"><Setter Property="Foreground" Value="{StaticResource OnSignal}"/></Style>
+  <Style Selector="Button:disabled"><Setter Property="Opacity" Value="0.45"/></Style>
+  <!-- The Play button keeps its game's colour. A bright ring shows the focus. -->
+  <Style Selector="Button.play:pointerover"><Setter Property="BorderBrush" Value="#80FFFFFF"/></Style>
+  <Style Selector="Button.play:focus"><Setter Property="Foreground" Value="#0B0C14"/><Setter Property="BorderBrush" Value="#FFFFFFFF"/></Style>
+
+  <Style Selector="Button.tab"><Setter Property="FontSize" Value="21"/><Setter Property="Padding" Value="18,0"/><Setter Property="MinHeight" Value="44"/><Setter Property="CornerRadius" Value="22"/><Setter Property="Foreground" Value="{StaticResource Mist}"/></Style>
+  <Style Selector="Button.tab.current"><Setter Property="Foreground" Value="{StaticResource Canvas}"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="Background" Value="{StaticResource Hover}"/></Style>
+  <Style Selector="Button.tab:focus"><Setter Property="Background" Value="{StaticResource Signal}"/><Setter Property="Foreground" Value="{StaticResource OnSignal}"/></Style>
+
+  <!-- Covers grow and light up when focused instead of changing colour. -->
+  <Style Selector="Button.cover">
+    <Setter Property="Padding" Value="0"/><Setter Property="CornerRadius" Value="12"/><Setter Property="ClipToBounds" Value="False"/>
+    <Setter Property="VerticalAlignment" Value="Bottom"/><Setter Property="VerticalContentAlignment" Value="Stretch"/>
+    <Setter Property="RenderTransformOrigin" Value="50%,60%"/><Setter Property="RenderTransform" Value="scale(1)"/>
+  </Style>
+  <Style Selector="Button.cover:focus"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{StaticResource Canvas}"/><Setter Property="RenderTransform" Value="scale(1.07)"/><Setter Property="ZIndex" Value="1"/></Style>
+  <Style Selector="Window:not(.still) Button.cover"><Setter Property="Transitions"><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut"/></Transitions></Setter></Style>
+  <Style Selector="Button.cover Border.halo"><Setter Property="Opacity" Value="0"/></Style>
+  <Style Selector="Button.cover:focus Border.halo"><Setter Property="Opacity" Value="1"/></Style>
+
+  <Style Selector="ScrollViewer"><Setter Property="VerticalScrollBarVisibility" Value="Hidden"/><Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/></Style>
+</Styles>

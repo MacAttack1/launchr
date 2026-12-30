@@ -1,0 +1,309 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Nightglass.Contracts;
+using Nightglass.Core.Device;
+using Nightglass.Core.Infrastructure;
+using Nightglass.Core.Library;
+using Nightglass.Core.Performance;
+using Nightglass.Core.Updates;
+using Nightglass.Launcher.UI;
+using Nightglass.Launcher.UI.Controls;
+using Nightglass.Launcher.UI.Screens;
+using Nightglass.Launcher.UI.Text;
+using Nightglass.UI.Tests;
+
+[assembly: AvaloniaTestApplication(typeof(TestApp))]
+namespace Nightglass.UI.Tests;
+
+public static class TestApp { public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<NightglassApp>().UseSkia().UseHeadless(new() { UseHeadlessDrawing = false }); }
+
+sealed class FakeSystem : ISystemControls
+{
+    public bool Handheld = true;
+    public BatteryInfo? Battery => Handheld ? new(72, false, TimeSpan.FromMinutes(155)) : null;
+    public int? Volume { get; set; } = 40;
+    public bool Muted { get; set; }
+    int _b = 60; public int? Brightness { get => Handheld ? _b : null; set => _b = value ?? 0; }
+    public DisplayModeInfo? CurrentDisplayMode { get; private set; } = new(1920, 1080, 120);
+    public IReadOnlyList<DisplayModeInfo> DisplayModes => [new(1920, 1080, 120), new(1920, 1080, 60), new(1280, 720, 60)];
+    public bool SetDisplayMode(DisplayModeInfo m) { CurrentDisplayMode = m; return true; }
+    public bool Online { get; set; }
+    public Task<bool?> GetRadioAsync(RadioKind k) => Task.FromResult<bool?>(Handheld ? true : null);
+    public Task<bool> SetRadioAsync(RadioKind k, bool on) => Task.FromResult(true);
+    public Task<IReadOnlyList<WifiNetwork>> ScanWifiAsync() => Task.FromResult<IReadOnlyList<WifiNetwork>>([new("Harbour", 4, true, false), new("Cafe", 2, false, false)]);
+    public string? Password; public Task<string?> ConnectWifiAsync(string n, string? p) { Password = p; return Task.FromResult<string?>(null); }
+    public Task<IReadOnlyList<BluetoothDevice>> FindBluetoothAsync() => Task.FromResult<IReadOnlyList<BluetoothDevice>>([]);
+    public Task<string?> PairBluetoothAsync(string id) => Task.FromResult<string?>(null);
+    public PerformanceProfile? ActiveProfile { get; private set; }
+    public bool ApplyProfile(PerformanceProfile p) { ActiveProfile = p; return true; }
+    public bool RestoreOriginalPower() { ActiveProfile = null; return true; }
+    public PerformanceSample Sample() => new(23, 81, 7.4, 16);
+    public Task<string> CaptureScreenAsync() => Task.FromResult("/x/Capture.png");
+    public DeviceSummary Describe() => new("Test device", "CPU", "GPU", "16 GB", "Windows 11", "100 GB free of 500 GB");
+    public IReadOnlyList<StartupApp> StartupApps => [new("Device button service", "x.exe")];
+}
+sealed class FakeLink : ISessionLink
+{
+    public List<SessionMessage> Sent = [];
+    public event Action<SessionMessage>? Received;
+    public Task SendAsync(SessionMessage m) { Sent.Add(m); return Task.CompletedTask; }
+    public void Push(SessionMessage m) { Received?.Invoke(m); Dispatcher.UIThread.RunJobs(); }
+}
+sealed class FakeWindows : IWindowPlatform { public void AllowNextForeground() { } public void Activate(nint w) { } public nint Foreground => 0; public void MakeClickThrough(nint w) { } }
+sealed class FakeStore(params StoreGame[] games) : IStoreProvider
+{
+    public string Id => "steam"; public string DisplayName => "Steam"; public bool IsPresent(IStoreHost h) => true;
+    public IEnumerable<StoreGame> FindInstalledGames(IStoreHost h) => games; public LaunchSpec? OpenClient(IStoreHost h) => new(LaunchKind.Uri, "steam://open");
+}
+sealed class OtherStore(string id, string name, bool present) : IStoreProvider
+{
+    public bool Present = present;
+    public string Id => id; public string DisplayName => name; public bool IsPresent(IStoreHost h) => Present;
+    public IEnumerable<StoreGame> FindInstalledGames(IStoreHost h) => []; public LaunchSpec? OpenClient(IStoreHost h) => new(LaunchKind.Uri, id + "://");
+}
+sealed class FakeInstaller : IStoreInstaller
+{
+    public List<string> Asked = []; public StoreInstallResult Result = StoreInstallResult.Done;
+    public Action? Then; public Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> ids) { Asked.AddRange(ids); Then?.Invoke(); return Task.FromResult(Result); }
+}
+sealed class NoHost : IStoreHost
+{
+    public string ProgramData => ""; public string LocalAppData => ""; public string RoamingAppData => ""; public IReadOnlyList<string> DriveRoots => [];
+    public IReadOnlyList<string> RegistrySubKeys(string k) => []; public string? RegistryValue(string k, string n) => null; public void Log(string m) { }
+}
+
+public class UiTests
+{
+    readonly FakeLink _link = new();
+    readonly FakeSystem _system = new();
+    readonly string _dir = Directory.CreateTempSubdirectory("nightglassui").FullName;
+
+    readonly FakeInstaller _installer = new();
+    readonly OtherStore _epic = new("epic", "Epic Games", false);
+    UpdateFiles Updates => new(Path.Combine(_dir, "shared"), Path.Combine(_dir, "protected"));
+
+    async Task<MainWindow> OpenAsync(int w = 1280, int h = 800, bool empty = false, bool setupDone = true, string? language = "en", string sky = "Midwatch")
+    {
+        // Invented titles: these are layout samples, not a claim about any real game.
+        string[] titles = ["Lanterns of Brine", "Kiln", "The Long Meridian: Definitive Edition", "Saltmarsh Rally", "Paper Leviathan", "Outpost Nine", "Tidewrack", "Gearhollow", "Moth & Marrow", "Quiet Orbit", "Umber Court", "Foxglove Station"];
+        var games = titles.Select((t, i) => new StoreGame("steam", i.ToString(), t, new(LaunchKind.Uri, "steam://rungameid/" + i, ProcessRoot: "/g"))
+        {
+            Playtime = TimeSpan.FromHours(i * 7), LastPlayed = i is > 0 and < 5 ? DateTimeOffset.Now.AddDays(-i) : null, Description = "Sail a sinking archipelago, trade what you salvage and keep the lighthouse lit through the winter.",
+            State = i == 3 ? InstallState.Downloading : InstallState.Installed, DownloadProgress = i == 3 ? .42 : null
+        }).ToArray();
+        var lib = new GameLibrary(Path.Combine(_dir, "lib.json"));
+        var window = new MainWindow(new(lib, [new FakeStore(empty ? [] : games), _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, new FakeWindows(), new AppPaths(_dir), new AppSettings { ReduceMotion = true, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, _ => { }));
+        window.Width = w; window.Height = h;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        await window.State.RefreshAsync();
+        Settle();
+        return window;
+    }
+    static void Settle() { for (var i = 0; i < 4; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); } }
+    static void Nav(MainWindow w, params Nav[] keys) { foreach (var k in keys) { w.Navigate(k); Settle(); } }
+    static void Shot(Window w, string name)
+    {
+        if (Environment.GetEnvironmentVariable("NIGHTGLASS_SHOTS") is not { } dir) return;
+        Settle(); Directory.CreateDirectory(dir); w.CaptureRenderedFrame()!.Save(Path.Combine(dir, name + ".png"));
+    }
+    static string? Focused(Visual w) => SpatialFocus.Targets(w).FirstOrDefault(b => b.IsFocused) is { } b ? Avalonia.Automation.AutomationProperties.GetName(b) ?? b.Content as string ?? b.GetVisualDescendants().OfType<TextBlock>().First().Text : null;
+
+    [AvaloniaFact] public async Task Controller_can_browse_and_launch()
+    {
+        var w = await OpenAsync();
+        Assert.Equal("Kiln", Focused(w)); // most recently played comes first
+        Shot(w, "home");
+        Nav(w, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept);
+        var sent = Assert.IsType<LaunchGameRequest>(_link.Sent.Last());
+        Assert.Equal("The Long Meridian: Definitive Edition", sent.Title);
+        _link.Push(new GameStarted(sent.GameKey, sent.Title));
+        Nav(w, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept);
+        Assert.Single(_link.Sent); // a second game is refused while one runs
+        _link.Push(new GameEnded(sent.GameKey, 7200));
+        Assert.Null(w.State.Running);
+        Assert.Equal(7200, w.State.S.Library.Games.Single(g => g.Title == sent.Title).Record.TrackedSeconds);
+    }
+
+    [AvaloniaFact] public async Task Every_page_is_reachable_and_back_returns_home()
+    {
+        var w = await OpenAsync();
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab); Shot(w, "library"); Assert.Equal("All games", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Right); Assert.Contains(Focused(w), new[] { "Search", "Foxglove Station", "Gearhollow", "Lanterns of Brine", "Kiln" });
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab); Shot(w, "stores"); Assert.NotNull(Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab); Shot(w, "settings"); Assert.Equal("Appearance", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal("Volume", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Right); Assert.Equal(45, _system.Volume);
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal("Sound and screen", Focused(w)); // first back to the groups, then home
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal("Kiln", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Details); Shot(w, "game"); Assert.Equal("Play", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept);
+        Assert.True(w.State.S.Library.Games.Single(g => g.Title == "Kiln").Record.Favorite);
+        Assert.Equal("Favourite", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal("Kiln", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Down); Shot(w, "home-shelves"); Assert.Equal("Kiln", Focused(w)); // the favourites shelf now holds it too
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal("Kiln", Focused(w));
+    }
+
+    [AvaloniaFact] public async Task Every_setting_can_be_reached_with_a_stick()
+    {
+        var w = await OpenAsync();
+        Nav(w, Nightglass.Launcher.UI.Nav.PreviousTab);
+        for (var group = 0; group < 8; group++)
+        {
+            while (FocusIndex(w) is var at && at != group) Nav(w, at < group ? Nightglass.Launcher.UI.Nav.Down : Nightglass.Launcher.UI.Nav.Up);
+            var name = Focused(w)!;
+            Nav(w, Nightglass.Launcher.UI.Nav.Accept); Shot(w, "settings-" + group);
+            var all = SpatialFocus.Targets(w).Where(b => !b.Classes.Contains("tab") && !b.Classes.Contains("chosen") && b.TranslatePoint(default, w)!.Value.X > 340 * w.Width / 1280).ToHashSet();
+            for (var i = 0; i < 10; i++) Nav(w, Nightglass.Launcher.UI.Nav.Up);
+            var seen = new HashSet<Button>();
+            for (var i = 0; i < 10; i++) { if (SpatialFocus.Targets(w).FirstOrDefault(b => b.IsFocused) is { } f) seen.Add(f); Nav(w, Nightglass.Launcher.UI.Nav.Down); }
+            Assert.NotEmpty(all);
+            Assert.True(!all.Except(seen).Any(), $"{name}: not reached " + string.Join(", ", all.Except(seen).Select(b => b.GetVisualDescendants().OfType<TextBlock>().First().Text)));
+            Nav(w, Nightglass.Launcher.UI.Nav.Back); Assert.Equal(name, Focused(w));
+        }
+    }
+    static int FocusIndex(MainWindow w) { var f = SpatialFocus.Targets(w).First(b => b.IsFocused); return f.Parent is StackPanel p ? p.Children.IndexOf(f) : -1; }
+
+    [AvaloniaFact] public async Task Setup_walks_through_language_stores_and_ends_on_home()
+    {
+        var w = await OpenAsync(setupDone: false);
+        Assert.IsType<SetupScreen>(w.Host.Top); Shot(w, "setup-1-language"); Assert.Equal("English", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal("es", w.State.S.Settings.Language); Assert.Equal("Español", Focused(w)); Shot(w, "setup-1-spanish");
+        Nav(w, Nightglass.Launcher.UI.Nav.Up, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Accept); // English again, and once more to continue
+        Shot(w, "setup-2-internet"); Assert.Equal("Continue", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Up, Nightglass.Launcher.UI.Nav.Up, Nightglass.Launcher.UI.Nav.Up); Nav(w, Nightglass.Launcher.UI.Nav.Down); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<TextDialog>(w.Host.Top);
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Menu); Assert.Equal("1", _system.Password); Assert.IsType<SetupScreen>(w.Host.Top);
+        _system.Online = true;
+        ToContinue(w); Shot(w, "setup-3-look"); Assert.Equal("Midwatch", Focused(w));
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal("Ember", w.State.S.Settings.Sky); Shot(w, "setup-3-ember");
+        ToContinue(w);
+        FocusOn(w, "epic"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Shot(w, "setup-4-stores");
+        _installer.Then = () => _epic.Present = true;
+        FocusText(w, "Install 1 store"); Nav(w, Nightglass.Launcher.UI.Nav.Accept);
+        Assert.Equal(["epic"], _installer.Asked); Shot(w, "setup-4-installed");
+        FocusOn(w, "epic"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); // now it opens, to sign in
+        Assert.Equal("store:epic", Assert.IsType<LaunchGameRequest>(_link.Sent.Last()).GameKey);
+        ToContinue(w); Shot(w, "setup-5-button"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<LearnButtonRequest>(_link.Sent.Last());
+        _link.Push(new ButtonLearned("pad:a", "A")); Assert.False(File.Exists(Path.Combine(_dir, "bindings.json"))); // a game button is refused
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept); _link.Push(new ButtonLearned("hid:0B05:1ABE", "Device button")); Settle();
+        Assert.Contains("1ABE", File.ReadAllText(Path.Combine(_dir, "bindings.json")));
+        ToContinue(w); Shot(w, "setup-6-power"); Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Assert.NotNull(w.State.S.Settings.Profile);
+        ToContinue(w); Shot(w, "setup-7-done"); Assert.False(w.State.S.Settings.SetupDone);
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.True(w.State.S.Settings.SetupDone); Assert.IsType<Frame>(w.Host.Top); Assert.Equal("Kiln", Focused(w));
+    }
+    static void FocusOn(MainWindow w, string tag) { SpatialFocus.Targets(w).First(b => b.Tag as string == tag).Focus(); Settle(); }
+    static void FocusText(MainWindow w, string text) { SpatialFocus.Targets(w).First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text)).Focus(); Settle(); }
+    /// <summary>Goes down with the stick until Continue has the focus, which proves that it can be reached, and presses it.</summary>
+    static void ToContinue(MainWindow w)
+    {
+        for (var i = 0; i < 14 && Focused(w) != "Continue"; i++) Nav(w, Nightglass.Launcher.UI.Nav.Down);
+        for (var i = 0; i < 3 && Focused(w) != "Continue"; i++) Nav(w, Nightglass.Launcher.UI.Nav.Right);
+        Assert.Equal("Continue", Focused(w)); Nav(w, Nightglass.Launcher.UI.Nav.Accept);
+    }
+
+    [AvaloniaFact] public async Task Setup_continues_where_it_stopped_and_leaves_out_power_on_a_desktop_pc()
+    {
+        _system.Handheld = false; _system.Online = true;
+        var w = await OpenAsync(setupDone: false);
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal(1, w.State.S.Settings.SetupStep); Shot(w, "setup-2-online");
+        var again = new SetupScreen(w.State, 5); w.Host.Push(again); Settle();
+        Assert.Contains("Everything is ready", again.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+    }
+
+    [AvaloniaFact] public async Task Updates_page_shows_what_the_service_reports()
+    {
+        Updates.Status = new(UpdateState.Ready, "0.9.0", "- Better sails", DateTimeOffset.Now);
+        var w = await OpenAsync();
+        var shown = w.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+        Assert.Contains("Update ready", shown);
+        SpatialFocus.Targets(w).First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Update ready")).Focus(); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Shot(w, "updates");
+        FocusText(w, "Restart and update"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal(new PowerRequest(PowerAction.Restart), _link.Sent.Last());
+        FocusText(w, "Update automatically"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.False(Updates.Automatic); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.True(Updates.Automatic);
+        FocusText(w, "Check now"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.True(Updates.CheckRequested);
+    }
+
+    [AvaloniaTheory, InlineData("es"), InlineData("fr"), InlineData("de"), InlineData("pt")] public async Task Other_languages_fit(string code)
+    {
+        var w = await OpenAsync(language: code); Shot(w, "home-" + code);
+        Nav(w, Nightglass.Launcher.UI.Nav.PreviousTab); Shot(w, "settings-" + code);
+        L.Use("en");
+    }
+    [AvaloniaTheory, InlineData("Aurora"), InlineData("Ember"), InlineData("Moonless")] public async Task Skies(string sky) { var w = await OpenAsync(sky: sky); Shot(w, "sky-" + sky); Sky.Use("Midwatch"); }
+
+    [Fact] public void Every_text_is_translated()
+    {
+        var root = AppContext.BaseDirectory; while (!Directory.Exists(Path.Combine(root, "src"))) root = Path.GetDirectoryName(root)!;
+        var used = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains("obj") && f.Contains("Launcher"))
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "(?<![A-Za-z])T\\(\"((?:[^\"\\\\]|\\\\.)*)\"")).Select(m => m.Groups[1].Value.Replace("\\\"", "\"")).Concat(Sky.All.Select(s => s.Name)).Distinct().ToList();
+        Assert.True(used.Count > 150);
+        if (Environment.GetEnvironmentVariable("NIGHTGLASS_TEXTS") is { } list) File.WriteAllLines(list, used);
+        Assert.Empty(used.Except(L.Translations.Keys));
+        Assert.Empty(L.Translations.Keys.Except(used)); // nothing left over
+        foreach (var (english, row) in L.Translations)
+            foreach (var other in row)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(other), english);
+                static IEnumerable<string> Marks(string s) => System.Text.RegularExpressions.Regex.Matches(s, @"\{\d(:[^}]*)?\}").Select(m => m.Value).Order();
+                Assert.True(Marks(english).SequenceEqual(Marks(other)), $"{english} / {other}");
+            }
+    }
+
+    [AvaloniaFact] public async Task Quick_menu_switches_mode_and_closes_games()
+    {
+        var w = await OpenAsync();
+        _link.Push(new GameStarted("kiln", "Kiln"));
+        _link.Push(new ActionTriggered(SystemAction.QuickMenu)); Settle();
+        Assert.True(w.Quick.IsVisible); Assert.Equal("Return to game", Focused(w.Quick)); Shot(w.Quick, "quick");
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Accept);
+        Assert.Equal(new StopGameRequest(false), _link.Sent.Last()); Assert.False(w.Quick.IsVisible);
+        _link.Push(new ModeChanged(OperatingMode.Desktop)); Assert.False(w.IsVisible);
+        _link.Push(new ActionTriggered(SystemAction.QuickMenu)); Settle(); Assert.True(w.Quick.IsVisible); // also on the desktop
+        _link.Push(new ActionTriggered(SystemAction.QuickMenu));
+        _link.Push(new ModeChanged(OperatingMode.Gaming)); Assert.True(w.IsVisible);
+        _link.Push(new ActionTriggered(SystemAction.PowerMenu)); Settle(); Shot(w.Quick, "power");
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Accept);
+        Assert.Equal(new PowerRequest(PowerAction.Restart), _link.Sent.Last());
+    }
+
+    [AvaloniaFact] public async Task Wifi_password_can_be_typed_with_a_controller()
+    {
+        var w = await OpenAsync(empty: true); Shot(w, "empty");
+        w.Host.Push(new WifiScreen(w.State)); Settle(); Shot(w, "wifi");
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Shot(w, "keyboard");
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Menu);
+        Assert.Equal("12", _system.Password);
+    }
+
+    [AvaloniaFact] public async Task Desktop_pc_shows_no_dead_controls_and_fits_4k()
+    {
+        _system.Handheld = false;
+        var w = await OpenAsync(3840, 2160); Shot(w, "home-4k");
+        w.Quick.Toggle(); Settle();
+        var text = w.Quick.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+        Assert.DoesNotContain("Brightness", text); Assert.DoesNotContain("Bluetooth", text); Assert.Contains("Volume", text);
+    }
+
+    [AvaloniaFact] public async Task Learned_button_is_saved()
+    {
+        var w = await OpenAsync();
+        w.Host.Push(new ButtonsScreen(w.State)); Settle(); Shot(w, "buttons");
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Accept);
+        Assert.IsType<LearnButtonRequest>(_link.Sent.Last());
+        _link.Push(new ButtonLearned("hid:0B05:1ABE:FF31:0076:5AA6", "Device button")); Settle();
+        Assert.Contains("5AA6", File.ReadAllText(Path.Combine(_dir, "bindings.json"))); Assert.IsType<ReloadBindingsRequest>(_link.Sent.Last());
+    }
+
+    [Fact] public void Held_direction_repeats_after_a_pause()
+    {
+        var seen = new List<Nav>(); var r = new NavRepeater(seen.Add); var t = DateTimeOffset.UnixEpoch;
+        for (var ms = 0; ms <= 600; ms += 10) r.Tick(0.9, 0, t.AddMilliseconds(ms));
+        Assert.Equal(4, seen.Count); // at 0, 380, 480 and 580 ms with 10 ms ticks
+        r.Tick(0.5, 0, t.AddMilliseconds(610)); r.Tick(0, 0, t.AddMilliseconds(620)); r.Press("pad:a");
+        Assert.Equal(Nightglass.Launcher.UI.Nav.Accept, seen.Last());
+    }
+}

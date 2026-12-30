@@ -20,26 +20,26 @@ Explorer, waits for the taskbar and puts the value back. If power fails in betwe
 
 ```
 Winlogon
-  └─ Vela.Session.exe     the shell. No interface. Owns mode, buttons, game launching, crash recovery
-       ├─ Vela.Launcher.exe    interface and quick menu (JSON lines over a pipe only this user can open)
+  └─ Nightglass.Session.exe     the shell. No interface. Owns mode, buttons, game launching, crash recovery
+       ├─ Nightglass.Launcher.exe    interface and quick menu (JSON lines over a pipe only this user can open)
        ├─ explorer.exe         Desktop Mode only
        └─ games
-Vela.Service.exe          LocalSystem watchdog. Accepts no commands
-Vela.Setup.exe            install, uninstall, plan, status
+Nightglass.Service.exe          LocalSystem watchdog. Accepts no commands
+Nightglass.Setup.exe            install, uninstall, plan, status
 ```
 
 The shell is separate from the launcher, so a launcher crash loses neither the game nor the way back.
 
 | Brief's component | Where |
 |---|---|
-| Gaming Launcher, Quick Access Overlay, System Settings | `Vela.Launcher.UI`, `Vela.Launcher` |
-| Game Library Manager | `Vela.Core/Library` |
-| Storefront Integration Framework | `Vela.Contracts/Stores.cs`, `Vela.Core/Stores` |
-| Operating Mode Manager | `Vela.Core/Modes`, `Vela.Session` |
-| Hardware Input Manager | `Vela.Core/Input`, `Vela.Platform.Windows/InputSources.cs` |
-| Performance Manager | `Vela.Core/Performance`, `Vela.Platform.Windows/Power.cs` |
-| Windows Shell Integration | `Vela.Platform.Windows/ExplorerShell.cs` |
-| Recovery and Diagnostics | `BootGuard`, `CrashPolicy`, `WatchdogPolicy`, `Vela.Service`, logs |
+| Gaming Launcher, Quick Access Overlay, System Settings | `Nightglass.Launcher.UI`, `Nightglass.Launcher` |
+| Game Library Manager | `Nightglass.Core/Library` |
+| Storefront Integration Framework | `Nightglass.Contracts/Stores.cs`, `Nightglass.Core/Stores` |
+| Operating Mode Manager | `Nightglass.Core/Modes`, `Nightglass.Session` |
+| Hardware Input Manager | `Nightglass.Core/Input`, `Nightglass.Platform.Windows/InputSources.cs` |
+| Performance Manager | `Nightglass.Core/Performance`, `Nightglass.Platform.Windows/Power.cs` |
+| Windows Shell Integration | `Nightglass.Platform.Windows/ExplorerShell.cs` |
+| Recovery and Diagnostics | `BootGuard`, `CrashPolicy`, `WatchdogPolicy`, `Nightglass.Service`, logs |
 | Background Service Manager | Startup program choice only. See TODO |
 | Update Manager | Not built. See TODO |
 
@@ -48,7 +48,7 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 1. The launcher crashes: restart up to 3 times in 2 minutes, drawing without the GPU from the second crash. Then the desktop.
 2. The launcher never becomes ready in two starts running: the next start opens the desktop and says why.
 3. Safe Mode, or Shift held at sign-in: the desktop.
-4. Neither Vela nor Explorer runs for 20 seconds: the watchdog service removes the shell value and starts Explorer.
+4. Neither Nightglass nor Explorer runs for 20 seconds: the watchdog service removes the shell value and starts Explorer.
 
 ## Other decisions
 
@@ -66,8 +66,8 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 - **The answers go to `sources\$OEM$\$$\Panther\unattend.xml`, not the root of the disc.** Setup does not carry a file from the
   root into the installed Windows unless it has a windowsPE pass, and ours has none so that the disk stays your choice.
   [Rufus](https://github.com/pbatard/rufus/blob/master/src/wue.c) uses the same place for the same reason.
-- **If the answers are still skipped**, SetupComplete.cmd leaves an "Install Vela" icon on the desktop. A failed automatic
-  installation leaves it too, with its output in `C:\VelaSetup\install.log`. A successful one removes it.
+- **If the answers are still skipped**, SetupComplete.cmd leaves an "Install Nightglass" icon on the desktop. A failed automatic
+  installation leaves it too, with its output in `C:\NightglassSetup\install.log`. A successful one removes it.
 
 ## Security consequences to know
 
@@ -78,5 +78,5 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 
 ## Adding a store
 
-Build a .NET 10 library that references `Vela.Contracts` and has a public class implementing `IStoreProvider`. Put it in
-`C:\Program Files\Vela\plugins\<Name>\<Name>.dll`. That folder is writable by administrators only, because plugins run with the user's rights.
+Build a .NET 10 library that references `Nightglass.Contracts` and has a public class implementing `IStoreProvider`. Put it in
+`C:\Program Files\Nightglass\plugins\<Name>\<Name>.dll`. That folder is writable by administrators only, because plugins run with the user's rights.

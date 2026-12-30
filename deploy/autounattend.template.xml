@@ -40,8 +40,8 @@
       <FirstLogonCommands>
         <SynchronousCommand wcm:action="add">
           <Order>1</Order>
-          <Description>Install Vela, then restart into Gaming Mode</Description>
-          <CommandLine>cmd /c C:\VelaSetup\install.cmd auto</CommandLine>
+          <Description>Install Nightglass, then restart into Gaming Mode</Description>
+          <CommandLine>cmd /c C:\NightglassSetup\install.cmd auto</CommandLine>
         </SynchronousCommand>
       </FirstLogonCommands>
     </component>

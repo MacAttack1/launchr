@@ -1,0 +1,262 @@
+{0}%, charging	{0} %, cargando	{0} %, en charge	{0} %, wird geladen	{0}%, carregando
+{0}%, {1} h {2} min left	{0} %, quedan {1} h {2} min	{0} %, reste {1} h {2} min	{0} %, noch {1} Std. {2} Min.	{0}%, restam {1} h {2} min
+Return to game	Volver al juego	Revenir au jeu	Zurück zum Spiel	Voltar ao jogo
+Close game	Cerrar el juego	Fermer le jeu	Spiel schließen	Fechar o jogo
+Close {0}?	¿Cerrar {0}?	Fermer {0} ?	{0} schließen?	Fechar {0}?
+Save your progress in the game first.	Guarda antes tu progreso en el juego.	Enregistrez d'abord votre progression dans le jeu.	Speichere vorher deinen Fortschritt im Spiel.	Salve antes seu progresso no jogo.
+Close	Cerrar	Fermer	Schließen	Fechar
+Force it to close	Forzar el cierre	Forcer la fermeture	Schließen erzwingen	Forçar o fechamento
+Cancel	Cancelar	Annuler	Abbrechen	Cancelar
+Wi-Fi networks	Redes Wi-Fi	Réseaux Wi-Fi	WLAN-Netzwerke	Redes Wi-Fi
+Switch to Desktop Mode	Cambiar al modo escritorio	Passer en mode Bureau	Zum Desktopmodus wechseln	Mudar para o modo desktop
+Return to Gaming Mode	Volver al modo juego	Revenir au mode Jeu	Zurück zum Spielmodus	Voltar ao modo jogo
+Power	Encendido	Alimentation	Ein/Aus	Energia
+Home	Inicio	Accueil	Start	Início
+Library	Biblioteca	Bibliothèque	Bibliothek	Biblioteca
+Stores	Tiendas	Boutiques	Stores	Lojas
+Settings	Ajustes	Réglages	Einstellungen	Ajustes
+Update ready	Actualización lista	Mise à jour prête	Update bereit	Atualização pronta
+Switch page	Cambiar de página	Changer de page	Seite wechseln	Trocar de página
+Something went wrong. The details are in the log.	Algo ha fallado. Los detalles están en el registro.	Un problème est survenu. Les détails sont dans le journal.	Etwas ist schiefgelaufen. Einzelheiten stehen im Protokoll.	Algo deu errado. Os detalhes estão no registro.
+{0} is already running.	{0} ya está abierto.	{0} est déjà ouvert.	{0} läuft bereits.	{0} já está aberto.
+Close {0} before starting another game.	Cierra {0} antes de abrir otro juego.	Fermez {0} avant de lancer un autre jeu.	Schließe {0}, bevor du ein anderes Spiel startest.	Feche {0} antes de abrir outro jogo.
+The performance profile for this game could not be applied.	No se pudo aplicar el perfil de rendimiento de este juego.	Le profil de performances de ce jeu n'a pas pu être appliqué.	Das Leistungsprofil für dieses Spiel konnte nicht angewendet werden.	Não foi possível aplicar o perfil de desempenho deste jogo.
+Starting {0}	Abriendo {0}	Lancement de {0}	{0} wird gestartet	Abrindo {0}
+{0} could not be opened.	No se pudo abrir {0}.	Impossible d'ouvrir {0}.	{0} konnte nicht geöffnet werden.	Não foi possível abrir {0}.
+The background service is not answering. Restart the device if this continues.	El servicio en segundo plano no responde. Reinicia el dispositivo si continúa.	Le service en arrière-plan ne répond pas. Redémarrez l'appareil si cela continue.	Der Hintergrunddienst antwortet nicht. Starte das Gerät neu, wenn das so bleibt.	O serviço em segundo plano não responde. Reinicie o dispositivo se continuar.
+{0} did not start. Its store may need attention in Desktop Mode.	{0} no se ha abierto. Puede que su tienda necesite atención en el modo escritorio.	{0} ne s'est pas lancé. Sa boutique attend peut-être une action en mode Bureau.	{0} wurde nicht gestartet. Vielleicht wartet der Store im Desktopmodus auf dich.	{0} não abriu. Talvez a loja precise de atenção no modo desktop.
+{0} added to favourites	{0} añadido a favoritos	{0} ajouté aux favoris	{0} zu den Favoriten hinzugefügt	{0} adicionado aos favoritos
+{0} removed from favourites	{0} quitado de favoritos	{0} retiré des favoris	{0} aus den Favoriten entfernt	{0} removido dos favoritos
+Added by you	Añadido por ti	Ajouté par vous	Von dir hinzugefügt	Adicionado por você
+{0:0} minutes played	{0:0} minutos jugados	{0:0} minutes de jeu	{0:0} Minuten gespielt	{0:0} minutos jogados
+{0:0} hours played	{0:0} horas jugadas	{0:0} heures de jeu	{0:0} Stunden gespielt	{0:0} horas jogadas
+Not played yet	Sin jugar todavía	Pas encore joué	Noch nicht gespielt	Ainda não jogado
+Last played today	Jugado hoy	Joué aujourd'hui	Heute gespielt	Jogado hoje
+Last played yesterday	Jugado ayer	Joué hier	Gestern gespielt	Jogado ontem
+Last played {0} days ago	Jugado hace {0} días	Joué il y a {0} jours	Vor {0} Tagen gespielt	Jogado há {0} dias
+Last played {0}	Jugado el {0}	Joué le {0}	Gespielt am {0}	Jogado em {0}
+Downloading, {0:P0}	Descargando, {0:P0}	Téléchargement, {0:P0}	Lädt, {0:P0}	Baixando, {0:P0}
+Downloading	Descargando	Téléchargement	Wird geladen	Baixando
+Update needed	Necesita actualizarse	Mise à jour requise	Update nötig	Precisa de atualização
+Battery saver	Ahorro de batería	Économie de batterie	Energiesparen	Economia de bateria
+Balanced	Equilibrado	Équilibré	Ausgewogen	Equilibrado
+Performance	Rendimiento	Performances	Leistung	Desempenho
+Maximum performance	Rendimiento máximo	Performances maximales	Maximale Leistung	Desempenho máximo
+Looking for networks	Buscando redes	Recherche de réseaux	Netzwerke werden gesucht	Procurando redes
+Wi-Fi	Wi-Fi	Wi-Fi	WLAN	Wi-Fi
+Search again	Buscar de nuevo	Relancer la recherche	Erneut suchen	Procurar de novo
+Connected	Conectado	Connecté	Verbunden	Conectado
+No networks found. Check that Wi-Fi is on, or plug in a network cable.	No se encontraron redes. Comprueba que el Wi-Fi está activado o conecta un cable.	Aucun réseau trouvé. Vérifiez que le Wi-Fi est activé ou branchez un câble réseau.	Keine Netzwerke gefunden. Prüfe, ob WLAN an ist, oder stecke ein Netzwerkkabel ein.	Nenhuma rede encontrada. Veja se o Wi-Fi está ligado ou conecte um cabo de rede.
+Choose a network.	Elige una red.	Choisissez un réseau.	Wähle ein Netzwerk.	Escolha uma rede.
+Wi-Fi could not be searched. Check that Wi-Fi is on.	No se pudieron buscar redes. Comprueba que el Wi-Fi está activado.	La recherche a échoué. Vérifiez que le Wi-Fi est activé.	Die Suche ist fehlgeschlagen. Prüfe, ob WLAN an ist.	Não foi possível procurar redes. Veja se o Wi-Fi está ligado.
+Password for {0}	Contraseña de {0}	Mot de passe de {0}	Passwort für {0}	Senha de {0}
+Connect	Conectar	Se connecter	Verbinden	Conectar
+Connecting to {0}	Conectando con {0}	Connexion à {0}	Verbindung mit {0}	Conectando a {0}
+Could not connect.	No se pudo conectar.	Connexion impossible.	Verbindung fehlgeschlagen.	Não foi possível conectar.
+Bluetooth devices	Dispositivos Bluetooth	Appareils Bluetooth	Bluetooth-Geräte	Dispositivos Bluetooth
+Put the controller or headset in pairing mode, then search.	Pon el mando o los auriculares en modo de emparejamiento y busca.	Mettez la manette ou le casque en mode d'association, puis lancez la recherche.	Versetze Controller oder Headset in den Kopplungsmodus und suche dann.	Coloque o controle ou o fone em modo de pareamento e procure.
+Search	Buscar	Rechercher	Suchen	Buscar
+Searching. This takes up to 30 seconds.	Buscando. Tarda hasta 30 segundos.	Recherche en cours. Cela prend jusqu'à 30 secondes.	Suche läuft. Das dauert bis zu 30 Sekunden.	Procurando. Leva até 30 segundos.
+Paired	Emparejado	Associé	Gekoppelt	Pareado
+Pair	Emparejar	Associer	Koppeln	Parear
+Nothing found. Check that the device is in pairing mode.	No se encontró nada. Comprueba que el dispositivo está en modo de emparejamiento.	Rien trouvé. Vérifiez que l'appareil est en mode d'association.	Nichts gefunden. Prüfe, ob das Gerät im Kopplungsmodus ist.	Nada encontrado. Veja se o dispositivo está em modo de pareamento.
+Choose a device to pair it.	Elige un dispositivo para emparejarlo.	Choisissez un appareil à associer.	Wähle ein Gerät zum Koppeln.	Escolha um dispositivo para parear.
+Bluetooth could not be searched. Check that it is on.	No se pudo buscar por Bluetooth. Comprueba que está activado.	La recherche Bluetooth a échoué. Vérifiez qu'il est activé.	Die Bluetooth-Suche ist fehlgeschlagen. Prüfe, ob Bluetooth an ist.	Não foi possível procurar por Bluetooth. Veja se está ligado.
+Pairing {0}	Emparejando {0}	Association de {0}	{0} wird gekoppelt	Pareando {0}
+{0} is paired.	{0} está emparejado.	{0} est associé.	{0} ist gekoppelt.	{0} está pareado.
+Pairing did not finish.	El emparejamiento no se completó.	L'association n'a pas abouti.	Die Kopplung wurde nicht abgeschlossen.	O pareamento não foi concluído.
+Play	Jugar	Jouer	Spielen	Jogar
+Details	Detalles	Détails	Details	Detalhes
+Favourite	Favorito	Favori	Favorit	Favorito
+No game starts with "{0}". Search again or choose All games.	Ningún juego empieza por «{0}». Busca otra vez o elige Todos los juegos.	Aucun jeu ne commence par « {0} ». Relancez la recherche ou choisissez Tous les jeux.	Kein Spiel beginnt mit „{0}“. Suche erneut oder wähle Alle Spiele.	Nenhum jogo começa com "{0}". Procure de novo ou escolha Todos os jogos.
+Nothing here yet. Choose another group on the left.	Todavía no hay nada aquí. Elige otro grupo a la izquierda.	Rien ici pour l'instant. Choisissez un autre groupe à gauche.	Hier ist noch nichts. Wähle links eine andere Gruppe.	Ainda não há nada aqui. Escolha outro grupo à esquerda.
+1 game	1 juego	1 jeu	1 Spiel	1 jogo
+{0} games	{0} juegos	{0} jeux	{0} Spiele	{0} jogos
+By last played	Por última partida	Par dernière partie	Zuletzt gespielt	Por última partida
+By name	Por nombre	Par nom	Nach Name	Por nome
+All games	Todos los juegos	Tous les jeux	Alle Spiele	Todos os jogos
+Favourites	Favoritos	Favoris	Favoriten	Favoritos
+Not started yet	Sin empezar	Pas encore commencés	Noch nicht begonnen	Ainda não iniciados
+Hidden	Ocultos	Masqués	Ausgeblendet	Ocultos
+Search your library	Busca en tu biblioteca	Rechercher dans votre bibliothèque	Durchsuche deine Bibliothek	Busque na sua biblioteca
+Select	Elegir	Choisir	Auswählen	Selecionar
+Back	Atrás	Retour	Zurück	Voltar
+Appearance	Apariencia	Apparence	Darstellung	Aparência
+Sound and screen	Sonido y pantalla	Son et écran	Ton und Bildschirm	Som e tela
+Connections	Conexiones	Connexions	Verbindungen	Conexões
+Controls	Controles	Commandes	Steuerung	Controles
+Updates	Actualizaciones	Mises à jour	Updates	Atualizações
+System	Sistema	Système	System	Sistema
+On	Activado	Activé	Ein	Ligado
+Off	Desactivado	Désactivé	Aus	Desligado
+Language	Idioma	Langue	Sprache	Idioma
+Night sky	Cielo nocturno	Ciel nocturne	Nachthimmel	Céu noturno
+Interface size	Tamaño de la interfaz	Taille de l'interface	Größe der Oberfläche	Tamanho da interface
+The new size is used the next time Gaming Mode starts.	El nuevo tamaño se usa la próxima vez que empiece el modo juego.	La nouvelle taille s'applique au prochain démarrage du mode Jeu.	Die neue Größe gilt beim nächsten Start des Spielmodus.	O novo tamanho vale na próxima vez que o modo jogo iniciar.
+Reduce motion	Reducir el movimiento	Réduire les animations	Bewegung reduzieren	Reduzir movimento
+Performance overlay	Medidor de rendimiento	Indicateur de performances	Leistungsanzeige	Medidor de desempenho
+Look for games again	Buscar juegos de nuevo	Rechercher à nouveau les jeux	Erneut nach Spielen suchen	Procurar jogos de novo
+{0} games found	{0} juegos encontrados	{0} jeux trouvés	{0} Spiele gefunden	{0} jogos encontrados
+Download missing artwork	Descargar las imágenes que faltan	Télécharger les images manquantes	Fehlende Bilder laden	Baixar imagens que faltam
+Buttons	Botones	Boutons	Tasten	Botões
+Programs that start in Gaming Mode	Programas que se abren en el modo juego	Programmes lancés en mode Jeu	Programme, die im Spielmodus starten	Programas que abrem no modo jogo
+System information	Información del sistema	Informations système	Systeminformationen	Informações do sistema
+Run setup again	Repetir la configuración	Relancer la configuration	Einrichtung erneut starten	Refazer a configuração
+Go to Desktop Mode	Ir al modo escritorio	Aller au mode Bureau	Zum Desktopmodus	Ir para o modo desktop
+Update automatically	Actualizar automáticamente	Mettre à jour automatiquement	Automatisch aktualisieren	Atualizar automaticamente
+Windows did not allow that change.	Windows no ha permitido ese cambio.	Windows n'a pas autorisé cette modification.	Windows hat diese Änderung nicht zugelassen.	O Windows não permitiu essa mudança.
+Restart and update	Reiniciar y actualizar	Redémarrer et mettre à jour	Neu starten und aktualisieren	Reiniciar e atualizar
+Check now	Buscar ahora	Vérifier maintenant	Jetzt suchen	Verificar agora
+Checking for updates	Buscando actualizaciones	Recherche de mises à jour	Suche nach Updates	Procurando atualizações
+Version {0} is ready	La versión {0} está lista	La version {0} est prête	Version {0} ist bereit	A versão {0} está pronta
+Downloading version {0}, {1:P0}	Descargando la versión {0}, {1:P0}	Téléchargement de la version {0}, {1:P0}	Version {0} wird geladen, {1:P0}	Baixando a versão {0}, {1:P0}
+The last check did not work	La última búsqueda no funcionó	La dernière vérification a échoué	Die letzte Suche ist fehlgeschlagen	A última verificação não funcionou
+You have the latest version	Tienes la última versión	Vous avez la dernière version	Du hast die neueste Version	Você tem a versão mais recente
+No updates are published yet	Todavía no hay actualizaciones publicadas	Aucune mise à jour n'est encore publiée	Es sind noch keine Updates veröffentlicht	Ainda não há atualizações publicadas
+Not checked yet	Sin comprobar todavía	Pas encore vérifié	Noch nicht gesucht	Ainda não verificado
+Last checked {0}.	Última búsqueda: {0}.	Dernière vérification : {0}.	Zuletzt gesucht: {0}.	Última verificação: {0}.
+It is installed when the device restarts. Shutting down is not enough.	Se instala al reiniciar el dispositivo. Apagarlo no basta.	Elle s'installe au redémarrage de l'appareil. L'éteindre ne suffit pas.	Es wird beim Neustart installiert. Herunterfahren reicht nicht.	Ela é instalada ao reiniciar o dispositivo. Desligar não basta.
+The update server could not be reached.	No se pudo contactar con el servidor de actualizaciones.	Le serveur de mises à jour est injoignable.	Der Update-Server war nicht erreichbar.	Não foi possível acessar o servidor de atualizações.
+The download was damaged and has been thrown away.	La descarga estaba dañada y se ha eliminado.	Le téléchargement était endommagé et a été supprimé.	Der Download war beschädigt und wurde gelöscht.	O download estava danificado e foi descartado.
+The details are in the watchdog log.	Los detalles están en el registro del servicio.	Les détails sont dans le journal du service.	Einzelheiten stehen im Protokoll des Dienstes.	Os detalhes estão no registro do serviço.
+This is version {0}.	Esta es la versión {0}.	Ceci est la version {0}.	Dies ist Version {0}.	Esta é a versão {0}.
+{0} is running. Anything you have not saved in it will be lost.	{0} está abierto. Se perderá lo que no hayas guardado.	{0} est ouvert. Tout ce qui n'y est pas enregistré sera perdu.	{0} läuft. Was du dort nicht gespeichert hast, geht verloren.	{0} está aberto. O que você não salvou nele será perdido.
+Sleep	Suspender	Mettre en veille	Energie sparen	Suspender
+Sleep?	¿Suspender?	Mettre en veille ?	Energie sparen?	Suspender?
+Restart	Reiniciar	Redémarrer	Neu starten	Reiniciar
+Restart?	¿Reiniciar?	Redémarrer ?	Neu starten?	Reiniciar?
+Shut down	Apagar	Éteindre	Herunterfahren	Desligar
+Shut down?	¿Apagar?	Éteindre ?	Herunterfahren?	Desligar?
+Sign out	Cerrar sesión	Se déconnecter	Abmelden	Sair da conta
+Sign out?	¿Cerrar sesión?	Se déconnecter ?	Abmelden?	Sair da conta?
+Restart to Windows recovery	Reiniciar en la recuperación de Windows	Redémarrer en mode récupération Windows	In die Windows-Wiederherstellung starten	Reiniciar na recuperação do Windows
+Restart to recovery?	¿Reiniciar en la recuperación?	Redémarrer en mode récupération ?	In die Wiederherstellung starten?	Reiniciar na recuperação?
+Reading device details	Leyendo los datos del dispositivo	Lecture des informations de l'appareil	Gerätedaten werden gelesen	Lendo os dados do dispositivo
+Done	Listo	Terminé	Fertig	Concluído
+Device	Dispositivo	Appareil	Gerät	Dispositivo
+Processor	Procesador	Processeur	Prozessor	Processador
+Graphics	Gráficos	Carte graphique	Grafik	Gráficos
+Memory	Memoria	Mémoire	Arbeitsspeicher	Memória
+Storage	Almacenamiento	Stockage	Speicher	Armazenamento
+Memory {0:0.0} of {1:0} GB	Memoria {0:0.0} de {1:0} GB	Mémoire {0:0.0} sur {1:0} Go	Speicher {0:0.0} von {1:0} GB	Memória {0:0.0} de {1:0} GB
+Battery {0}%	Batería {0} %	Batterie {0} %	Akku {0} %	Bateria {0}%
+Starts	Se abre	Se lance	Startet	Abre
+No programs are set to start with Windows.	Ningún programa se abre con Windows.	Aucun programme ne démarre avec Windows.	Keine Programme starten mit Windows.	Nenhum programa abre com o Windows.
+Windows starts these with the desktop. Turn on the ones your device needs for its own buttons or fans, and leave the rest off to save memory. Changes apply at the next start.	Windows abre estos programas con el escritorio. Activa los que tu dispositivo necesite para sus botones o ventiladores y deja el resto apagado para ahorrar memoria. Los cambios valen desde el próximo inicio.	Windows lance ces programmes avec le Bureau. Activez ceux dont votre appareil a besoin pour ses boutons ou ses ventilateurs et laissez les autres désactivés pour économiser la mémoire. Les changements s'appliquent au prochain démarrage.	Windows startet diese Programme mit dem Desktop. Schalte die ein, die dein Gerät für eigene Tasten oder Lüfter braucht, und lass die übrigen aus, um Speicher zu sparen. Änderungen gelten ab dem nächsten Start.	O Windows abre estes programas com a área de trabalho. Ligue os que seu dispositivo precisa para os próprios botões ou ventoinhas e deixe os outros desligados para poupar memória. As mudanças valem na próxima inicialização.
+Choose an action, then press the button you want for it. This works with buttons on the device itself, controllers and keyboards.	Elige una acción y pulsa el botón que quieras para ella. Funciona con botones del propio dispositivo, mandos y teclados.	Choisissez une action, puis appuyez sur le bouton voulu. Cela marche avec les boutons de l'appareil, les manettes et les claviers.	Wähle eine Aktion und drücke dann die gewünschte Taste. Das geht mit Tasten am Gerät, Controllern und Tastaturen.	Escolha uma ação e aperte o botão que quer usar. Funciona com botões do próprio dispositivo, controles e teclados.
+Open quick menu	Abrir el menú rápido	Ouvrir le menu rapide	Schnellmenü öffnen	Abrir o menu rápido
+Switch between Gaming and Desktop Mode	Cambiar entre modo juego y escritorio	Basculer entre mode Jeu et mode Bureau	Zwischen Spiel- und Desktopmodus wechseln	Alternar entre modo jogo e desktop
+Go to Gaming Mode	Ir al modo juego	Aller au mode Jeu	Zum Spielmodus	Ir para o modo jogo
+Go to Home	Ir a Inicio	Aller à l'accueil	Zur Startseite	Ir para o Início
+Open settings	Abrir los ajustes	Ouvrir les réglages	Einstellungen öffnen	Abrir os ajustes
+Power menu	Menú de encendido	Menu d'alimentation	Ein/Aus-Menü	Menu de energia
+Not set	Sin asignar	Non défini	Nicht belegt	Não definido
+Add a button, short press	Añadir un botón, pulsación corta	Ajouter un bouton, appui court	Taste hinzufügen, kurz drücken	Adicionar um botão, toque curto
+Add a button, long press	Añadir un botón, pulsación larga	Ajouter un bouton, appui long	Taste hinzufügen, lange drücken	Adicionar um botão, toque longo
+Remove its buttons	Quitar sus botones	Retirer ses boutons	Tasten entfernen	Remover seus botões
+Restore the original buttons	Restaurar los botones originales	Rétablir les boutons d'origine	Ursprüngliche Tasten wiederherstellen	Restaurar os botões originais
+Press the button now. Waiting 8 seconds.	Pulsa el botón ahora. Espera de 8 segundos.	Appuyez sur le bouton maintenant. Attente de 8 secondes.	Drücke jetzt die Taste. Es wird 8 Sekunden gewartet.	Aperte o botão agora. Aguardando 8 segundos.
+No button was seen. If this button belongs to the device maker's own app, turn that app on under Programs that start in Gaming Mode, or change the button there first.	No se detectó ningún botón. Si es de la aplicación del fabricante, actívala en Programas que se abren en el modo juego o cambia antes el botón allí.	Aucun bouton détecté. S'il dépend de l'application du fabricant, activez-la dans Programmes lancés en mode Jeu ou modifiez-y d'abord le bouton.	Keine Taste erkannt. Gehört sie zur App des Herstellers, schalte diese unter Programme, die im Spielmodus starten ein oder ändere die Taste zuerst dort.	Nenhum botão detectado. Se ele pertence ao aplicativo do fabricante, ligue-o em Programas que abrem no modo jogo ou mude o botão lá primeiro.
+Games use that button. Choose another, or set it as a long press.	Los juegos usan ese botón. Elige otro o asígnalo como pulsación larga.	Les jeux utilisent ce bouton. Choisissez-en un autre ou utilisez un appui long.	Spiele benutzen diese Taste. Wähle eine andere oder belege sie mit langem Drücken.	Os jogos usam esse botão. Escolha outro ou defina como toque longo.
+{0} is set.	{0} está asignado.	{0} est défini.	{0} ist belegt.	{0} foi definido.
+Device button	Botón del dispositivo	Bouton de l'appareil	Gerätetaste	Botão do dispositivo
+Hold	Mantener	Maintenir	Halten	Segurar
+This game is no longer installed.	Este juego ya no está instalado.	Ce jeu n'est plus installé.	Dieses Spiel ist nicht mehr installiert.	Este jogo não está mais instalado.
+Yes	Sí	Oui	Ja	Sim
+No	No	Non	Nein	Não
+Start from	Abrir desde	Lancer depuis	Starten über	Abrir por
+Same as system	Como el sistema	Comme le système	Wie das System	Igual ao sistema
+Launch options	Opciones de inicio	Options de lancement	Startoptionen	Opções de inicialização
+None	Ninguna	Aucune	Keine	Nenhuma
+Save	Guardar	Enregistrer	Speichern	Salvar
+Collections	Colecciones	Collections	Sammlungen	Coleções
+Hidden from Home	Oculto en Inicio	Masqué de l'accueil	Auf der Startseite ausgeblendet	Oculto no Início
+Remove from library	Quitar de la biblioteca	Retirer de la bibliothèque	Aus der Bibliothek entfernen	Remover da biblioteca
+Remove {0}?	¿Quitar {0}?	Retirer {0} ?	{0} entfernen?	Remover {0}?
+The game's own files stay on this device.	Los archivos del juego se quedan en este dispositivo.	Les fichiers du jeu restent sur cet appareil.	Die Dateien des Spiels bleiben auf diesem Gerät.	Os arquivos do jogo continuam neste dispositivo.
+Remove	Quitar	Retirer	Entfernen	Remover
+Controller: {0}	Mando: {0}	Manette : {0}	Controller: {0}	Controle: {0}
+Remove from {0}	Quitar de {0}	Retirer de {0}	Aus {0} entfernen	Remover de {0}
+Add to {0}	Añadir a {0}	Ajouter à {0}	Zu {0} hinzufügen	Adicionar a {0}
+New collection	Nueva colección	Nouvelle collection	Neue Sammlung	Nova coleção
+Name the collection	Ponle nombre a la colección	Nommez la collection	Gib der Sammlung einen Namen	Dê um nome à coleção
+Create	Crear	Créer	Erstellen	Criar
+Open to sign in	Abrir para iniciar sesión	Ouvrir pour se connecter	Zum Anmelden öffnen	Abrir para entrar
+Will be installed	Se instalará	Sera installée	Wird installiert	Será instalada
+Not installed	No instalada	Non installée	Nicht installiert	Não instalada
+Install it in Desktop Mode	Instálala en el modo escritorio	À installer en mode Bureau	Im Desktopmodus installieren	Instale no modo desktop
+Installing	Instalando	Installation	Wird installiert	Instalando
+Install 1 store	Instalar 1 tienda	Installer 1 boutique	1 Store installieren	Instalar 1 loja
+Install {0} stores	Instalar {0} tiendas	Installer {0} boutiques	{0} Stores installieren	Instalar {0} lojas
+Pick the stores you use. You sign in inside each store itself, so your passwords stay there.	Elige las tiendas que usas. Inicias sesión dentro de cada tienda, así que tus contraseñas se quedan allí.	Choisissez vos boutiques. Vous vous connectez dans chaque boutique, vos mots de passe y restent donc.	Wähle die Stores, die du nutzt. Du meldest dich im jeweiligen Store an, deine Passwörter bleiben also dort.	Escolha as lojas que você usa. Você entra dentro de cada loja, então suas senhas ficam lá.
+Windows will ask for permission once. Answer with touch, a mouse or a keyboard. By installing you accept each store's terms.	Windows pedirá permiso una vez. Responde con la pantalla táctil, un ratón o un teclado. Al instalar aceptas las condiciones de cada tienda.	Windows demandera une autorisation. Répondez au doigt, à la souris ou au clavier. En installant, vous acceptez les conditions de chaque boutique.	Windows fragt einmal um Erlaubnis. Antworte per Touch, Maus oder Tastatur. Mit der Installation akzeptierst du die Bedingungen der Stores.	O Windows pedirá permissão uma vez. Responda com toque, mouse ou teclado. Ao instalar, você aceita os termos de cada loja.
+Connect to the internet first.	Conéctate antes a internet.	Connectez-vous d'abord à Internet.	Verbinde dich zuerst mit dem Internet.	Conecte-se à internet primeiro.
+This can take several minutes. Stores appear here as they finish.	Puede tardar varios minutos. Las tiendas aparecen aquí según terminan.	Cela peut prendre plusieurs minutes. Les boutiques apparaissent ici au fur et à mesure.	Das kann einige Minuten dauern. Fertige Stores erscheinen hier.	Pode levar vários minutos. As lojas aparecem aqui conforme terminam.
+Done. Open each store once to sign in.	Listo. Abre cada tienda una vez para iniciar sesión.	Terminé. Ouvrez chaque boutique une fois pour vous connecter.	Fertig. Öffne jeden Store einmal, um dich anzumelden.	Pronto. Abra cada loja uma vez para entrar.
+Nothing was installed, because Windows did not get permission.	No se instaló nada porque Windows no recibió permiso.	Rien n'a été installé, car Windows n'a pas reçu l'autorisation.	Es wurde nichts installiert, weil Windows keine Erlaubnis bekam.	Nada foi instalado, porque o Windows não recebeu permissão.
+Windows' package manager is not ready yet. It arrives with the first Microsoft Store updates, usually within an hour. Try again later, or install the store in Desktop Mode.	El gestor de paquetes de Windows aún no está listo. Llega con las primeras actualizaciones de Microsoft Store, normalmente en una hora. Prueba más tarde o instala la tienda en el modo escritorio.	Le gestionnaire de paquets de Windows n'est pas encore prêt. Il arrive avec les premières mises à jour du Microsoft Store, en général dans l'heure. Réessayez plus tard ou installez la boutique en mode Bureau.	Die Paketverwaltung von Windows ist noch nicht bereit. Sie kommt mit den ersten Updates des Microsoft Store, meist innerhalb einer Stunde. Versuche es später oder installiere den Store im Desktopmodus.	O gerenciador de pacotes do Windows ainda não está pronto. Ele chega com as primeiras atualizações da Microsoft Store, em geral em uma hora. Tente mais tarde ou instale a loja no modo desktop.
+Not every store could be installed. Try again, or install the missing ones in Desktop Mode.	No se pudieron instalar todas las tiendas. Prueba otra vez o instala las que faltan en el modo escritorio.	Toutes les boutiques n'ont pas pu être installées. Réessayez ou installez les autres en mode Bureau.	Nicht alle Stores konnten installiert werden. Versuche es erneut oder installiere die fehlenden im Desktopmodus.	Nem todas as lojas puderam ser instaladas. Tente de novo ou instale as que faltam no modo desktop.
+Start playing	Empezar a jugar	Commencer à jouer	Losspielen	Começar a jogar
+Continue	Continuar	Continuer	Weiter	Continuar
+Choose your language	Elige tu idioma	Choisissez votre langue	Wähle deine Sprache	Escolha seu idioma
+This is the language of {0}. Windows and your games keep their own.	Es el idioma de {0}. Windows y tus juegos mantienen el suyo.	C'est la langue de {0}. Windows et vos jeux gardent la leur.	Das ist die Sprache von {0}. Windows und deine Spiele behalten ihre eigene.	Este é o idioma do {0}. O Windows e seus jogos mantêm o deles.
+You are online	Tienes conexión	Vous êtes en ligne	Du bist online	Você está online
+Use another network	Usar otra red	Utiliser un autre réseau	Anderes Netzwerk verwenden	Usar outra rede
+Connect to the internet	Conéctate a internet	Connectez-vous à Internet	Mit dem Internet verbinden	Conecte-se à internet
+This device already has a connection.	Este dispositivo ya tiene conexión.	Cet appareil est déjà connecté.	Dieses Gerät ist bereits verbunden.	Este dispositivo já tem conexão.
+Stores, artwork and updates need it. A network cable works too.	Las tiendas, las imágenes y las actualizaciones la necesitan. Un cable de red también sirve.	Les boutiques, les images et les mises à jour en ont besoin. Un câble réseau convient aussi.	Stores, Bilder und Updates brauchen es. Ein Netzwerkkabel geht auch.	Lojas, imagens e atualizações precisam dela. Um cabo de rede também serve.
+Choose your night sky	Elige tu cielo nocturno	Choisissez votre ciel nocturne	Wähle deinen Nachthimmel	Escolha seu céu noturno
+The colours of the whole interface. You can change them later in Settings.	Los colores de toda la interfaz. Puedes cambiarlos después en Ajustes.	Les couleurs de toute l'interface. Vous pourrez les changer dans Réglages.	Die Farben der ganzen Oberfläche. Du kannst sie später in den Einstellungen ändern.	As cores de toda a interface. Você pode mudá-las depois em Ajustes.
+Add your game libraries	Añade tus bibliotecas de juegos	Ajoutez vos bibliothèques de jeux	Füge deine Spielebibliotheken hinzu	Adicione suas bibliotecas de jogos
+Holding the guide button always works as well.	Mantener pulsado el botón Guía también funciona siempre.	Maintenir le bouton Guide fonctionne aussi à tout moment.	Die Guide-Taste gedrückt zu halten geht immer.	Segurar o botão Guia também sempre funciona.
+Now: {0}	Ahora: {0}	Actuellement : {0}	Jetzt: {0}	Agora: {0}
+Choose a button	Elegir un botón	Choisir un bouton	Taste wählen	Escolher um botão
+Pick a quick menu button	Elige un botón para el menú rápido	Choisissez un bouton pour le menu rapide	Wähle eine Taste fürs Schnellmenü	Escolha um botão para o menu rápido
+The quick menu holds volume, brightness, Wi-Fi and power, also during a game. If your device has a spare button, use it for this.	El menú rápido reúne volumen, brillo, Wi-Fi y encendido, también durante un juego. Si tu dispositivo tiene un botón libre, úsalo para esto.	Le menu rapide réunit volume, luminosité, Wi-Fi et alimentation, même pendant un jeu. Si votre appareil a un bouton libre, utilisez-le pour cela.	Das Schnellmenü enthält Lautstärke, Helligkeit, WLAN und Ein/Aus, auch während eines Spiels. Hat dein Gerät eine freie Taste, nimm sie dafür.	O menu rápido reúne volume, brilho, Wi-Fi e energia, também durante um jogo. Se seu dispositivo tem um botão livre, use-o para isso.
+No button was seen. You can try again or continue without one.	No se detectó ningún botón. Puedes probar otra vez o seguir sin él.	Aucun bouton détecté. Vous pouvez réessayer ou continuer sans.	Keine Taste erkannt. Versuche es erneut oder mach ohne weiter.	Nenhum botão detectado. Você pode tentar de novo ou continuar sem ele.
+Games use that button. Choose another.	Los juegos usan ese botón. Elige otro.	Les jeux utilisent ce bouton. Choisissez-en un autre.	Spiele benutzen diese Taste. Wähle eine andere.	Os jogos usam esse botão. Escolha outro.
+Battery or speed?	¿Batería o velocidad?	Batterie ou vitesse ?	Akku oder Tempo?	Bateria ou velocidade?
+Sets how hard the processor works. You can switch at any time in the quick menu.	Define cuánto trabaja el procesador. Puedes cambiarlo cuando quieras en el menú rápido.	Règle l'intensité de travail du processeur. Modifiable à tout moment dans le menu rapide.	Legt fest, wie stark der Prozessor arbeitet. Du kannst jederzeit im Schnellmenü wechseln.	Define quanto o processador trabalha. Você pode mudar quando quiser no menu rápido.
+Windows default	Predeterminado de Windows	Par défaut de Windows	Windows-Standard	Padrão do Windows
+Windows did not accept every setting in this profile.	Windows no aceptó todos los ajustes de este perfil.	Windows n'a pas accepté tous les réglages de ce profil.	Windows hat nicht alle Einstellungen dieses Profils übernommen.	O Windows não aceitou todos os ajustes deste perfil.
+Everything is ready	Todo está listo	Tout est prêt	Alles ist bereit	Tudo pronto
+Install a game in one of your stores and it appears on Home by itself.	Instala un juego en una de tus tiendas y aparecerá solo en Inicio.	Installez un jeu dans l'une de vos boutiques et il apparaîtra tout seul dans l'accueil.	Installiere ein Spiel in einem deiner Stores, dann erscheint es von selbst auf der Startseite.	Instale um jogo em uma das suas lojas e ele aparece sozinho no Início.
+1 game is waiting for you.	1 juego te espera.	1 jeu vous attend.	1 Spiel wartet auf dich.	1 jogo espera por você.
+{0} games are waiting for you.	{0} juegos te esperan.	{0} jeux vous attendent.	{0} Spiele warten auf dich.	{0} jogos esperam por você.
+Menu opens the quick menu. In a game, press Guide or hold View and Menu.	Menu abre el menú rápido. En un juego, pulsa Guía o mantén View y Menu.	Menu ouvre le menu rapide. Dans un jeu, appuyez sur Guide ou maintenez View et Menu.	Menu öffnet das Schnellmenü. Im Spiel drücke Guide oder halte View und Menu.	Menu abre o menu rápido. Em um jogo, aperte Guia ou segure View e Menu.
+Desktop Mode is in the quick menu, or press Ctrl+Alt+Shift+D.	El modo escritorio está en el menú rápido, o pulsa Ctrl+Alt+Shift+D.	Le mode Bureau est dans le menu rapide, ou appuyez sur Ctrl+Alt+Shift+D.	Der Desktopmodus ist im Schnellmenü, oder drücke Ctrl+Alt+Shift+D.	O modo desktop está no menu rápido, ou aperte Ctrl+Alt+Shift+D.
+When an update is ready, the next restart installs it.	Cuando hay una actualización lista, el siguiente reinicio la instala.	Quand une mise à jour est prête, le prochain redémarrage l'installe.	Ist ein Update bereit, wird es beim nächsten Neustart installiert.	Quando uma atualização está pronta, a próxima reinicialização a instala.
+Remove favourite	Quitar favorito	Retirer des favoris	Favorit entfernen	Remover favorito
+Add favourite	Añadir favorito	Ajouter aux favoris	Als Favorit	Adicionar favorito
+Quick menu	Menú rápido	Menu rapide	Schnellmenü	Menu rápido
+Continue playing	Seguir jugando	Continuer à jouer	Weiterspielen	Continuar jogando
+Your games	Tus juegos	Vos jeux	Deine Spiele	Seus jogos
+Choose your stores	Elige tus tiendas	Choisir vos boutiques	Wähle deine Stores	Escolha suas lojas
+Connect to Wi-Fi	Conectar al Wi-Fi	Se connecter au Wi-Fi	Mit WLAN verbinden	Conectar ao Wi-Fi
+Your games will appear here	Tus juegos aparecerán aquí	Vos jeux apparaîtront ici	Hier erscheinen deine Spiele	Seus jogos vão aparecer aqui
+Add the stores you use, sign in once, and everything you install shows up in one library.	Añade las tiendas que usas, inicia sesión una vez y todo lo que instales aparecerá en una sola biblioteca.	Ajoutez vos boutiques, connectez-vous une fois, et tout ce que vous installez apparaît dans une seule bibliothèque.	Füge deine Stores hinzu, melde dich einmal an, und alles, was du installierst, erscheint in einer Bibliothek.	Adicione as lojas que você usa, entre uma vez, e tudo o que instalar aparece em uma só biblioteca.
+Install something in one of your stores and it appears here by itself.	Instala algo en una de tus tiendas y aparecerá aquí solo.	Installez un jeu dans l'une de vos boutiques et il apparaîtra ici tout seul.	Installiere etwas in einem deiner Stores, dann erscheint es hier von selbst.	Instale algo em uma das suas lojas e ele aparece aqui sozinho.
+Muted	Silenciado	Muet	Stumm	Sem som
+Volume	Volumen	Volume	Lautstärke	Volume
+Brightness	Brillo	Luminosité	Helligkeit	Brilho
+Bluetooth	Bluetooth	Bluetooth	Bluetooth	Bluetooth
+Display	Pantalla	Affichage	Anzeige	Tela
+This screen does not support that mode.	Esta pantalla no admite ese modo.	Cet écran ne prend pas en charge ce mode.	Dieser Bildschirm unterstützt diesen Modus nicht.	Esta tela não aceita esse modo.
+Keep this display setting?	¿Mantener este ajuste de pantalla?	Conserver ce réglage d'affichage ?	Diese Anzeigeeinstellung behalten?	Manter este ajuste de tela?
+It goes back in 12 seconds if you do not answer.	Vuelve atrás en 12 segundos si no respondes.	Retour à l'ancien réglage dans 12 secondes sans réponse.	Ohne Antwort wird sie in 12 Sekunden zurückgesetzt.	Volta em 12 segundos se você não responder.
+Keep	Mantener	Conserver	Behalten	Manter
+Go back	Volver	Revenir	Zurück	Voltar
+Take a screenshot	Hacer una captura	Faire une capture d'écran	Screenshot aufnehmen	Capturar a tela
+Saved {0}	Guardado: {0}	Enregistré : {0}	Gespeichert: {0}	Salvo: {0}
+The screenshot could not be saved.	No se pudo guardar la captura.	La capture n'a pas pu être enregistrée.	Der Screenshot konnte nicht gespeichert werden.	Não foi possível salvar a captura.
+Type	Escribir	Saisir	Eingeben	Digitar
+Delete	Borrar	Effacer	Löschen	Apagar
+Space	Espacio	Espace	Leertaste	Espaço
+Shift	Mayús	Maj	Umschalt	Shift
+Symbols	Símbolos	Symboles	Symbole	Símbolos
+Show	Mostrar	Afficher	Anzeigen	Mostrar
+Midwatch	Guardia de medianoche	Quart de minuit	Mittelwache	Vigília
+Aurora	Aurora	Aurore	Polarlicht	Aurora
+Ember	Ascuas	Braise	Glut	Brasa
+Moonless	Sin luna	Sans lune	Mondlos	Sem lua
+{0} was updated to version {1}. Settings, Updates shows what is new.	{0} se actualizó a la versión {1}. Las novedades están en Ajustes, Actualizaciones.	{0} est passé à la version {1}. Les nouveautés sont dans Réglages, Mises à jour.	{0} wurde auf Version {1} aktualisiert. Neues steht unter Einstellungen, Updates.	{0} foi atualizado para a versão {1}. As novidades estão em Ajustes, Atualizações.
