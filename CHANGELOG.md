@@ -2,6 +2,15 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.8.0
+- New theme: No Late Fees, a video rental store from the nineties, after the launcher of the same name. It comes in four looks: No Late Fees, Neon Nights, Mall Arcade and Horror Section.
+- Signs hang over the aisles and slide along when you change the page. Games are tapes on shelves with stickers for new ones, staff picks and what is not installed. A recorder's display shows the battery, downloads and the time.
+- Neon signs that flicker over a moving carpet greet you at the start. Any button opens the door.
+- A game's page is the counter: the tape beside its receipt. A game starts behind the blue picture of a video recorder that rewinds its tape.
+- The picture tears for a moment when the page changes, lines of an old television lie over it, and reels turn while something downloads. With Reduce motion all of this stands still.
+- The theme has its own sounds for moving, choosing and starting, and a new piece of menu music, Checkout. Both can be replaced like those of every theme.
+- Theme maker: the store, its background, its letters and its music can be used in your own themes.
+
 ## 0.7.0
 - Nightglass is now called LAUNCHR, with a logo of its own: an L at the moment of a launch. Settings, library, themes, sound packs and downloaded games stay.
 - Four new themes, each with its own Home, background, letters and music: Night Drive (covers along a road into the sunset), Arcade (a table of high scores beside a cabinet), Overworld (a path across a map with a stop for every game) and Game Room (game cases on a shelf by a rainy window).

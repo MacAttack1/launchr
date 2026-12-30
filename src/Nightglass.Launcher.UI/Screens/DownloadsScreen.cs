@@ -100,7 +100,7 @@ public sealed class DownloadsScreen : Screen
             facts.Text = what; left.Text = ProgressPanel.Facts(item) is { Length: > 0 } more ? more : _state.StoreName(item.StoreId);
         }
         Show(); _live.Add(Show);
-        var words = Ui.Stack(12, Ui.Split(title, percent), track, Ui.Split(facts, left)); words.VerticalAlignment = VerticalAlignment.Bottom; words.Margin = new(28, 0, 28, 24);
+        var words = Ui.Stack(12, Ui.Split(title, Shop.Here ? Ui.Line(18, new Reels(48, 1.1), percent) : percent), track, Ui.Split(facts, left)); words.VerticalAlignment = VerticalAlignment.Bottom; words.Margin = new(28, 0, 28, 24);
         var shade = new Border { Background = new LinearGradientBrush { StartPoint = new(0, 1, RelativeUnit.Relative), EndPoint = new(0, 0, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#F2000008"), 0), new(Color.Parse("#A6000008"), .5), new(Color.Parse("#00000008"), 1) } } };
         return Framed(item, OnPicture.Bright(new Panel { Height = 290, Children = { Picture(item, 1000, 380), shade, words } }), 24);
     }

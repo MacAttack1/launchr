@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Nightglass.Core.Themes;
 
 /// <summary>What is drawn behind the pages. All of these are drawn by LAUNCHR itself.</summary>
-public enum Scene { Stars, Waves, Silk, Drift, Towers, Core, Blades, Tiles, Plain, Rods, Road, Arcade, Contours, Window }
+public enum Scene { Stars, Waves, Silk, Drift, Towers, Core, Blades, Tiles, Plain, Rods, Road, Arcade, Contours, Window, Shop }
 /// <summary>The shape of the games on Home.</summary>
 public enum TileShape { Tall, Square }
 /// <summary>How the pages are arranged and how one moves between them.</summary>
@@ -32,7 +32,9 @@ public enum Arrangement
     /// <summary>A path across a map, with a stop for every game.</summary>
     Map,
     /// <summary>Game cases side by side on a shelf. The chosen one is taken out.</summary>
-    Cases
+    Cases,
+    /// <summary>A video rental store: signs hang over the aisles, and the games are tapes on shelves.</summary>
+    Store
 }
 /// <summary>Quiet music for the menus. None of it is a recording of a console.</summary>
 public enum Tune
@@ -59,9 +61,11 @@ public enum Tune
     /// <summary>A walk outside: plucked strings and a flute-like tune.</summary>
     Trail,
     /// <summary>An old piano in a warm room with rain outside.</summary>
-    Lamplight
+    Lamplight,
+    /// <summary>What a video store plays over its loudspeakers in the evening.</summary>
+    Checkout
 }
-public enum Lettering { Nightglass, Plain, Technical, Pixel, Round, Book }
+public enum Lettering { Nightglass, Plain, Technical, Pixel, Round, Book, Sign }
 
 /// <summary>
 /// How the whole interface looks. A theme is only a description: colours, a few choices and at most one picture. It can
@@ -185,5 +189,16 @@ public static class BuiltInThemes
         new() { Id = "Overworld", Layout = Arrangement.Map, Music = Tune.Trail, Name = "Overworld", Background = "#BFE0DC", Top = "#D8EFEA", Glow = "#6FB9B4", Surface = "#F6EBCB", Accent = "#C8401A", Text = "#1E2F33", Quiet = "#46585A", Scene = Scene.Contours, Corners = 1.3, Tiles = TileShape.Square, Font = Lettering.Round, SceneOnHome = true },
         new() { Id = "GameRoom", Layout = Arrangement.Cases, Music = Tune.Lamplight, Name = "Game Room", Background = "#1B100A", Top = "#2E1C11", Glow = "#E09A4E", Surface = "#4A2D1B", Accent = "#FFC67E", Text = "#FFF2E0", Quiet = "#DDBF9E", Scene = Scene.Window, Corners = .4, Tiles = TileShape.Tall, Font = Lettering.Book, SceneOnHome = true },
     ];
-    public static IEnumerable<Theme> All => Worlds.Concat(Colours).Concat(Consoles);
+
+    static Theme Shop(string id, string name, string back, string top, string glow, string surface, string accent, string text, string quiet) => new()
+    { Id = id, Name = name, Layout = Arrangement.Store, Music = Tune.Checkout, Background = back, Top = top, Glow = glow, Surface = surface, Accent = accent, Text = text, Quiet = quiet, Scene = Scene.Shop, Corners = .3, Tiles = TileShape.Tall, Font = Lettering.Sign, SceneOnHome = true };
+    /// <summary>The four looks of No Late Fees, a launcher in the shape of a video rental store from the nineties.</summary>
+    public static readonly IReadOnlyList<Theme> Stores =
+    [
+        Shop("NoLateFees", "No Late Fees", "#06103A", "#0A1A52", "#2EE6FF", "#16307F", "#FFD21F", "#F4F6FF", "#9AA6D6"),
+        Shop("NoLateFeesNeon", "Neon Nights", "#12052A", "#1D0A3D", "#B26BFF", "#3A2A5C", "#FF2E88", "#FBEFFF", "#B9A2DF"),
+        Shop("NoLateFeesMall", "Mall Arcade", "#0A3D41", "#0F5257", "#FFE14D", "#0B6168", "#FF4FA3", "#F2FFFD", "#A2D6D2"),
+        Shop("NoLateFeesHorror", "Horror Section", "#0B0404", "#120707", "#7DFF4D", "#3B1512", "#C1121F", "#F6E9E0", "#B08F80"),
+    ];
+    public static IEnumerable<Theme> All => Worlds.Concat(Stores).Concat(Colours).Concat(Consoles);
 }

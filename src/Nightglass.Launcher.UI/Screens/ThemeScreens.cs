@@ -59,6 +59,7 @@ public sealed class ThemesScreen : Screen
         }
         Group(T("Your themes"), _state.S.Themes.List());
         Group(T("Worlds of their own"), BuiltInThemes.Worlds);
+        Group("No Late Fees", BuiltInThemes.Stores);
         Group(T("Like the consoles"), BuiltInThemes.Consoles);
         Group(T("Colours"), BuiltInThemes.Colours);
         list.Margin = new(56, 0, 40, 200);
@@ -166,14 +167,14 @@ public sealed class ThemeEditor : Screen
         _preview.Source = Scenery.Preview(shown);
         _frame.CornerRadius = Sky.Round(18);
     }
-    static string Say(Scene s) => s switch { Scene.Stars => T("Stars"), Scene.Waves => T("Waves"), Scene.Silk => T("Silk ribbon"), Scene.Drift => T("Drifting light"), Scene.Towers => T("Towers in mist"), Scene.Core => T("Glowing core"), Scene.Blades => T("Great arcs"), Scene.Tiles => T("Soft squares"), Scene.Rods => T("Glass clock"), Scene.Road => T("Road to the horizon"), Scene.Arcade => T("Pixel visitors"), Scene.Contours => T("Lines of a map"), Scene.Window => T("Rainy window"), _ => T("Plain") };
+    static string Say(Scene s) => s switch { Scene.Stars => T("Stars"), Scene.Waves => T("Waves"), Scene.Silk => T("Silk ribbon"), Scene.Drift => T("Drifting light"), Scene.Towers => T("Towers in mist"), Scene.Core => T("Glowing core"), Scene.Blades => T("Great arcs"), Scene.Tiles => T("Soft squares"), Scene.Rods => T("Glass clock"), Scene.Road => T("Road to the horizon"), Scene.Arcade => T("Pixel visitors"), Scene.Contours => T("Lines of a map"), Scene.Window => T("Rainy window"), Scene.Shop => T("Video store"), _ => T("Plain") };
     static string Say(Arrangement a) => a switch
     {
         Arrangement.Strip => T("Small row at the top") + " (PS5)", Arrangement.Shelf => T("Shelf with functions above") + " (PS4)", Arrangement.Cross => T("Cross of categories") + " (PS3)", Arrangement.Blocks => T("Glass blocks that turn") + " (PS2)",
         Arrangement.Mosaic => T("Tiles of two sizes") + " (Xbox Series)", Arrangement.Blades => T("Pages that slide") + " (Xbox 360)", Arrangement.Orb => T("Menu around a ball") + " (Xbox)",
-        Arrangement.Flow => T("Covers along a road"), Arrangement.Scores => T("Table of high scores"), Arrangement.Map => T("Path across a map"), Arrangement.Cases => T("Game cases on a shelf"), _ => Core.Infrastructure.Product.Name
+        Arrangement.Flow => T("Covers along a road"), Arrangement.Scores => T("Table of high scores"), Arrangement.Map => T("Path across a map"), Arrangement.Cases => T("Game cases on a shelf"), Arrangement.Store => T("Aisles of a video store") + " (No Late Fees)", _ => Core.Infrastructure.Product.Name
     };
-    static string Say(Lettering f) => f switch { Lettering.Plain => T("Plain"), Lettering.Technical => T("Technical"), Lettering.Pixel => T("Pixels"), Lettering.Round => T("Round"), Lettering.Book => T("Like in a book"), _ => Core.Infrastructure.Product.Name };
+    static string Say(Lettering f) => f switch { Lettering.Plain => T("Plain"), Lettering.Technical => T("Technical"), Lettering.Pixel => T("Pixels"), Lettering.Round => T("Round"), Lettering.Book => T("Like in a book"), Lettering.Sign => T("Shop signs"), _ => Core.Infrastructure.Product.Name };
 
     void Build()
     {

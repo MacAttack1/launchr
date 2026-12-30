@@ -74,6 +74,7 @@ public sealed class ScreenHost : Decorator
             var dock = new DockPanel { Children = { hints, screen } };
             dock.Bind(IsVisibleProperty, screen.GetObservable(IsVisibleProperty));
             layer = dock;
+            if (Shop.Here && screen is LaunchScreen) { dock.Children.Clear(); hints.VerticalAlignment = VerticalAlignment.Bottom; OnPicture.Bright(hints); var over = new Panel { Children = { screen, hints } }; over.Bind(IsVisibleProperty, screen.GetObservable(IsVisibleProperty)); layer = over; }
         }
         _layers.Children.Add(layer);
         screen.OnShown();

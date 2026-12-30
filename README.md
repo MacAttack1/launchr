@@ -7,7 +7,9 @@ button opens a quick menu over games, and a full Windows desktop is one press aw
 
 ![Night Drive, Arcade, Overworld and Game Room](docs/images/themes.png)
 
-**Status: 0.7, early.** LAUNCHR was called Nightglass up to 0.6.0. Its program files, folders and service keep that name, so that updates and settings carry over. It was installed from its ISO in Hyper-V, and a Steam game was downloaded with it. Real handhelds and controllers are untested, so use
+![No Late Fees: the storefront, the shelves and the counter](docs/images/no-late-fees.png)
+
+**Status: 0.8, early.** LAUNCHR was called Nightglass up to 0.6.0. Its program files, folders and service keep that name, so that updates and settings carry over. It was installed from its ISO in Hyper-V, and a Steam game was downloaded with it. Real handhelds and controllers are untested, so use
 a virtual machine or a spare device.
 See [Known limits](docs/KNOWN-LIMITS.md) before installing.
 
@@ -45,7 +47,7 @@ installs it at the next restart. Settings, Updates has the switch and a "Check n
 Devices read this repository's public releases. The source is one line, `Repositories` in
 `src/Nightglass.Core/Infrastructure/Product.cs`. Never put an access token in the app.
 
-To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.7.0`,
+To publish: raise the version in `Directory.Build.props`, add a part to `CHANGELOG.md`, and push a tag such as `v0.8.0`,
 or make a release with that tag on GitHub's website. GitHub then tests, builds and attaches the download, which takes a few minutes.
 
 ## Getting out

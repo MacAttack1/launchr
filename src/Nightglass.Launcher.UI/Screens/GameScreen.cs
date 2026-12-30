@@ -43,7 +43,7 @@ public sealed class GameScreen : Screen
         _play.Background = new SolidColorBrush(NightScene.For(game.Key).Glow);
         var star = Ui.IconText("star", ""); _favoriteText = (TextBlock)star.Children[1];
         _favorite = Ui.Button(star, Favorite, "solid", "round");
-        var manage = Ui.Button(Ui.IconText("sliders-horizontal", T("Manage")), () => Host.Push(new ManageDialog(_state, _key)), "solid", "round");
+        var manage = Ui.Button(Ui.IconText("sliders-horizontal", Shop.Here ? Shop.Loud(T("Manage")) : T("Manage")), () => Host.Push(new ManageDialog(_state, _key)), "solid", "round");
         var buttons = Ui.Line(14, _play, _favorite, manage); buttons.Margin = new(0, 8, 0, 8);
         var top = Ui.Stack(18, title, _chips, _about, buttons, _stats, _progress);
         top.Margin = new(60, 0, 60, 34); top.VerticalAlignment = VerticalAlignment.Bottom;
@@ -51,6 +51,7 @@ public sealed class GameScreen : Screen
         var first = new Panel { MinHeight = 612, Children = { top } };
         var all = new StackPanel { Children = { first, _more, new Panel { Height = 40 } } };
         Content = new ScrollViewer { Content = all };
+        if (Shop.Here) { _slip = Ui.Stack(3); foreach (var b in new[] { _play, _favorite, manage }) (b.Parent as Panel)?.Children.Remove(b); (_progress.Parent as Panel)!.Children.Remove(_progress); foreach (var c in new Control[] { _about, _chips, _more }) (c.Parent as Panel)!.Children.Remove(c); Content = Counter(game, manage); }
         AttachedToVisualTree += (_, _) => { state.Changed += OnChanged; state.DownloadMoved += ShowButton; ShowButton(); };
         DetachedFromVisualTree += (_, _) => { state.Changed -= OnChanged; state.DownloadMoved -= ShowButton; };
         Fill();
@@ -62,14 +63,64 @@ public sealed class GameScreen : Screen
     Game? Current => _state.S.Library.Games.FirstOrDefault(g => g.Key == _key);
     void OnChanged() => Dispatcher.UIThread.Post(Fill);
     void Favorite() { if (Current is { } g) _state.ToggleFavorite(g); }
-    public override void OnShown() { if (Current is { } g) _state.ShowBehind(g, View.Full); }
+    public override void OnShown() { if (Current is { } g) _state.ShowBehind(Shop.Here ? null : g, Shop.Here ? View.Calm : View.Full); }
+
+    readonly StackPanel? _slip;
+    string? _kinds;
+    DispatcherTimer? _drop, _print;
+    /// <summary>In a video store: the case lies on the counter next to its receipt.</summary>
+    ScrollViewer Counter(Game game, Button manage)
+    {
+        var p = Shop.Paint; var ink = Shop.Brush(p.PaperInk);
+        TextBlock Print(string s, double size = 16) => new() { Text = Shop.Loud(s), FontFamily = Shop.Printer, FontSize = size, FontWeight = FontWeight.Bold, Foreground = ink, HorizontalAlignment = HorizontalAlignment.Center };
+        Control Dashes() => new Avalonia.Controls.Shapes.Line { StartPoint = new(0, 0), EndPoint = new(440, 0), Stroke = ink, StrokeThickness = 1.5, StrokeDashArray = [4, 3], Opacity = .6, Margin = new(0, 7) };
+        foreach (var b in new[] { _play, _favorite, manage }) { b.Classes.Clear(); b.Classes.Add("slip"); b.Foreground = ink; b.BorderBrush = ink; b.MinWidth = 0; b.HorizontalAlignment = HorizontalAlignment.Stretch; b.GotFocus += (_, _) => b.Foreground = Ui.Brush("OnSignal"); b.LostFocus += (_, _) => b.Foreground = ink; }
+        _play.ClearValue(Button.BackgroundProperty); _play.FontSize = 23; _play.MinHeight = 58;
+        var name = Shop.Caps(game.Title, game.Title.Length > 24 ? 24 : 31, ink, -.3); name.TextWrapping = TextWrapping.Wrap; name.MaxLines = 2; name.Margin = new(0, 2, 0, 4);
+        var due = new TextBlock { FontFamily = Shop.Printer, FontSize = 17, FontWeight = FontWeight.Bold, Foreground = ink, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, LineHeight = 25 };
+        due.Inlines!.AddRange([new Avalonia.Controls.Documents.Run(Shop.Loud(T("Due back:")) + " "), new Avalonia.Controls.Documents.Run(Shop.Loud(T("Whenever."))) { Foreground = Shop.Brush("#C1121F") }, new Avalonia.Controls.Documents.LineBreak(), new Avalonia.Controls.Documents.Run(Shop.Loud(T("No late fees. Ever.")))]);
+        var pair = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 10 }; Grid.SetColumn(manage, 1); pair.Children.AddRange([_favorite, manage]);
+        _progress.Wide = 440;
+        var shop = Shop.Caps("No Late Fees", 26, ink, -.3); shop.HorizontalAlignment = HorizontalAlignment.Center;
+        var paper = new Paper(Ui.Stack(6, Ui.Stack(0, shop, Print($"{T("Video · Games · Rentals")} #{Barcode.Shopper(game.Key) % 100000:00000}", 12.5)), Dashes(), name, _slip!, Dashes(), due, _play, pair, _progress, new Barcode(game.Key) { Margin = new(0, 8, 0, 0) }))
+        { Width = 500, RenderTransformOrigin = RelativePoint.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 26, 0, 30) };
+        var box = Tape.Case(_state, game, 300, 474, stickers: true); box.VerticalAlignment = VerticalAlignment.Top; box.Margin = new(0, 74, 0, 0); box.RenderTransformOrigin = RelativePoint.Center;
+        void Place(double k) { box.RenderTransform = new TransformGroup { Children = { new Rotate3DTransform(0, -16, 0, 0, 0, 0, 1100), new RotateTransform(-2 - 10 * k), new TranslateTransform(-420 * k, -60 * k) } }; box.Opacity = 1 - k; }
+        void Feed(double k) => paper.RenderTransform = new TransformGroup { Children = { new RotateTransform(1.2), new TranslateTransform(0, 640 * k) } };
+        Place(0); Feed(0);
+        AttachedToVisualTree += (_, _) => { if (Motion.Still) return; Television.Slip(); Motion.Run(100, 0, 380, v => Place(v / 100), ref _drop); Motion.Run(100, 0, 620, v => Feed(v / 100), ref _print); };
+        var things = Ui.Line(84, box, paper); things.HorizontalAlignment = HorizontalAlignment.Center;
+        // The counter begins behind the lower part of both and goes on under everything that follows.
+        var wood = new Border { Margin = new(0, 486, 0, 0), BorderBrush = Shop.Brush(p.Strip), BorderThickness = new(0, 8, 0, 0), Background = new LinearGradientBrush { StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(0, 1, RelativeUnit.Relative), GradientStops = { new(Sky.Current.High, 0), new(Sky.Current.Deep, .5), new(Sky.Current.Deep, 1) } } };
+        _about.MaxWidth = 1000; _chips.Margin = _about.Margin = new(60, 0);
+        return new ScrollViewer { Content = new Panel { Children = { wood, new StackPanel { Children = { things, Ui.Stack(18, _chips, _about), new Panel { Height = 26 }, _more, new Panel { Height = 40 } } } } } };
+    }
+    /// <summary>The lines of the receipt: only what is known.</summary>
+    void WriteSlip(Game g)
+    {
+        if (_slip is null) return;
+        var ink = Shop.Brush(Shop.Paint.PaperInk); _slip.Children.Clear();
+        void Line(string what, string value)
+        {
+            TextBlock Print(string s) => new() { Text = Shop.Loud(s), FontFamily = Shop.Printer, FontSize = 15.5, FontWeight = FontWeight.Bold, Foreground = ink, TextTrimming = TextTrimming.CharacterEllipsis };
+            var v = Print(value); v.MaxWidth = 270; _slip.Children.Add(Ui.Split(Print(what), v));
+        }
+        Line(T("Format"), "PC · " + _state.StoreName(g.Preferred.StoreId));
+        if (_kinds is { } k) Line(T("Section"), k);
+        if (g.Record.Sessions > 0) Line(T("Times rented"), g.Record.Sessions.ToString(CultureInfo.CurrentCulture));
+        Line(T("Time watched"), StoreHome.Time(g.Playtime));
+        Line(T("Last rental"), LauncherState.Day(g, DateTimeOffset.Now));
+        if (g.Achievements is { } a) Line(T("Achievements"), $"{a.Unlocked} / {a.Total}");
+        Line(T("Member"), Environment.UserName);
+    }
     public override bool OnNav(Nav nav) { if (nav != Nav.Favorite) return false; Favorite(); return true; }
 
     void Fill()
     {
         if (Current is not { } g) { _about.Text = T("This game is no longer installed."); _play.IsEnabled = _favorite.IsEnabled = false; return; }
         ShowButton();
-        _favoriteText.Text = g.Record.Favorite ? T("Remove favourite") : T("Add favourite");
+        _favoriteText.Text = Shop.Here ? Shop.Loud(g.Record.Favorite ? T("Not a staff pick") : T("Staff pick")) : g.Record.Favorite ? T("Remove favourite") : T("Add favourite");
+        WriteSlip(g);
         if (_about.Text is null or "") _about.Text = g.Description;
         _about.IsVisible = _about.Text is { Length: > 0 };
         _stats.Show(_state, g);
@@ -83,13 +134,13 @@ public sealed class GameScreen : Screen
     {
         if (Current is not { } g) return;
         var (icon, text) = _state.Download(g) is { } item ? (DownloadsScreen.Sign(item), _state.Say(item))
-            : _state.MustUpdate(g) ? ("download", T("Update")) : g.Installed ? ("play", T("Play")) : ("download", g.Preferred.State == InstallState.Downloading ? LauncherState.State(g) : T("Install"));
+            : _state.MustUpdate(g) ? ("download", T("Update")) : g.Installed ? ("play", Shop.Here ? Shop.Loud(T("Rent it")) : T("Play")) : ("download", g.Preferred.State == InstallState.Downloading ? LauncherState.State(g) : T("Install"));
         if (_play.Content is StackPanel { Children: [_, TextBlock now] } && _shown == icon) { now.Text = text; return; }
         (_shown, _play.Content) = (icon, Ui.IconText(icon, text));
     }
     string? _shown;
 
-    async void Tint(Game g) => _play.Background = new SolidColorBrush(await _state.Art.AccentAsync(g));
+    async void Tint(Game g) { if (!Shop.Here) _play.Background = new SolidColorBrush(await _state.Art.AccentAsync(g)); }
 
     async void Load(Game g)
     {
@@ -97,7 +148,8 @@ public sealed class GameScreen : Screen
         {
             if (info.Description is { } d) { _about.Text = d; _about.IsVisible = true; }
             var facts = new List<(string, string)>();
-            if (info.Genres.Count > 0) facts.Add(("layers", string.Join(", ", info.Genres)));
+            if (Shop.Here && info.Genres.Count > 0) { _kinds = string.Join(", ", info.Genres.Take(3)); if (Current is { } now) WriteSlip(now); }
+            else if (info.Genres.Count > 0) facts.Add(("layers", string.Join(", ", info.Genres)));
             if (info.Released is { Length: > 0 } r) facts.Add(("clock", r));
             if (info.Score is { } s) facts.Add(("gauge", $"Metacritic {s}"));
             for (var i = 0; i < facts.Count; i++) _chips.Children.Insert(i, HomeScreen.Chip(facts[i].Item1, facts[i].Item2));
@@ -240,10 +292,39 @@ public sealed class LaunchScreen : Screen
         foreach (var c in p.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
         p.VerticalAlignment = VerticalAlignment.Center;
         Content = p;
+        if (Shop.Here) Content = Film(game);
         _patience.Tick += (_, _) => Done();
         AttachedToVisualTree += (_, _) => { state.LaunchSettled += Done; _patience.Start(); };
         DetachedFromVisualTree += (_, _) => { state.LaunchSettled -= Done; _patience.Stop(); };
     }
-    void Done() { if (Host.Top == this) Host.Pop(); }
-    public override void OnShown() => _state.ShowBehind(_game, View.Home);
+    async void Done()
+    {
+        if (_recorder is { } r && !_ending)
+        {
+            _ending = true;
+            await Task.Yield(); // the state learns first what became of the game
+            if (_state.Running is not null) { r.Ready = true; _say!.Text = T("Enjoy the show!"); r.InvalidateVisual(); await Task.Delay(Motion.Still ? 1 : 900); }
+        }
+        if (Host.Top == this) Host.Pop();
+    }
+    bool _ending;
+    Recorder? _recorder;
+    TextBlock? _say;
+    /// <summary>In a video store: the blue picture of the recorder while it winds the tape.</summary>
+    Panel Film(Game game)
+    {
+        _recorder = new();
+        TextBlock Line(string s, double size, double gap) { var t = Shop.Caps(s, size, Brushes.White, gap); t.HorizontalAlignment = HorizontalAlignment.Center; return t; }
+        var box = Tape.Case(_state, game, 206, 325, stickers: false); box.HorizontalAlignment = HorizontalAlignment.Center; box.RenderTransformOrigin = RelativePoint.Center; box.RenderTransform = new RotateTransform(-2);
+        var title = Line(game.Title, game.Title.Length > 28 ? 34 : 46, -.5); title.MaxWidth = 1000; title.TextWrapping = TextWrapping.Wrap; title.TextAlignment = TextAlignment.Center; title.MaxLines = 2;
+        _say = new TextBlock { Text = T("Rewinding the tape…"), FontFamily = Shop.Display, FontSize = 27, FontWeight = FontWeight.Normal, Foreground = Brushes.White, Opacity = .9, HorizontalAlignment = HorizontalAlignment.Center };
+        _recorder.Beat += t =>
+        {
+            box.RenderTransform = new TransformGroup { Children = { new RotateTransform(-2 + 1.4 * Math.Sin(t / 3 * 2 * Math.PI)), new TranslateTransform(0, -9 * (.5 - .5 * Math.Cos(t / 3 * 2 * Math.PI))) } };
+            if (!_recorder.Ready) _say.Text = t < 3 ? T("Rewinding the tape…") : t < 25 ? T("Waiting for {0} to start…", game.Title) : T("Still loading. Large games can take a minute.");
+        };
+        var words = Ui.Stack(8, box, new Panel { Height = 10 }, Line(T("Now loading"), 16, 5), title, _say); words.VerticalAlignment = VerticalAlignment.Center; words.Margin = new(0, 0, 0, 26);
+        return new Panel { Children = { _recorder, words } };
+    }
+    public override void OnShown() { if (_recorder is null) _state.ShowBehind(_game, View.Home); else { _state.ShowBehind(null, View.Calm); Television.Slip(); } }
 }

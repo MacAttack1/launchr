@@ -20,6 +20,12 @@ public sealed class LoadingBar : Border
     {
         Height = height; CornerRadius = new(height / 2); ClipToBounds = true; Background = Ui.Brush("Track");
         Child = _fill = new Border { Background = Ui.Brush("Signal"), CornerRadius = new(height / 2), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
+        if (Shop.Here && height >= 7) // striped like the tape on a parcel
+        {
+            CornerRadius = _fill.CornerRadius = new(1);
+            Color lamp = Sky.Current.Lamp, dark = Color.FromRgb((byte)(lamp.R * .72), (byte)(lamp.G * .72), (byte)(lamp.B * .72));
+            _fill.Background = new LinearGradientBrush { SpreadMethod = GradientSpreadMethod.Repeat, StartPoint = new(0, 0, RelativeUnit.Absolute), EndPoint = new(9, 9, RelativeUnit.Absolute), GradientStops = { new(lamp, 0), new(lamp, .5), new(dark, .5), new(dark, 1) } };
+        }
         SizeChanged += (_, _) => Draw();
         _run.Tick += (_, _) => { _at = (_at + .012) % 1; if (_share is { } s) { _shown += (s - _shown) * .18; if (Math.Abs(s - _shown) < .0005) { _shown = s; _run.Stop(); } } Draw(); };
         AttachedToVisualTree += (_, _) => Go();

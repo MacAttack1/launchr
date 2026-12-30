@@ -9,7 +9,7 @@ static class MusicRows
     /// <summary>The pieces keep their names in every language.</summary>
     public static string Say(Tune t) => t switch
     {
-        Tune.Glimmer => "Glimmer (PS5)", Tune.Tide => "Tide (PS4)", Tune.Ribbon => "Ribbon (PS3)", Tune.Depths => "Depths (PS2)", Tune.Lounge => "Lounge (Xbox Series)", Tune.Sunroom => "Sunroom (Xbox 360)", Tune.Reactor => "Reactor (Xbox)", Tune.Neon => "Neon", Tune.Coin => "Coin", Tune.Trail => "Trail", Tune.Lamplight => "Lamplight", _ => T("None")
+        Tune.Glimmer => "Glimmer (PS5)", Tune.Tide => "Tide (PS4)", Tune.Ribbon => "Ribbon (PS3)", Tune.Depths => "Depths (PS2)", Tune.Lounge => "Lounge (Xbox Series)", Tune.Sunroom => "Sunroom (Xbox 360)", Tune.Reactor => "Reactor (Xbox)", Tune.Neon => "Neon", Tune.Coin => "Coin", Tune.Trail => "Trail", Tune.Lamplight => "Lamplight", Tune.Checkout => "Checkout (No Late Fees)", _ => T("None")
     };
 
     public static ValueRow Loudness(LauncherState st)

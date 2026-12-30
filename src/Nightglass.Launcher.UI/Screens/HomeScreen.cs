@@ -124,6 +124,7 @@ public sealed class HomeScreen : HomePage
 
     public static Button CoverButton(LauncherState state, Game g, double w, double h, Action click)
     {
+        if (Shop.Here) return Tape.Make(state, g, w, h, click);
         var lamp = Sky.Current.Lamp;
         var radius = w > 180 ? 20 : 12;
         var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = Sky.Round(radius + 5), Margin = new(-6), BoxShadow = new(new BoxShadow { Blur = 34, Spread = 2, Color = Color.FromArgb(0x80, lamp.R, lamp.G, lamp.B) }) };

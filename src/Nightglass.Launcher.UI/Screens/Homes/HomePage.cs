@@ -18,7 +18,7 @@ public abstract class HomePage(LauncherState state, Action selected) : Screen
         Arrangement.Strip => new ShelfHome(state, selected, atTop: true), Arrangement.Shelf => new ShelfHome(state, selected, atTop: false), Arrangement.Cross => new CrossHome(state, selected),
         Arrangement.Blocks => new BlocksHome(state, selected), Arrangement.Mosaic => new MosaicHome(state, selected), Arrangement.Blades => new BladesHome(state, selected),
         Arrangement.Orb => new OrbHome(state, selected), Arrangement.Flow => new FlowHome(state, selected), Arrangement.Scores => new ScoresHome(state, selected),
-        Arrangement.Map => new MapHome(state, selected), Arrangement.Cases => new CasesHome(state, selected), _ => new HomeScreen(state, selected)
+        Arrangement.Map => new MapHome(state, selected), Arrangement.Cases => new CasesHome(state, selected), Arrangement.Store => new StoreHome(state, selected), _ => new HomeScreen(state, selected)
     };
 
     public override IReadOnlyList<(string, string)> Hints => Current is null ? [("A", T("Select")), ("Menu", T("Quick menu"))] :

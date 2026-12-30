@@ -20,7 +20,7 @@ public sealed class ThemeTests : IDisposable
 
     [Fact] public void Every_built_in_theme_can_be_read_as_it_is()
     {
-        Assert.Equal(22, BuiltInThemes.All.Count());
+        Assert.Equal(26, BuiltInThemes.All.Count());
         Assert.Equal(BuiltInThemes.All.Count(), BuiltInThemes.All.DistinctBy(t => t.Id).Count());
         foreach (var t in BuiltInThemes.All) Assert.Equal(t, t.Repaired());
     }

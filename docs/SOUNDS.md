@@ -3,7 +3,7 @@
 Settings, Sound and screen:
 
 - **Menu music**: left and right change the volume, A switches it off and on. It is silent in games, stores and Desktop Mode.
-- **Music for this theme**: one of LAUNCHR's eleven pieces, none, or a file of your own (MP3, M4A, AAC, FLAC, WAV or WMA).
+- **Music for this theme**: one of LAUNCHR's twelve pieces, none, or a file of your own (MP3, M4A, AAC, FLAC, WAV or WMA).
   LAUNCHR looks in Downloads, in Music and on USB sticks, and keeps a copy.
 - **Sounds for this theme**: a pack of your own.
 

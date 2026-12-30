@@ -156,7 +156,7 @@ sealed class StoreInstaller(Log log) : IStoreInstaller
 static class Speaker
 {
     [DllImport("winmm", EntryPoint = "PlaySoundW")] static extern bool PlaySound(nint data, nint module, uint flags);
-    static Dictionary<Cue, nint> _own = [], _pack = [];
+    static Dictionary<Cue, nint> _own = [], _store = [], _pack = [];
     static (short[] Samples, int Rate, int Channels)? _start;
     static readonly SingleSound Long = new();
 
@@ -164,11 +164,12 @@ static class Speaker
     {
         // Windows reads the data while it plays, so it must stay at one place in memory for as long as the program runs.
         _own = Enum.GetValues<Cue>().Where(c => c != Cue.Start).ToDictionary(c => c, c => Keep(Sounds.Wave(c)));
+        _store = Enum.GetValues<Cue>().Where(c => c != Cue.Start).ToDictionary(c => c, c => Keep(Sounds.StoreWave(c)));
         Sounds.PackChanged = p => Load(p, log);
         Sounds.Hush = Long.Stop;
         Sounds.Output = c =>
         {
-            if (c != Cue.Start) { PlaySound(_pack.TryGetValue(c, out var mine) ? mine : _own[c], 0, 0x1 | 0x2 | 0x4); return; } // asynchronous, no default sound, from memory
+            if (c != Cue.Start) { PlaySound(_pack.TryGetValue(c, out var mine) ? mine : (Sounds.Store ? _store : _own)[c], 0, 0x1 | 0x2 | 0x4); return; } // asynchronous, no default sound, from memory
             if (_start is not { } s) return;
             // On a stream of its own, or the first press of a button would end it.
             Long.Play(s.Samples, s.Rate, s.Channels);

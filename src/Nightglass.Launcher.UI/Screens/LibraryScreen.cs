@@ -14,6 +14,7 @@ public sealed class LibraryScreen : Screen
     const double CoverWidth = 158;
     readonly LauncherState _state;
     readonly StackPanel _rail = Ui.Stack(2);
+    readonly Boards _boards = new(14 + CoverWidth * 1.5, CoverWidth * 1.5 + 26);
     readonly WrapPanel _grid = new() { Margin = new(14, 14, 0, 60) };
     readonly Glide _scroll = new(horizontal: false);
     readonly TextBlock _name = Ui.Text("", "heading"), _count = Ui.Text("", "quiet");
@@ -36,7 +37,7 @@ public sealed class LibraryScreen : Screen
         Avalonia.Automation.AutomationProperties.SetName(surprise, T("Surprise me"));
         var bar = Ui.Split(Ui.Line(14, _name, _count), Ui.Line(10, surprise, _searchButton, _sortButton));
         bar.Margin = new(14, 0, 0, 6);
-        _scroll.View.Content = _grid;
+        _scroll.View.Content = Shop.Here ? new Panel { Children = { _boards, _grid } } : _grid;
         var main = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
         main.Children.AddRange([bar, _scroll.View]);
@@ -67,12 +68,13 @@ public sealed class LibraryScreen : Screen
         foreach (var g in list)
         {
             var b = HomeScreen.CoverButton(_state, g, CoverWidth, CoverWidth * 1.5, () => _state.PlayOrOpen(g, Host!));
-            b.Margin = new(0, 0, 19, 26);
+            b.Margin = new(0, 0, 19, 26); if (Shop.Here) b.VerticalAlignment = VerticalAlignment.Bottom;
             b.GotFocus += (_, _) => { _focused = g; Dispatcher.UIThread.Post(() => _scroll.To(b.Bounds.Y - 150), DispatcherPriority.Loaded); };
             _grid.Children.Add(b);
             if (hadFocus && g.Key == keep && Host?.Top is Frame) Dispatcher.UIThread.Post(() => b.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
         }
         if (list.Count == 0) _grid.Children.Add(Ui.Paragraph(_search != "" ? T("No game starts with \"{0}\". Search again or choose All games.", _search) : T("Nothing here yet. Choose another group on the left."), 560));
+        _boards.IsVisible = list.Count > 0;
         _name.Text = FilterName(_filter);
         _count.Text = list.Count == 1 ? T("1 game") : T("{0} games", list.Count);
         _searchButton.Content = Ui.IconText("search", _search == "" ? T("Search") : _search);

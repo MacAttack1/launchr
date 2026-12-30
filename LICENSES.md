@@ -7,7 +7,8 @@
 | ANGLE (`av_libglesv2.dll`) | BSD 3-Clause |
 | Microsoft.Data.Sqlite, SQLitePCLRaw | MIT, Apache 2.0 (SQLite: public domain) |
 | Bricolage Grotesque font | SIL Open Font License 1.1, text in `src/Nightglass.Launcher.UI/Assets` |
-| Fraunces, Fredoka and Jersey 15 fonts (cut down to Latin letters; Fraunces and Fredoka to three weights, Jersey 15 set larger) | SIL Open Font License 1.1, texts in `src/Nightglass.Launcher.UI/Assets` |
+| Archivo, Fraunces, Fredoka, Jersey 15 and VT323 fonts (the first four cut down to Latin letters; Archivo, Fraunces and Fredoka to three weights, Jersey 15 set larger) | SIL Open Font License 1.1, texts in `src/Nightglass.Launcher.UI/Assets` |
+| No Late Fees (its look, animations, sounds and words, drawn and written again for LAUNCHR), https://github.com/MacAttack1/NoLateFees | MIT License, Copyright (c) 2026 Colby |
 | Microsoft Edge WebView2 SDK | BSD 3-Clause, text in `WebView2.txt` and `src/Nightglass.SignIn/licenses` |
 | Intel PresentMon 2.6.1 (`PresentMon.exe`, unchanged) | MIT, text in `PresentMon.txt` and `src/Nightglass.Service/licenses` |
 | LibreHardwareMonitorLib 0.9.6 (unchanged) | MPL 2.0, source: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor |

@@ -43,7 +43,7 @@ public sealed class Backdrop : Panel
         return b;
     }
     /// <summary>The user did something, so the background moves for a while.</summary>
-    public void Wake() { _scene.Wake(); if (_dust.IsVisible) _dust.Wake(); }
+    public void Wake() { Motion.Touched = Environment.TickCount64; _scene.Wake(); if (_dust.IsVisible) _dust.Wake(); }
     void Paint()
     {
         var d = Sky.Current.Deep;

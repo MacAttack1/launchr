@@ -18,6 +18,8 @@ public sealed class GameRecord
     public List<string> Collections { get; set; } = [];
     public double TrackedSeconds { get; set; }
     public DateTimeOffset? LastPlayed { get; set; }
+    /// <summary>How often it was played through LAUNCHR.</summary>
+    public int Sessions { get; set; }
 }
 
 public sealed class ManualGame
@@ -126,7 +128,7 @@ public sealed class GameLibrary
     }
 
     public void RecordSession(string key, double seconds, DateTimeOffset endedAt) =>
-        Update(key, r => { r.TrackedSeconds += Math.Max(0, seconds); r.LastPlayed = endedAt; });
+        Update(key, r => { r.TrackedSeconds += Math.Max(0, seconds); r.LastPlayed = endedAt; if (seconds > 0) r.Sessions++; });
 
     public void AddManual(string title, string executable, string arguments = "")
     {

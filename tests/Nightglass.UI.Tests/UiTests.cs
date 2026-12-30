@@ -455,7 +455,7 @@ public class UiTests
         w.Host.Push(new ThemesScreen(w.State)); Settle(); Assert.Equal(ThemesScreen.NameOf(Sky.Current.Theme), Focused(w)); Shot(w, "themes-" + id);
         Sky.Use(BuiltInThemes.Colours[0]);
     }
-    public static TheoryData<string> ConsoleThemes => [.. BuiltInThemes.Worlds.Concat(BuiltInThemes.Consoles).Select(t => t.Id)];
+    public static TheoryData<string> ConsoleThemes => [.. BuiltInThemes.Worlds.Concat(BuiltInThemes.Stores).Concat(BuiltInThemes.Consoles).Select(t => t.Id)];
     /// <summary>However a theme arranges the pages: every page, the first game and every setting can be reached with the stick, and B leads back.</summary>
     [AvaloniaTheory, MemberData(nameof(ConsoleThemes))] public async Task Every_arrangement_can_be_used(string id)
     {
@@ -505,6 +505,41 @@ public class UiTests
         foreach (var at in new[] { .4, 1.0, 1.5, 1.8, 2.1, 2.5, 2.9, 4.0 }) { var p = new Window { Width = 1280, Height = 800, Content = new LaunchCurtain { At = at } }; p.Show(); Shot(p, $"greet-{at * 10:00}"); p.Close(); }
         w.Hide(); Motion.Still = true;
         w = await OpenAsync(greet: true); Assert.True(w.Greeting); await Until(() => !w.Greeting); // the finished name, without movement
+    }
+    public static TheoryData<string> StoreThemes => [.. BuiltInThemes.Stores.Select(t => t.Id)];
+    /// <summary>The video store from its door to the film: neon signs, the counter with its receipt, and the recorder.</summary>
+    [AvaloniaTheory, MemberData(nameof(StoreThemes))] public async Task The_video_store_works_from_the_door_to_the_film(string id)
+    {
+        const Nav A = Nightglass.Launcher.UI.Nav.Accept, B = Nightglass.Launcher.UI.Nav.Back;
+        var w = await OpenAsync(sky: id, greet: true); await Until(() => w.AtTheDoor); Shot(w, "store-door-" + id);
+        Nav(w, Nightglass.Launcher.UI.Nav.Right); await Until(() => !w.AtTheDoor); Assert.Equal("Kiln", Focused(w)); // the press only opened the door
+        Shot(w, "store-floor-" + id);
+        w.State.Raise(); Settle(); Assert.Equal("Kiln", Focused(w)); Assert.False(w.AtTheDoor);
+        Nav(w, Nightglass.Launcher.UI.Nav.Favorite); Assert.True(w.State.S.Library.Games.Single(g => g.Title == "Kiln").Record.Favorite); Shot(w, "store-pick-" + id);
+        Nav(w, Nightglass.Launcher.UI.Nav.Details); Assert.IsType<GameScreen>(w.Host.Top); Settle(); Shot(w, "store-counter-" + id);
+        Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "RENT IT" || t.Text == "Rent it");
+        Nav(w, A); Assert.IsType<LaunchScreen>(w.Host.Top); Shot(w, "store-film-" + id);
+        Nav(w, B); Assert.IsType<GameScreen>(w.Host.Top); Nav(w, B); Assert.IsType<Frame>(w.Host.Top);
+        Sky.Use(BuiltInThemes.Colours[0]);
+    }
+    [AvaloniaFact] public async Task The_video_store_moves()
+    {
+        var w = await OpenAsync(sky: "NoLateFees", greet: true, moving: true); Nav(w, Nightglass.Launcher.UI.Nav.Accept); // after a moment this skips the logo
+        for (var i = 0; i < 12 && w.Greeting; i++) { await Task.Delay(200); Settle(); w.Navigate(Nightglass.Launcher.UI.Nav.Right); }
+        await Until(() => w.AtTheDoor || !w.Greeting); if (w.AtTheDoor) Nav(w, Nightglass.Launcher.UI.Nav.Accept); await Until(() => !w.AtTheDoor);
+        async Task Pass(int ms) { for (var i = 0; i < ms / 20; i++) { await Task.Delay(20); Settle(); } }
+        Nav(w, Nightglass.Launcher.UI.Nav.NextTab); await Pass(160); Shot(w, "store-moving-slip"); await Pass(700); Nav(w, Nightglass.Launcher.UI.Nav.Back); await Pass(700);
+        Nav(w, Nightglass.Launcher.UI.Nav.Details); await Pass(140); Shot(w, "store-moving-counter"); await Pass(900); Shot(w, "store-moving-counter-2");
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept); await Pass(1500); Shot(w, "store-moving-film"); Assert.IsType<LaunchScreen>(w.Host.Top);
+        w.Hide(); Motion.Still = true; Sky.Use(BuiltInThemes.Colours[0]);
+    }
+    [AvaloniaFact] public async Task Choosing_the_video_store_leads_to_its_door_once()
+    {
+        var w = await OpenAsync(greet: true); await Until(() => !w.Greeting); Assert.False(w.AtTheDoor);
+        w.Host.Push(new ThemesScreen(w.State)); Settle(); w.State.UseTheme(BuiltInThemes.Stores[0]); Settle(); Assert.False(w.AtTheDoor); // still among the themes
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); await Until(() => w.AtTheDoor); Nav(w, Nightglass.Launcher.UI.Nav.Accept); await Until(() => !w.AtTheDoor); Assert.IsType<Frame>(w.Host.Top);
+        w.Host.Push(new ThemesScreen(w.State)); Settle(); Nav(w, Nightglass.Launcher.UI.Nav.Back); Settle(); Assert.False(w.AtTheDoor);
+        Sky.Use(BuiltInThemes.Colours[0]);
     }
     [AvaloniaTheory, MemberData(nameof(ConsoleThemes)), InlineData("Midwatch")] public async Task The_battery_is_in_every_theme_and_the_quick_menu(string id)
     {

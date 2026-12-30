@@ -16,7 +16,7 @@ public static class Composer
         {
             Tune.Depths => Depths(stop), Tune.Ribbon => Ribbon(stop), Tune.Tide => Tide(stop), Tune.Glimmer => Glimmer(stop),
             Tune.Lounge => Lounge(stop), Tune.Sunroom => Sunroom(stop), Tune.Reactor => Reactor(stop),
-            Tune.Neon => Neon(stop), Tune.Coin => Coin(stop), Tune.Trail => Trail(stop), Tune.Lamplight => Lamplight(stop), _ => new Studio(1, 1, stop)
+            Tune.Neon => Neon(stop), Tune.Coin => Coin(stop), Tune.Trail => Trail(stop), Tune.Lamplight => Lamplight(stop), Tune.Checkout => Checkout(stop), _ => new Studio(1, 1, stop)
         };
         return s.Finish();
     }
@@ -206,6 +206,32 @@ public static class Composer
         }
         s.Wind(.012, 5200, 6800, 26, -.3); s.Wind(.012, 4200, 6000, 39, .4);
         for (var t = .5; t < 24 * 4 * beat - 1; t += .10 + s.Chance() * .32) s.Shaker(t, .003 + s.Chance() * .006, s.Chance() * 1.6 - .8);
+        return s;
+    }
+
+    // No Late Fees: what the loudspeakers of a video store play in the evening. Electric piano, a round bass, a light beat.
+    static Studio Checkout(CancellationToken stop)
+    {
+        const double beat = 60 / 96.0; // 32 bars
+        var s = new Studio(32 * 4 * beat, 148, stop) { Room = .22, Tail = .72 };
+        int[][] chords = [[41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 57, 60, 65, 69], [43, 55, 59, 65, 69], [45, 55, 60, 64, 71], [38, 54, 60, 64, 69], [43, 57, 60, 65, 69], [48, 55, 59, 64, 67]];
+        int[] tune = [76, 0, 79, 76, 74, 0, 72, 0, 74, 76, 0, 71, 72, 0, 69, 0];
+        for (var bar = 0; bar < 32; bar++)
+        {
+            var (at, c) = (bar * 4 * beat, chords[bar % 8]);
+            foreach (var (when, up, loud) in new[] { (0.0, 0, .22), (1.5, 0, .13), (2.0, 7, .15), (3.5, bar % 2 == 0 ? 5 : 2, .12) }) s.Pad(at + when * beat, .52, c[0] - (c[0] > 43 ? 12 : 0) + up, loud, 0, .22, .015, .22);
+            foreach (var when in bar % 2 == 0 ? new[] { 0.0, 1.5, 2.75 } : [.5, 2.0]) for (var k = 1; k < 5; k++) s.Keys(at + when * beat + k * .006, c[k], .058, -.35 + k * .14, 1.5);
+            if (bar % 2 == 0) for (var k = 1; k < 5; k++) s.Pad(at - .2, 8 * beat, c[k], .030, (k - 2.5) * .5, .25, 1, 1.4);
+            s.Drum(at, .22); s.Drum(at + 2.5 * beat, .15);
+            for (var k = 0; k < 8; k++) s.Shaker(at + k * beat / 2, k % 4 == 2 ? .034 : .012, k % 2 == 0 ? .2 : -.2);
+            if (bar % 16 < 4 || bar % 4 == 3) continue; // the tune lets the chords speak
+            for (var k = 0; k < 4; k++)
+            {
+                var note = tune[(k + bar * 4) % tune.Length]; if (note == 0) continue;
+                note = c.Skip(1).SelectMany(n => new[] { n, n + 12, n + 24 }).MinBy(n => Math.Abs(n - note)); // on the chord
+                if (bar % 16 < 10) s.Flute(at + (k + (k % 2 == 1 ? .5 : 0)) * beat, .62, note, .046, .25); else s.Glass(at + (k + (k % 2 == 1 ? .5 : 0)) * beat, note, .060, -.25, 1.6);
+            }
+        }
         return s;
     }
 

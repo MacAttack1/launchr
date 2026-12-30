@@ -46,7 +46,7 @@ public sealed class Scenery : Control
         if (Motion.Thrifty) DrawSmall();
         InvalidateVisual();
     }
-    static double Pace(Scene s) => s switch { Scene.Silk => 2.4, Scene.Waves => 2, Scene.Rods => 2, Scene.Core => 2, Scene.Blades => 2.4, Scene.Tiles => 2, Scene.Drift => 1.8, Scene.Road or Scene.Arcade or Scene.Window => 1, _ => 1.2 };
+    static double Pace(Scene s) => s switch { Scene.Silk => 2.4, Scene.Waves => 2, Scene.Rods => 2, Scene.Core => 2, Scene.Blades => 2.4, Scene.Tiles => 2, Scene.Drift => 1.8, Scene.Road or Scene.Arcade or Scene.Window or Scene.Shop => 1, _ => 1.2 };
 
     /// <summary>Without a graphics card a picture of half the size is drawn and enlarged, and only as often as leaves the processor most of its time.</summary>
     void DrawSmall()
@@ -161,6 +161,23 @@ public sealed class Scenery : Control
                 double[] tints = [.1, .7, .35, .9, .5, .2, .8, .4, .6, .15, .75, .3]; var x = 34.0;
                 for (var i = 0; i < 12; i++) { var open = i == 3; c.DrawRectangle(new SolidColorBrush(Mix(s.Raised, i % 3 == 0 ? Color.Parse("#4E7A9A") : i % 3 == 1 ? Color.Parse("#B5533C") : s.Lamp, tints[i])), null, new Rect(x, open ? 42 : 52, 17, 116), 2, 2); x += 19; if (open) { c.DrawRectangle(new SolidColorBrush(Mix(s.Lamp, s.Horizon, .4)), new Pen(lamp, 3), new Rect(x - 1, 42, 80, 116), 3, 3); x += 88; } }
                 c.FillRectangle(new SolidColorBrush(Mix(s.Raised, s.Horizon, .3)), new(0, 168, w, 11)); Words(34, 200, 150); Words(34, 218, 96, false); break;
+            }
+            case Arrangement.Store:
+            {
+                var p = Shop.Of(theme); IBrush neon = Shop.Brush(p.NeonA);
+                using (c.PushTransform(Matrix.CreateSkew(-.14, 0) * Matrix.CreateTranslation(3, 0))) c.DrawRectangle(lamp, null, new Rect(26, 14, 86, 20), 3, 3);
+                c.DrawRectangle(Shop.Brush(p.LcdBack), null, new Rect(w - 116, 14, 90, 20), 3, 3); c.FillRectangle(Shop.Brush(p.Lcd), new(w - 104, 21, 24, 6)); c.FillRectangle(Shop.Brush(p.Lcd), new(w - 66, 21, 30, 6));
+                c.FillRectangle(quiet, new(w / 2 - 54, 30, 1, 14)); c.FillRectangle(quiet, new(w / 2 + 54, 30, 1, 14)); c.DrawRectangle(lamp, null, new Rect(w / 2 - 84, 44, 168, 30), 4, 4); c.FillRectangle(Shop.Brush(p.SignEdge), new(w / 2 - 82, 71, 164, 4));
+                c.DrawRectangle(new SolidColorBrush(s.OnLamp), null, new Rect(w / 2 - 58, 54, 116, 10), 2, 2);
+                using (c.PushOpacity(.35)) { c.DrawRectangle(lamp, null, new Rect(w - 100, 50, 112, 20), 3, 3); c.DrawRectangle(lamp, null, new Rect(-12, 50, 112, 20), 3, 3); }
+                string[] tints = [p.NeonA, "#2C8C5A", p.NeonC, "#A8452A", p.NeonB, "#5B3BB8", "#C08A1E"];
+                for (var row = 0; row < 2; row++)
+                {
+                    var y = 98.0 + row * 90;
+                    for (var i = 0; i < 7; i++) { var up = row == 0 && i == 1; var at = new Rect(34 + i * 54, y - (up ? 7 : 0), 40, 62); if (up) c.DrawRectangle(null, new Pen(lamp, 3.5), at.Inflate(4), 4, 4); c.DrawRectangle(Brushes.Black, null, at, 3, 3); c.FillRectangle(new SolidColorBrush(Mix(Color.Parse(tints[(i + row * 3) % 7]), s.Deep, up ? .1 : .4)), at.Deflate(3)); if (i == 4 - row * 2) c.DrawEllipse(neon, null, new(at.Right, at.Y + 8), 8, 8); }
+                    c.FillRectangle(Shop.Brush(p.ShelfTop), new(22, y + 62, w - 44, 4)); c.FillRectangle(Shop.Brush(p.ShelfFace), new(22, y + 66, w - 44, 9)); c.FillRectangle(Shop.Brush(p.Strip), new(32, y + 67, w - 64, 6));
+                }
+                break;
             }
             default:
                 var (tw, th) = square ? (74.0, 74.0) : (62.0, 93.0);
@@ -477,6 +494,16 @@ public sealed class Scenery : Control
                 c.DrawGeometry(new SolidColorBrush(Mix(s.Raised, Colors.Black, .25)), null, Shape([new(lx - h * .022, ly - h * .035), new(lx + h * .022, ly - h * .035), new(lx + h * .085, ly + h * .02), new(lx - h * .085, ly + h * .02)], true));
                 c.DrawEllipse(new SolidColorBrush(Color.Parse("#FFF0CC")), null, new(lx, ly + h * .022), h * .040, h * .012);
                 for (var i = 0; i < 36 * many; i++) { var (x, y) = ((R(0, 1) + t * R(-.004, .004) + 1) % 1.0, (R(0, 1) - t * R(.002, .008) + 100) % 1.0); var r = h * R(.0008, .0020); c.DrawEllipse(new SolidColorBrush(A(Color.Parse("#FFE2B0"), R(.15, .6) * Math.Max(0, 1 - Math.Abs(x - .27) * 2.4))), null, new(x * w, y * h), r, r); }
+                break;
+            }
+
+            case Scene.Shop: // the wall of a store in panels, with the pattern of the carpet in it
+            {
+                c.FillRectangle(Line(0, 0, 0, 1, (s.High, 0), (s.Deep, .6), (Mix(s.Deep, Colors.Black, .55), 1)), new(0, 0, w, h));
+                using (c.PushOpacity(.075)) Shop.Carpet(c, w, h, Shop.Of(s.Theme), t, h * .275);
+                for (var x = h * .12; x < w; x += h * .12) { c.FillRectangle(new SolidColorBrush(A(Colors.Black, .22)), new(x, 0, Math.Max(1, h / 700), h)); c.FillRectangle(new SolidColorBrush(A(Colors.White, .05)), new(x + Math.Max(1, h / 700), 0, Math.Max(1, h / 900), h)); }
+                // Tubes of light along the ceiling. One of them is old.
+                for (var i = 0; i < 3; i++) { var old = i == 2 && (t % 9 is > 7.2 and < 7.3 or > 7.5 and < 7.56) ? .35 : 1; c.DrawEllipse(Round((A(Mix(s.High, Colors.White, .45), .20 * old), 0), (A(s.High, 0), 1)), null, new(w * (.17 + i * .33), 0), w * .20, h * .36); }
                 break;
             }
 

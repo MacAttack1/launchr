@@ -103,3 +103,10 @@
   device with 0.6.0 would refuse the update, because GitHub's answer names the new address.
 - Four themes with layouts of their own, and the logo and its animation, all drawn in code.
 - Battery: Windows reports none in many virtual machines, and then nothing was shown. Now the sign is always there.
+
+## 2026-12-30, version 0.8.0
+- No Late Fees, a launcher in the shape of a video rental store, came in as a theme. It is a web page there, so its look and
+  animations were drawn again in code: neon signs, carpet, aisle signs, tapes, receipt, recorder, television lines and the torn picture.
+- Its glow is drawn once into a picture, because so many soft lines cost too much for every frame without a graphics card.
+- Letters are Archivo and VT323, both under the Open Font License. The receipt uses Courier New from Windows.
+- LAUNCHR counts from now on how often a game was played, for "Times rented" on the receipt. Older sessions are not known.

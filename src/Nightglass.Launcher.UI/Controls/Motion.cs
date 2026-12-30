@@ -12,6 +12,10 @@ public static class Motion
     public static bool Thrifty { get; set; }
     /// <summary>Backgrounds come to rest after a while only where that saves a battery.</summary>
     public static bool OnBattery { get; set; }
+    /// <summary>When the user last did something.</summary>
+    public static long Touched { get; set; } = Environment.TickCount64;
+    /// <summary>True on a battery when nobody has touched the device for a while.</summary>
+    public static bool Resting => OnBattery && Environment.TickCount64 - Touched > 40_000;
 
     public static void Run(double from, double to, int milliseconds, Action<double> apply, ref DispatcherTimer? running)
     {

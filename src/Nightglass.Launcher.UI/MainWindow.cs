@@ -68,8 +68,12 @@ public sealed class MainWindow : Window
         _state.Changed += () => Dispatcher.UIThread.Post(Listen); _host.Changed += Listen; Sky.Changed += Listen;
         _state.Launching += g => { Sounds.Play(Cue.Open); _host.Push(new LaunchScreen(_state, g)); StartWatch(g); };
         _state.Relabelled += () => { var page = _frame.Page; _frame = NewFrame(page); _host.ReplaceBottom(_frame); };
-        Content = new Panel { Children = { _backdrop, _host } };
+        _greets = _doorWaits = greet;
+        Content = new Panel { Children = { _backdrop, _host, new Television() } };
         if (greet) Opened += (_, _) => Greet();
+        var shop = Shop.Here;
+        Sky.Changed += () => { if (Shop.Here && !shop) _doorWaits = _greets; shop = Shop.Here; };
+        _host.Changed += () => Dispatcher.UIThread.Post(() => { if (_curtain is null) Door(); });
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         services.Session.Received += m => Dispatcher.UIThread.Post(() => OnMessage(m));
         _state.Changed += () => Dispatcher.UIThread.Post(UpdateOverlay);
@@ -101,6 +105,7 @@ public sealed class MainWindow : Window
     {
         _backdrop.Wake();
         if (_curtain is { } c) { c.Skip(); return; } // the first press only ends the greeting
+        if (_door is { } door) { if (nav == Nav.Menu) { door.Enter(); _quick.Toggle(); } else { Sounds.Play(Cue.Open); door.Enter(); } return; }
         if (_quick.IsVisible) _quick.Host.Navigate(nav);
         else if (_keys.IsVisible) _keys.Navigate(nav);
         else if (nav == Nav.Menu && _host.Top is not TextDialog) _quick.Toggle();
@@ -229,11 +234,31 @@ public sealed class MainWindow : Window
     /// <summary>The logo takes off while the library loads.</summary>
     async void Greet()
     {
+        Door(); // already behind the logo, so that Home is not seen in between
         var curtain = _curtain = new LaunchCurtain();
         ((Panel)Content!).Children.Add(curtain);
         await curtain.PlayAsync();
         ((Panel)Content!).Children.Remove(curtain);
         _curtain = null;
+        Door();
+    }
+
+    readonly bool _greets;
+    bool _doorWaits;
+    Storefront? _door;
+    /// <summary>True while the neon signs of the video store wait for a press.</summary>
+    public bool AtTheDoor => _door is not null && _curtain is null;
+    /// <summary>The front of the store, once after the start and once after this theme was chosen, when Home is about to be seen.</summary>
+    async void Door()
+    {
+        if (!_doorWaits || _door is not null || !Shop.Here || _host.Top is not Frame) return;
+        _doorWaits = false;
+        var door = _door = new Storefront();
+        var layers = (Panel)Content!;
+        layers.Children.Insert(layers.Children.Count - 1, door); // under the lines of the television
+        await door.Entered;
+        layers.Children.Remove(door);
+        _door = null;
     }
 }
 
@@ -270,12 +295,21 @@ public sealed class Frame : Screen
         _names = names;
         for (var i = 0; i < names.Length; i++) { var index = i; _pages.Add(Tab(index, () => Show(index))); }
         var top = Ui.Split(Top(), _layout == Core.Themes.Arrangement.Strip ? Ui.Line(26, Ui.Line(6, _pages[Downloads], _pages[Settings]), _status) : _status); top.Margin = new(56, 24, 56, 14);
+        if (Shop.Here) { top.VerticalAlignment = VerticalAlignment.Top; top.Margin = new(40, 12, 40, 0); }
         _hints.HorizontalAlignment = HorizontalAlignment.Left; _hints.Margin = new(56, 14, 0, 22);
         _noticeBox = Ui.Glass(_notice, 0); _noticeBox.Padding = new(20, 12); _noticeBox.Background = Ui.Brush("Panel"); _noticeBox.HorizontalAlignment = HorizontalAlignment.Right; _noticeBox.VerticalAlignment = VerticalAlignment.Bottom; _noticeBox.Margin = new(0, 0, 40, 16); _noticeBox.IsVisible = false; _noticeBox.IsHitTestVisible = false; _noticeBox.MaxWidth = 620;
         _notice.TextWrapping = TextWrapping.Wrap;
         var dock = new DockPanel();
         DockPanel.SetDock(top, Dock.Top); DockPanel.SetDock(_hints, Dock.Bottom);
-        dock.Children.AddRange([top, _hints, _body]);
+        if (Shop.Here)
+        {
+            // The signs hang between the store's name and the clock, and lower than both.
+            var ceiling = new Panel { Height = 146, Children = { top, _aisles } }; DockPanel.SetDock(ceiling, Dock.Top);
+            _hints.Margin = new(56, 10, 0, 18);
+            var foot = OnPicture.Bright(new Border { Background = new SolidColorBrush(Color.Parse("#B8000000")), Child = _hints }); DockPanel.SetDock(foot, Dock.Bottom);
+            dock.Children.AddRange([ceiling, foot, _body]);
+        }
+        else dock.Children.AddRange([top, _hints, _body]);
         Control whole = dock;
         if (_layout == Core.Themes.Arrangement.Blades)
         {
@@ -293,6 +327,8 @@ public sealed class Frame : Screen
         AttachedToVisualTree += (_, _) => { UpdateStatus(); _clock.Start(); };
         DetachedFromVisualTree += (_, _) => _clock.Stop();
     }
+    readonly Panel _aisles = new() { ClipToBounds = true };
+    readonly TextBlock _where = Shop.Caps("", 12.5, Ui.Brush("Mist"), 3.4, FontWeight.Bold);
     readonly string[] _names;
     readonly List<Button> _pages = [];
     static readonly string[] Signs = ["house", "library-big", "download", "newspaper", "store", "settings"];
@@ -300,6 +336,14 @@ public sealed class Frame : Screen
     /// <summary>A word, or in some arrangements only a sign.</summary>
     Button Tab(int index, Action go)
     {
+        if (_layout == Core.Themes.Arrangement.Store)
+        {
+            var hung = Ui.Button(new HangingSign(T("Aisle {0}", index + 1), StoreHome.Aisle(index)), go, "bare", "hung");
+            hung.HorizontalAlignment = HorizontalAlignment.Center; hung.VerticalAlignment = VerticalAlignment.Top; hung.Margin = new(0, 34, 0, 0); hung.RenderTransformOrigin = new(.5, 0, RelativeUnit.Relative);
+            if (!Motion.Still) hung.Transitions = [new Avalonia.Animation.TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(450), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }, new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(300) }];
+            Avalonia.Automation.AutomationProperties.SetName(hung, _names[index]);
+            return hung;
+        }
         var sign = _layout is Core.Themes.Arrangement.Mosaic or Core.Themes.Arrangement.Map || _layout == Core.Themes.Arrangement.Strip && index is Downloads or Settings;
         var b = Ui.Button(sign ? new Icon(Signs[index], 25) : index == Home && _layout == Core.Themes.Arrangement.Strip ? T("Games") : _names[index], go, "tab");
         if (sign) { b.Width = b.Height = 48; b.Padding = default; b.CornerRadius = new(24); b.HorizontalContentAlignment = HorizontalAlignment.Center; }
@@ -324,6 +368,11 @@ public sealed class Frame : Screen
             case Core.Themes.Arrangement.Mosaic or Core.Themes.Arrangement.Map:
                 _tabs.Children.AddRange(_pages); _tabs.Spacing = 10;
                 return Ui.Line(22, new Mark(38), _tabs);
+            case Core.Themes.Arrangement.Store:
+                Border Shoulder(string key, HorizontalAlignment side) => new() { HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Top, Margin = new(18, 68, 18, 0), Padding = new(6, 2), CornerRadius = new(4), Background = new SolidColorBrush(Color.Parse("#50FFFFFF")), Child = Shop.Caps(key, 13, Brushes.White) };
+                _where.HorizontalAlignment = HorizontalAlignment.Center; _where.VerticalAlignment = VerticalAlignment.Bottom; _where.Margin = new(0, 0, 0, 2);
+                _aisles.Children.AddRange(_pages); _aisles.Children.AddRange([_where, Shoulder("LB", HorizontalAlignment.Left), Shoulder("RB", HorizontalAlignment.Right)]);
+                return new StoreLogo();
             case Core.Themes.Arrangement.Nightglass:
                 _tabs.Children.AddRange(_pages);
                 var pill = Ui.Glass(_tabs, 4); pill.CornerRadius = Sky.Round(27);
@@ -334,8 +383,24 @@ public sealed class Frame : Screen
         }
     }
 
+    /// <summary>The sign of this page hangs in the middle, those of its neighbours in the dark at both sides.</summary>
+    void HangSigns()
+    {
+        var n = _pages.Count;
+        for (var i = 0; i < n; i++)
+        {
+            var d = ((i - _index) % n + n + n / 2) % n - n / 2; if (d == -n / 2) d = n / 2;
+            var b = _pages[i];
+            b.Opacity = d == 0 ? 1 : Math.Abs(d) == 1 ? .34 : 0; b.IsHitTestVisible = Math.Abs(d) < 2; b.Focusable = d == 0; b.ZIndex = d == 0 ? 1 : 0;
+            b.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse(d == 0 ? "translate(0px,0px) scale(1)" : FormattableString.Invariant($"translate({d * 700}px,62px) scale(0.62)"));
+        }
+        var detail = _index switch { Home => T("Recently played & fresh on the shelf"), Library => T("{0} games", _state.S.Library.Games.Count(g => !g.Record.Hidden)), _ => "" };
+        _where.Text = Shop.Loud(detail == "" ? _names[_index] : $"{_names[_index]} · {detail}");
+    }
+
     void WriteHeading()
     {
+        if (_layout == Core.Themes.Arrangement.Store) { HangSigns(); return; }
         _heading.Children.Clear();
         var text = _index != Home ? _names[_index] : _layout == Core.Themes.Arrangement.Blades ? T("Games") : _layout is Core.Themes.Arrangement.Blocks or Core.Themes.Arrangement.Cross ? DateTime.Now.ToString("d") : "";
         if (_index != Home) _heading.Children.Add(new Icon(Signs[_index], 30));
@@ -372,6 +437,18 @@ public sealed class Frame : Screen
     void Come(int from)
     {
         if (Motion.Still || from == _index) return;
+        if (_layout == Core.Themes.Arrangement.Store)
+        {
+            // The picture tears for a moment, as when a tape is fed on.
+            Television.Slip();
+            var way = _index > from ? 1 : -1;
+            Motion.Run(100, 0, 380, v =>
+            {
+                var k = v / 100; var shake = Math.Sin(k * 34) * 7 * k;
+                _body.Opacity = 1 - k * .8; _body.RenderTransform = k <= 0 ? null : new MatrixTransform(Matrix.CreateSkew(Math.Sin(k * 27) * .02 * k, 0) * Matrix.CreateTranslation(way * 90 * k + shake, Math.Sin(k * 40) * 4 * k));
+            }, ref _coming);
+            return;
+        }
         var (x, y, small, time) = _layout switch
         {
             Core.Themes.Arrangement.Blades => (_index > from ? 420.0 : -420, 0.0, 0.0, 330), Core.Themes.Arrangement.Shelf => (140, 0, 0, 260), Core.Themes.Arrangement.Cross => (_index > from ? 70 : -70, 0, 0, 240),
@@ -408,6 +485,7 @@ public sealed class Frame : Screen
             Show(order[(Array.IndexOf(order, _index) + (nav == Nav.NextTab ? 1 : count - 1)) % count]); return true;
         }
         if (nav == Nav.Back) { if (_index == Settings && _settings.Back()) return true; if (_index != Home) Show(Home); else _home.Rise(); return true; }
+        if (_layout == Core.Themes.Arrangement.Store && nav is Nav.Left or Nav.Right && _pages[_index].IsFocused) { Show((_index + (nav == Nav.Right ? 1 : count - 1)) % count); return true; }
         if (_layout != Core.Themes.Arrangement.Blades || nav is not (Nav.Left or Nav.Right or Nav.Up or Nav.Down)) return Current.OnNav(nav);
         // Where nothing more lies in that direction, the next page slides in.
         if (Current.OnNav(nav)) return true;
@@ -418,6 +496,7 @@ public sealed class Frame : Screen
 
     void UpdateStatus()
     {
+        if (_layout == Core.Themes.Arrangement.Store) { ShowRecorder(); return; }
         _status.Children.Clear();
         if (_state.S.Updates.Status is { State: UpdateState.Ready } u) { var t = Ui.Text(T("Update ready"), "small"); t.VerticalAlignment = VerticalAlignment.Center; var ready = Ui.Button(Ui.Line(8, new Icon("download", 18), t), ShowUpdates, "tab"); _status.Children.Add(ready); }
         TextBlock Label(string s) { var t = Ui.Text(s, "strong"); t.VerticalAlignment = VerticalAlignment.Center; return t; }
@@ -427,6 +506,29 @@ public sealed class Frame : Screen
         var battery = _state.S.System.Battery;
         _status.Children.Add(Ui.Line(8, new BatterySign(battery), battery is { } b ? Label($"{b.Percent}%") : null));
         _status.Children.Add(Label(DateTime.Now.ToString("t")));
+    }
+
+    /// <summary>The display of a video recorder: what it does, its power and the time.</summary>
+    void ShowRecorder()
+    {
+        _status.Children.Clear(); _status.Spacing = 14;
+        var p = Shop.Paint; IBrush on = Shop.Brush(p.Lcd), faint = new SolidColorBrush(Shop.A(p.Lcd, .62));
+        if (_state.S.Updates.Status is { State: UpdateState.Ready }) { var t = Shop.Caps(T("Update ready"), 13, Ui.Brush("OnSignal")); var ready = Ui.Button(Ui.Line(8, new Icon("download", 17), t), ShowUpdates, "tab", "pulse"); ready.Background = Ui.Brush("Signal"); ready.Foreground = Ui.Brush("OnSignal"); ready.CornerRadius = new(4); ready.MinHeight = 34; _status.Children.Add(ready); }
+        TextBlock Digits(string s, double size, IBrush ink) => new() { Text = s, FontFamily = Shop.Display, FontWeight = FontWeight.Normal, FontSize = size, Foreground = ink, VerticalAlignment = VerticalAlignment.Center, LetterSpacing = .5 };
+        var cells = new StackPanel { Orientation = Orientation.Horizontal };
+        void Cell(string label, params Control[] what)
+        {
+            if (cells.Children.Count > 0) cells.Children.Add(new Border { Width = 1, Margin = new(12, 0), Background = new SolidColorBrush(Shop.A(p.Lcd, .22)) });
+            var line = Ui.Line(8, label == "" ? null : Digits(label, 14, faint)); line.Children.AddRange(what); cells.Children.Add(line);
+        }
+        _progress = null;
+        if (_state.S.Downloads.Active is { } active) Cell("REW", new Reels(22, 1.1, frame: false), _progress = Digits(Percent(active), 29, on));
+        if (_state.S.System.ActiveProfile is { } profile) Cell("MODE", Digits(profile switch { Core.Performance.PerformanceProfile.BatterySaver => "EP", Core.Performance.PerformanceProfile.Balanced => "LP", _ => "SP" }, 29, on));
+        var battery = _state.S.System.Battery; Motion.OnBattery = battery is { Charging: false };
+        Cell("BATT", battery is { } b ? [Digits($"{b.Percent}%", 29, on), new BatterySign(battery, 21) { Ink = on }] : [Digits("AC", 29, on), new BatterySign(null, 21) { Ink = on }]);
+        Cell("", Digits(DateTime.Now.ToString("t"), 31, on));
+        _status.Children.Add(new Border { Background = Shop.Brush(p.LcdBack), BorderBrush = new SolidColorBrush(Color.Parse("#30FFFFFF")), BorderThickness = new(1.5), CornerRadius = new(5), Padding = new(14, 0), Height = 44, VerticalAlignment = VerticalAlignment.Top, Child = cells });
+        _status.VerticalAlignment = VerticalAlignment.Top;
     }
 
     void UpdateHints()
