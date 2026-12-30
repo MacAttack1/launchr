@@ -15,7 +15,7 @@
 param(
     [string]$WindowsIso,
     [string]$OutputIso,
-    [string]$AppFolder = (Join-Path $PSScriptRoot 'app'),
+    [string]$AppFolder,
     [string]$DriverFolder,
     [string]$UserName = 'Player',
     [string]$Region,
@@ -25,6 +25,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
+# Not a parameter default: Windows PowerShell 5.1 leaves $PSScriptRoot empty there when a script runs with -File.
+if (-not $AppFolder) { $AppFolder = Join-Path $PSScriptRoot 'app' }
 
 function New-VelaUnattend {
     param([string]$Template, [string]$UserName, [string]$Language, [string]$Region, [string]$Keyboard, [string]$TimeZone)
@@ -53,6 +55,58 @@ function Add-VelaToMedia {
         New-Item -ItemType Directory -Force -Path $target | Out-Null
         Copy-Item -Path (Join-Path $DriverFolder '*') -Destination $target -Recurse -Force
     }
+}
+
+function Test-Administrator {
+    ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Test-InOneDrive([string]$Path) {
+    foreach ($root in $env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial) {
+        if ($root -and $Path.StartsWith($root.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    $false
+}
+
+# Returns the drive root of the ISO, whether this call mounted it, and the file that is mounted.
+function Mount-WindowsIso([string]$Path, [string]$TempFolder) {
+    $already = (Get-DiskImage -ImagePath $Path -ErrorAction SilentlyContinue | Select-Object -First 1)
+    $mountedHere = -not ($already -and $already.Attached)
+    if ($mountedHere) {
+        try { Mount-DiskImage -ImagePath $Path -Access ReadOnly | Out-Null }
+        catch {
+            # Windows cannot mount files that OneDrive keeps online or stores sparsely. A plain local copy works.
+            Write-Host "Windows could not open the ISO where it is ($($_.Exception.Message.Trim())). Making a temporary copy"
+            New-Item -ItemType Directory -Force -Path $TempFolder | Out-Null
+            $copy = Join-Path $TempFolder 'windows.iso'
+            $in = [IO.File]::OpenRead($Path)
+            try { $out = [IO.File]::Create($copy); try { $in.CopyTo($out, 4MB) } finally { $out.Dispose() } } finally { $in.Dispose() }
+            $Path = $copy
+            Mount-DiskImage -ImagePath $Path -Access ReadOnly | Out-Null
+        }
+    }
+    # The drive letter can appear a moment after mounting.
+    for ($i = 0; $i -lt 20; $i++) {
+        $volume = Get-DiskImage -ImagePath $Path | Get-Volume -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($volume -and "$($volume.DriveLetter)" -match '^[A-Za-z]$') { return [pscustomobject]@{ Root = "$($volume.DriveLetter):\"; MountedHere = $mountedHere; Path = $Path } }
+        Start-Sleep -Milliseconds 500
+    }
+    if ($mountedHere) { Dismount-DiskImage -ImagePath $Path | Out-Null }
+    throw 'Windows gave the ISO no drive letter. Close other mounted ISOs and try again.'
+}
+
+function Assert-WindowsMedia([string]$Root) {
+    $wim = 'install.wim', 'install.esd' | ForEach-Object { [IO.Path]::Combine($Root, 'sources', $_) } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $wim) { throw 'This is not a Windows installation ISO.' }
+    $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $Root 'setup.exe')
+    if ("$($signature.Status)" -eq 'NotSigned') { Write-Warning 'setup.exe has no signature inside the file, so its origin could not be checked. Only continue with an ISO from microsoft.com.' }
+    elseif ("$($signature.Status)" -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "setup.exe is not signed by Microsoft ($($signature.Status)). Use an unmodified ISO." }
+    $info = Get-WindowsImage -ImagePath $wim -Index 1
+    if ([Version]"$($info.Version)" -lt [Version]'10.0.22000') { throw "This ISO holds Windows build $($info.Version). Vela needs Windows 11." }
+    if ("$($info.Architecture)" -notin '9', 'x64', 'amd64') { throw "This ISO is for $($info.Architecture) PCs. Vela needs the 64-bit x86 version." }
+    $language = "$(@($info.Languages)[0])" -replace '\s.*$', ''
+    if ($language -notmatch '^[A-Za-z]{2,3}(-[A-Za-z0-9]+)+$') { throw "Could not read the language of this ISO (got '$language')." }
+    $language
 }
 
 function Assert-AppFolder([string]$Folder) {
@@ -88,6 +142,7 @@ public static class VelaIsoWriter {
 }
 '@
     }
+    Write-Host 'Using the disc writer built into Windows'
     $stream = New-Object -ComObject ADODB.Stream
     $image = New-Object -ComObject IMAPI2FS.MsftFileSystemImage
     try {
@@ -108,14 +163,16 @@ public static class VelaIsoWriter {
 
 function Invoke-VelaIsoBuild {
     if ($env:OS -ne 'Windows_NT') { throw 'Building the ISO needs Windows.' }
-    if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Open PowerShell as administrator. Reading the Windows image needs it.' }
+    if (-not (Test-Administrator)) { throw 'Open PowerShell as administrator. Reading the Windows image needs it.' }
     if (-not $WindowsIso -or -not (Test-Path -LiteralPath $WindowsIso)) { throw 'Give the path of a Windows 11 ISO with -WindowsIso. Download one from https://www.microsoft.com/software-download/windows11' }
     if (-not $OutputIso) { throw 'Give the path of the new ISO with -OutputIso.' }
     if (Test-Path -LiteralPath $OutputIso) { throw "$OutputIso already exists. Choose another name or delete it first." }
     Assert-AppFolder $AppFolder
     $WindowsIso = (Resolve-Path -LiteralPath $WindowsIso).ProviderPath
     $OutputIso = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputIso)
-    $media = Join-Path $WorkFolder ([Guid]::NewGuid().ToString('N'))   # a new folder every time, so nothing of yours is overwritten
+    if (Test-InOneDrive $OutputIso) { Write-Warning 'The new ISO will be inside OneDrive, which will start uploading about 8 GB. A folder such as C:\Vela avoids that.' }
+    $work = Join-Path $WorkFolder ([Guid]::NewGuid().ToString('N'))   # a new folder every time, so nothing of yours is overwritten
+    $media = Join-Path $work 'media'
     New-Item -ItemType Directory -Force -Path $media | Out-Null
     $need = (Get-Item -LiteralPath $WindowsIso).Length + 1GB
     $free = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($media))).AvailableFreeSpace
@@ -124,21 +181,12 @@ function Invoke-VelaIsoBuild {
     $mounted = $null
     try {
         Write-Host 'Reading the Windows ISO'
-        $mounted = Mount-DiskImage -ImagePath $WindowsIso -Access ReadOnly -PassThru
-        $drive = ($mounted | Get-Volume).DriveLetter
-        if (-not $drive) { throw 'Windows gave the ISO no drive letter.' }
-        $root = "${drive}:\"
-        $wim = 'install.wim', 'install.esd' | ForEach-Object { Join-Path $root "sources\$_" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-        if (-not $wim) { throw 'This is not a Windows installation ISO.' }
-        $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $root 'setup.exe')
-        if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'setup.exe is not signed by Microsoft. Use an unmodified ISO.' }
-        $info = Get-WindowsImage -ImagePath $wim -Index 1
-        if ([Version]$info.Version -lt [Version]'10.0.22000') { throw "This ISO holds Windows build $($info.Version). Vela needs Windows 11." }
-        if ($info.Architecture -ne 9) { throw 'This ISO is not for 64-bit x86 PCs.' }
-        $language = @($info.Languages)[0] -replace '\s.*$', ''
+        $mounted = Mount-WindowsIso $WindowsIso $work
+        $language = Assert-WindowsMedia $mounted.Root
 
         Write-Host 'Copying Windows files'
-        robocopy $root $media /E /NFL /NDL /NJH /NJS /NP /A-:R | Out-Null
+        # Hidden and system flags of the disc's root would otherwise be put on the new folder.
+        robocopy $mounted.Root $media /E /DCOPY:T /A-:RSH /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "Copying failed with robocopy code $LASTEXITCODE." }
 
         Write-Host 'Adding Vela'
@@ -152,8 +200,9 @@ function Invoke-VelaIsoBuild {
         Write-Host 'Try it in a virtual machine first. The ISO contains Windows, so keep it for your own devices.'
     }
     finally {
-        if ($mounted) { Dismount-DiskImage -ImagePath $WindowsIso | Out-Null }
-        Remove-Item -LiteralPath $media -Recurse -Force -ErrorAction SilentlyContinue
+        if ($mounted -and $mounted.MountedHere) { Dismount-DiskImage -ImagePath $mounted.Path -ErrorAction SilentlyContinue | Out-Null }
+        [GC]::Collect(); [GC]::WaitForPendingFinalizers()   # the disc writer can hold files open
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 

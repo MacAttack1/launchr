@@ -4,7 +4,7 @@ $repo = Split-Path $PSScriptRoot
 . (Join-Path $repo 'deploy/Build-VelaIso.ps1')
 $failed = 0
 function Check($name, [scriptblock]$test) { try { if (-not (& $test)) { throw 'returned false' }; "ok    $name" } catch { "FAIL  ${name}: $_"; $script:failed++ } }
-function Throws([scriptblock]$s) { try { & $s | Out-Null; $false } catch { $true } }
+function Throws([scriptblock]$s, [string]$Because = '') { try { & $s | Out-Null; $false } catch { if ("$_" -notmatch $Because) { throw "wrong error: $_" }; $true } }
 $template = Join-Path $repo 'deploy/autounattend.template.xml'
 $good = @{ Template = $template; UserName = 'Player'; Language = 'en-US'; Region = 'en-GB'; Keyboard = 'en-GB'; TimeZone = 'GMT Standard Time' }
 $xml = [xml](New-VelaUnattend @good)
@@ -28,6 +28,49 @@ try {
     Add-VelaToMedia "$temp/media" "$temp/app" '<x/>' "$temp/drivers"
     Check 'files land where Setup and the fallback look' { (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$1/VelaSetup/sub/a.dll") -and (Test-Path -LiteralPath "$temp/media/`$WinPEDriver`$/ally/wifi.inf") }
     Check 'answer file has no byte order mark' { [IO.File]::ReadAllBytes("$temp/media/autounattend.xml")[0] -eq 0x3C }
+}
+finally { Remove-Item $temp -Recurse -Force }
+
+# --- Windows PowerShell 5.1 ---
+$script = Join-Path $repo 'deploy/Build-VelaIso.ps1'
+$ast = [Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$null)
+Check 'no parameter default uses $PSScriptRoot, which 5.1 leaves empty there' { $ast.ParamBlock.Extent.Text -notmatch 'PSScriptRoot|PSCommandPath|MyInvocation' }
+Check 'script is plain ASCII, because 5.1 misreads other encodings' { -not ([IO.File]::ReadAllBytes($script) | Where-Object { $_ -gt 127 }) }
+
+# --- The whole build, with stand-ins for the steps that need Windows ---
+$temp = Join-Path ([IO.Path]::GetTempPath()) "vela $([Guid]::NewGuid())"
+try {
+    New-Item -ItemType Directory "$temp/disc/sources", "$temp/app", "$temp/out" | Out-Null
+    Set-Content "$temp/disc/sources/install.wim" x; Set-Content "$temp/disc/setup.exe" x; Set-Content "$temp/win.iso" x
+    'Setup', 'Session', 'Launcher', 'Service' | ForEach-Object { Set-Content "$temp/app/Vela.$_.exe" x }
+    $env:OS = 'Windows_NT'
+    $state = @{ Dismounted = 0; Media = $null; MountFails = 0; Mounted = $false; MountedPath = $null; Signature = 'Valid'; Arch = 9; WriteFails = $false }
+    function Test-Administrator { $true }
+    function Get-DiskImage { param($ImagePath, $ErrorAction) [pscustomobject]@{ Attached = $state.Mounted } }
+    function Mount-DiskImage { param($ImagePath, $Access) if ($state.MountFails-- -gt 0) { throw 'cannot mount' }; $state.MountedPath = $ImagePath }
+    function Dismount-DiskImage { param($ImagePath, $ErrorAction) $state.Dismounted++ }
+    function Get-Volume { param([Parameter(ValueFromPipeline)]$i) process { [pscustomobject]@{ DriveLetter = [char]'E' } } }
+    function Get-AuthenticodeSignature { param($LiteralPath) [pscustomobject]@{ Status = $state.Signature; SignerCertificate = [pscustomobject]@{ Subject = 'CN=Microsoft Windows, O=Microsoft Corporation, C=US' } } }
+    function Get-WindowsImage { param($ImagePath, $Index) [pscustomobject]@{ Version = '10.0.26300.9457'; Architecture = $state.Arch; Languages = @('en-US (Default)') } }
+    function robocopy { Copy-Item "$temp/disc/*" $args[1] -Recurse; $global:LASTEXITCODE = 1 }
+    function Write-BootableIso($Folder, $Path) { Set-Content $Path iso; if ($state.WriteFails) { throw 'disc writer failed' }; $state.Media = @(Get-ChildItem $Folder -Recurse -Force -File | ForEach-Object Name) }
+    # The mounted disc has a drive letter only on Windows, so point the media checks at the folder.
+    $realMedia = ${function:Assert-WindowsMedia}
+    function Assert-WindowsMedia([string]$Root) { if ($Root -ne 'E:\') { throw "root was $Root" }; & $realMedia "$temp/disc" }
+    $WindowsIso = "$temp/win.iso"; $AppFolder = "$temp/app"; $DriverFolder = ''; $WorkFolder = "$temp/work"; $TimeZone = 'UTC'
+    function Build($name) { $script:OutputIso = "$temp/out/$name.iso"; Invoke-VelaIsoBuild *> $null }
+    function Clean { -not (Get-ChildItem "$temp/work" -ErrorAction SilentlyContinue) }
+
+    Check 'full build writes an ISO holding Windows, Vela and the answers' { Build a; (Test-Path "$temp/out/a.iso") -and -not ('install.wim', 'Vela.Setup.exe', 'autounattend.xml' | Where-Object { $_ -notin $state.Media }) }
+    Check 'temporary files are removed and the ISO is dismounted' { (Clean) -and $state.Dismounted -eq 1 }
+    Check 'an existing output file is never overwritten' { (Throws { Build a } 'already exists') -and (Get-Content "$temp/out/a.iso") -eq 'iso' }
+    Check 'an ISO that cannot be mounted in place is copied first' { $state.MountFails = 1; Build b; $state.MountedPath -like '*windows.iso' -and (Clean) }
+    Check 'an ISO you had already mounted stays mounted' { $state.Mounted = $true; $n = $state.Dismounted; Build c; $state.Mounted = $false; $state.Dismounted -eq $n }
+    Check 'x64 as text is accepted' { $state.Arch = 'x64'; Build d; $true }
+    Check 'ARM ISO is refused' { $state.Arch = 12; $t = Throws { Build e } '64-bit x86'; $state.Arch = 9; $t -and (Clean) }
+    Check 'tampered setup.exe is refused' { $state.Signature = 'HashMismatch'; $t = Throws { Build f } 'not signed by Microsoft'; $state.Signature = 'NotSigned'; Build g; $state.Signature = 'Valid'; $t }
+    Check 'a failed write leaves no broken ISO behind' { $state.WriteFails = $true; $t = Throws { Build h } 'disc writer failed'; $t -and -not (Test-Path "$temp/out/h.iso") -and (Clean) }
+    Check 'OneDrive paths are recognised' { $env:OneDrive = "$temp/One"; (Test-InOneDrive "$temp/One/x.iso") -and -not (Test-InOneDrive "$temp/OneMore/x.iso") }
 }
 finally { Remove-Item $temp -Recurse -Force }
 if ($failed) { "$failed failed"; exit 1 } else { 'All deployment checks passed' }

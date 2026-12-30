@@ -9,14 +9,14 @@ See [Known limits](docs/KNOWN-LIMITS.md) before installing.
 
 ## Make the installer ISO
 
-You need a Windows 11 PC with about 20 GB free, and a Windows 11 ISO from
+You need a Windows 11 PC with about 20 GB free (30 GB if the ISO is in OneDrive), and a Windows 11 ISO from
 [Microsoft](https://www.microsoft.com/software-download/windows11).
 
 1. Unzip the release.
 2. Open PowerShell **as administrator** in that folder.
 3. Run:
 
-       powershell -ExecutionPolicy Bypass -File .\Build-VelaIso.ps1 -WindowsIso C:\path\Win11.iso -OutputIso C:\path\Vela.iso
+       powershell -ExecutionPolicy Bypass -File .\Build-VelaIso.ps1 -WindowsIso C:\path\Win11.iso -OutputIso C:\Vela.iso
 
 4. Try `Vela.iso` in a virtual machine first (Hyper-V, generation 2, TPM on).
 5. For a real device, write it to a USB stick with Rufus. If Rufus offers to customise the installation, clear every

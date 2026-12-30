@@ -10,3 +10,10 @@
 - GPU drawing stayed black under Wine; software drawing works. After two crashes the launcher now starts without the GPU.
 - Added the handover to the watchdog for when neither the launcher nor Explorer starts.
 - Setup turns off password expiry for the automatic sign-in account. Windows' 42-day default would have stopped it.
+
+## 2026-12-30, version 0.1.1
+- First run on Windows failed: Windows PowerShell 5.1 leaves `$PSScriptRoot` empty in parameter defaults with `-File`. Fixed.
+- Reviewed the ISO builder for 5.1 and checked it against a 5.1 command and type profile with PSScriptAnalyzer.
+- The builder now copies the ISO first when Windows cannot mount it in place, waits for the drive letter, leaves an ISO you
+  mounted yourself alone, warns when the output is inside OneDrive, and does not reject a setup.exe without an embedded signature.
+- Added a test of the whole build flow with stand-ins for the Windows-only steps.
