@@ -47,7 +47,7 @@ public sealed class CrossHome : HomePage
     List<Button> Titles()
     {
         var all = Games(40).Select(g => Entry("", g.Title, Say(g), () => Play(g), g)).ToList();
-        all.Add(all.Count == 0 ? Entry("store", T("Choose your stores"), T("Your games will appear here"), () => Go(Frame.Stores)) : Entry("library-big", T("All games"), T("{0} games", Total), () => Go(Frame.Library)));
+        all.Add(all.Count == 0 ? Entry(Invite.Icon, Invite.Name, Invite.Title, Invite.Go) : Entry("library-big", T("All games"), T("{0} games", Total), () => Go(Frame.Library)));
         return all;
     }
     List<Button> Settings() => [.. SettingsScreen.Names().Select((g, i) => Entry(g.Icon, g.Name, null, () => { State.SettingsGroup = i; Go(Frame.Settings); }))];

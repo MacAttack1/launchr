@@ -60,8 +60,7 @@ public sealed class BlocksHome : HomePage
             _shelf.Children.Add(b);
         }
         if (_shelf.Children.Count > 0) return;
-        var stores = Ui.Button(Ui.IconText("store", T("Choose your stores")), () => Go(Frame.Stores), "solid");
-        _name.Text = T("Your games will appear here"); _shelf.Children.Add(stores);
+        (_name.Text, _detail.Text) = (Invite.Title, ""); _shelf.Children.Add(Ui.Button(Ui.IconText(Invite.Icon, Invite.Name), Invite.Go, "solid"));
     }
     void Describe(Game g) { _name.Text = g.Title; _detail.Text = Say(g); }
 

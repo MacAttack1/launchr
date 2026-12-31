@@ -45,11 +45,10 @@ public sealed class HomeScreen : HomePage
     public override void Rebuild()
     {
         var keep = _current?.Key;
-        var games = _state.S.Library.Games.Where(g => !g.Record.Hidden).ToList();
-        _body.Children.Clear();
-        if (games.Count == 0) { _current = null; _covers = new(); _body.Children.Add(Empty()); return; }
-
         var row = Games();
+        _body.Children.Clear();
+        if (row.Count == 0) { _current = null; _covers = new(); _body.Children.Add(Empty()); return; }
+
         (_title.Parent as Panel)?.Children.Clear();
         (_stats.Parent as Panel)?.Children.Clear();
         var head = Ui.Stack(6, _title, _line); head.Margin = new(60, 0, 56, 0); head.VerticalAlignment = VerticalAlignment.Bottom;
@@ -63,7 +62,7 @@ public sealed class HomeScreen : HomePage
             b.GotFocus += (_, _) => Focused(b, g);
             _covers.Children.Add(b);
         }
-        if (games.Count > row.Count || row.Count > 5) _covers.Children.Add(AllGames(games.Count));
+        if (Total > row.Count || row.Count > 5) _covers.Children.Add(AllGames(Total));
         _strip = new(horizontal: true) { View = { Content = _covers } };
         var foot = new Panel { Margin = new(60, 0, 0, 8), MinHeight = 82, Children = { _stats, _progress } };
         var page = new Grid { RowDefinitions = new("*,Auto,Auto") };

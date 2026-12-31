@@ -2,6 +2,11 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.8.2
+- Home shows only games that are installed, in every theme. Games you own but have not installed stay in the Library with their grey covers.
+- A game that is being downloaded is in Downloads, and its progress stands beside the clock. It comes to Home when it is ready to play.
+- While nothing is installed, Home leads to the Library.
+
 ## 0.8.1
 - The console themes start in the manner of their consoles: dust that gathers into light (PS5), a line that opens into waves (PS4), a ribbon across the dark (PS3), a flight over glass towers and then circling blocks (PS2), a green beam (Xbox Series), ribbons that close into a ball (Xbox 360) and a boiling core that bursts (first Xbox). LAUNCHR's own themes keep the logo that takes off. The theme you use decides at every start.
 - Any button skips the start, and its sound with it. The menu music follows when the start sound has ended.

@@ -45,13 +45,12 @@ public sealed class StoreHome : HomePage
     {
         var had = _floor.View.IsKeyboardFocusWithin; _built = Tall;
         _body.Children.Clear(); _shelves.Children.Clear(); _tapes.Clear();
-        if (Total == 0) { Note(null); _body.Children.Add(Empty()); return; }
+        if (!Here.Any()) { Note(null); _body.Children.Add(Empty()); return; }
         _body.Children.Add(_page);
-        var all = State.S.Library.Games.Where(g => !g.Record.Hidden).OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var all = Here.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
         Row("new", $"{T("New releases")} · {T("1-night rental")}", Games(16), fresh: true);
         Row("picks", $"{T("Staff picks")} · {T("Hand-picked by you")}", all.Where(g => g.Record.Favorite).Take(24));
-        Row("orders", $"{T("Special orders")} · {T("Ask at the counter")}", all.Where(g => !g.Installed).Take(24));
-        Row("all", $"{T("Everything A–Z")} · No Late Fees", all.Take(40), more: all.Count > 40);
+        Row("all", $"{T("In stock")} · No Late Fees", all.Take(40), more: Total > Math.Min(all.Count, 40));
         _shelves.Children.Add(new Panel { Height = 40 });
         var again = _tapes.FirstOrDefault(b => Key(b) == _at) ?? _tapes.FirstOrDefault(b => (b.Tag as Game)?.Key == Current?.Key) ?? _tapes[0];
         foreach (var b in _tapes) b.Classes.Set("chosen", b == again);
