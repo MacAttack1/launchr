@@ -94,7 +94,7 @@ class Machine:
 
     def report(self):
         for name, command in {
-            "journal": "journalctl -b --no-pager -o short-monotonic | tail -n 6000", "failed": "systemctl --failed --no-pager; systemctl --user -M player@ --failed --no-pager",
+            "journal": "journalctl -b --no-pager -o short-monotonic | tail -n 6000", "failed": "systemctl --failed --no-pager; runuser -u player -- env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user --failed --no-pager",
             "launchr": "tail -n 200 /home/player/.local/share/Nightglass/logs/*", "processes": "ps axo user,pid,args | grep -v ' \\['", "bootc": "bootc status; df -h; lsblk -f; ls -la /etc/sddm.conf.d; cat /etc/sddm.conf.d/*",
         }.items():
             with open(f"{out}/{self.name}-{name}.txt", "w") as f: f.write(self.run(command, 60) or "no answer")
@@ -143,7 +143,9 @@ if not problems:
         check("Desktop Mode starts", m.wait("pgrep plasmashell >/dev/null && echo yes", 120)); time.sleep(25); m.shot("desktop")
         m.run("systemctl start launchr-session@game.service")
         check("LAUNCHR comes back", m.wait(running("Launcher"), 120)); time.sleep(15); m.shot("back")
-        check("the person may choose a power profile", "0" == m.run("systemd-run --quiet --wait --pipe --user -M player@ systemctl --no-ask-password start launchr-power@Balanced.service; echo $?", 60))
+        # From a service of the person, which is where gamescope's session runs LAUNCHR.
+        power = m.run(f"{user} systemd-run --user --quiet --wait --pipe systemctl --no-ask-password start launchr-power@Balanced.service; echo $?; cat /run/launchr/power", 60) or "no answer"
+        print(power); check("the person may choose a power profile", power.split() == ["0", "Balanced"])
     else: m.shot("nothing")
     m.report(); m.stop()
 print("Problems: " + (", ".join(problems) or "none"))
