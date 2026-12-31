@@ -116,3 +116,7 @@
   so they are not in it. The ISO builder takes packs from the user's own disk, and LAUNCHR takes them over at its next start without asking.
 - Asked for: start animations like the consoles for their themes. Seven were drawn in code, each about as long as the recordings the
   user has for it. They show LAUNCHR's name and no sign of a console maker. Without a graphics card they are drawn at half the size.
+
+## 2026-12-31, version 0.8.2
+- Asked for: only installed games on Home. All arrangements take their games from one place in HomePage now, so a new one cannot
+  show others by mistake. A test checks every theme, also with a library in which nothing is installed.

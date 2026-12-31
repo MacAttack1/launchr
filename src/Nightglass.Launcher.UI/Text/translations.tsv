@@ -216,6 +216,9 @@ Quick menu	Menú rápido	Menu rapide	Schnellmenü	Menu rápido
 Choose your stores	Elige tus tiendas	Choisir vos boutiques	Wähle deine Stores	Escolha suas lojas
 Connect to Wi-Fi	Conectar al Wi-Fi	Se connecter au Wi-Fi	Mit WLAN verbinden	Conectar ao Wi-Fi
 Your games will appear here	Tus juegos aparecerán aquí	Vos jeux apparaîtront ici	Hier erscheinen deine Spiele	Seus jogos vão aparecer aqui
+Nothing is installed yet	Aún no hay nada instalado	Rien n'est encore installé	Noch ist nichts installiert	Nada instalado ainda
+Choose a game in your library and install it. It appears here as soon as it is ready to play.	Elige un juego de tu biblioteca e instálalo. Aparecerá aquí en cuanto esté listo para jugar.	Choisissez un jeu de votre bibliothèque et installez-le. Il apparaît ici dès qu'il est prêt.	Wähle ein Spiel aus deiner Bibliothek und installiere es. Es erscheint hier, sobald es spielbereit ist.	Escolha um jogo da sua biblioteca e instale. Ele aparece aqui assim que estiver pronto para jogar.
+Open the library	Abrir la biblioteca	Ouvrir la bibliothèque	Bibliothek öffnen	Abrir a biblioteca
 Add the stores you use, sign in once, and everything you install shows up in one library.	Añade las tiendas que usas, inicia sesión una vez y todo lo que instales aparecerá en una sola biblioteca.	Ajoutez vos boutiques, connectez-vous une fois, et tout ce que vous installez apparaît dans une seule bibliothèque.	Füge deine Stores hinzu, melde dich einmal an, und alles, was du installierst, erscheint in einer Bibliothek.	Adicione as lojas que você usa, entre uma vez, e tudo o que instalar aparece em uma só biblioteca.
 Install something in one of your stores and it appears here by itself.	Instala algo en una de tus tiendas y aparecerá aquí solo.	Installez un jeu dans l'une de vos boutiques et il apparaîtra ici tout seul.	Installiere etwas in einem deiner Stores, dann erscheint es hier von selbst.	Instale algo em uma das suas lojas e ele aparece aqui sozinho.
 Muted	Silenciado	Muet	Stumm	Sem som
@@ -564,7 +567,6 @@ Rank	Puesto	Rang	Platz	Posição
 Game	Juego	Jeu	Spiel	Jogo
 Score	Puntos	Score	Punkte	Pontos
 Press A to play	Pulsa A para jugar	Appuyez sur A pour jouer	Drücke A zum Spielen	Pressione A para jogar
-Press A to download	Pulsa A para descargar	Appuyez sur A pour télécharger	Drücke A zum Herunterladen	Pressione A para baixar
 No Late Fees	No Late Fees	No Late Fees	No Late Fees	No Late Fees
 Neon Nights	Noches de neón	Nuits de néon	Neonnächte	Noites de néon
 Mall Arcade	Recreativos del centro comercial	Salle d'arcade du centre commercial	Spielhalle im Einkaufszentrum	Fliperama do shopping
@@ -577,7 +579,7 @@ New releases	Novedades	Nouveautés	Neuheiten	Lançamentos
 Staff picks	Recomendados	Coups de cœur	Empfehlungen	Escolhas da casa
 Hand-picked by you	Elegidos por ti	Choisis par vous	Von dir ausgewählt	Escolhidos por você
 Special orders	Pedidos especiales	Commandes spéciales	Bestellungen	Encomendas especiais
-Ask at the counter	Pregunta en el mostrador	Demandez au comptoir	An der Theke fragen	Pergunte no balcão
+In stock	Disponibles	En stock	Auf Lager	Em estoque
 Everything A–Z	Todo de la A a la Z	Tout de A à Z	Alles von A–Z	Tudo de A a Z
 Rewind station	Estación de rebobinado	Station de rembobinage	Rückspulstation	Estação de rebobinar
 Bulletin board	Tablón de anuncios	Tableau d'affichage	Schwarzes Brett	Quadro de avisos

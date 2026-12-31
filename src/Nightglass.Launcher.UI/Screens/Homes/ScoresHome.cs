@@ -61,14 +61,14 @@ public sealed class ScoresHome : HomePage
     {
         var had = _wheel.IsKeyboardFocusWithin; var key = Current?.Key;
         var last = Games(1).FirstOrDefault()?.Key;
-        var games = State.S.Library.Games.Where(g => !g.Record.Hidden).OrderByDescending(g => g.Playtime).ThenByDescending(g => g.Installed).ThenBy(g => g.Title).Take(99).ToList();
+        var games = Here.OrderByDescending(g => g.Playtime).ThenBy(g => g.Title).Take(99).ToList();
         _body.Children.Clear();
         if (games.Count == 0) { Note(null); _wheel.Fill([], 0); _body.Children.Add(Empty()); return; }
         _body.Children.Add(_page);
         _wheel.Fill(games.Select((g, i) =>
         {
-            var score = State.Download(g) is not null || !g.Installed ? Say(g) : g.Playtime.TotalHours < 1 ? $"{g.Playtime.TotalMinutes:0} min" : $"{g.Playtime.TotalHours:N0} h";
-            var row = Line($"{i + 1:00}", g.Title, score); if (!g.Installed) row.Opacity = .62;
+            var score = State.Download(g) is not null ? Say(g) : g.Playtime.TotalHours < 1 ? $"{g.Playtime.TotalMinutes:0} min" : $"{g.Playtime.TotalHours:N0} h";
+            var row = Line($"{i + 1:00}", g.Title, score);
             var b = Ui.Button(row, () => Play(g));
             b.Padding = new(16, 0); b.MinHeight = 0; b.Height = Row - 6; b.FontSize = 23; b.Width = Math.Max(300, _wheel.Bounds.Width); b.Tag = g;
             Avalonia.Automation.AutomationProperties.SetName(b, $"{g.Title}, {score}");
@@ -83,7 +83,7 @@ public sealed class ScoresHome : HomePage
         var turn = ++_turn;
         if (_wheel.Item?.Tag is not Game g) return;
         _title.Text = g.Title; _state.Text = Say(g); _progress.Show(g); _state.IsVisible = State.Download(g) is null;
-        _press.Text = g.Installed ? T("Press A to play") : T("Press A to download");
+        _press.Text = T("Press A to play");
         var picture = await State.Art.BackgroundAsync(g, 176) ?? await State.Art.CoverAsync(g, 120) ?? NightScene.Get(g.Key, 176, 110);
         if (turn == _turn) _picture.Source = picture;
     }

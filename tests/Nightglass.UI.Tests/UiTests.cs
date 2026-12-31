@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nightglass.Contracts;
@@ -326,7 +327,8 @@ public class UiTests
         w.PointerDown("pad:b"); await Until(() => w.Host.Top is Frame);
         Assert.Equal(["end True", "start -shutdown", "start -silent"], _desk.Log.TakeLast(3)); // Steam writes its list when it closes
         Assert.Equal(9, w.State.S.Library.Games.Count); Assert.True(Shows(w, "9 games"));
-        Nav(w, Nightglass.Launcher.UI.Nav.Back); await Until(() => Focused(w) == "Copper Tide, Not installed"); Shot(w, "home-owned");
+        Nav(w, Nightglass.Launcher.UI.Nav.Back); await Until(() => Focused(w) == "Open the library"); Shot(w, "home-owned"); // Home only shows what can be started
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal(Frame.Library, ((Frame)w.Host.Top!).Page); SpatialFocus.Targets(w).First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Copper Tide, Not installed").Focus(); Settle();
         var sent = _link.Sent.Count; Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<GameScreen>(w.Host.Top); Assert.Equal("Install", Focused(w)); Shot(w, "game-install"); Assert.Equal(sent, _link.Sent.Count);
         // Install stays in the launcher: the game goes into the queue and no store opens.
         Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.IsType<GameScreen>(w.Host.Top); Assert.Equal(sent, _link.Sent.Count); await Until(() => _steamGet.Log.Contains("run Copper Tide to C:\\"));
@@ -576,6 +578,19 @@ public class UiTests
         _store.Owned = [Mine("steam", "91", "Copper Tide"), Mine("steam", "92", "Nightjar")]; await w.State.RefreshAsync(); Settle();
         w.State.Install(G2(w, "Copper Tide")); await Until(() => _steamGet.Report is not null);
     }
+    /// <summary>Every arrangement: what is not installed stays in the Library, and Home leads there while nothing is.</summary>
+    [AvaloniaTheory, MemberData(nameof(AllThemes))] public async Task Home_shows_installed_games_only(string id)
+    {
+        var w = await OpenAsync(sky: id); await Begin(w); var frame = (Frame)w.Host.Top!; var home = w.GetVisualDescendants().OfType<HomePage>().Single();
+        IEnumerable<Game> Shown() => home.GetLogicalDescendants().OfType<Button>().Select(b => b.Tag).OfType<Game>();
+        void Inside() { if (home is BlocksHome or OrbHome) Nav(w, Nightglass.Launcher.UI.Nav.Accept); }
+        Inside(); Assert.NotEmpty(Shown()); Assert.All(Shown(), g => Assert.True(g.Installed, g.Title)); Assert.DoesNotContain(Shown(), g => g.Title is "Nightjar" or "Copper Tide" or "Saltmarsh Rally");
+        frame.Show(Frame.Library); Settle(); Assert.True(Shows(w, "14 games"));
+        w.Hide(); w = await OpenAsync(empty: true, sky: id); _store.Owned = [Mine("steam", "92", "Nightjar")]; await w.State.RefreshAsync(); Settle();
+        frame = (Frame)w.Host.Top!; home = w.GetVisualDescendants().OfType<HomePage>().Single(); Inside(); Assert.Empty(Shown());
+        Assert.True(Shows(home, "Open the library")); Shot(w, "nothing-" + id); Assert.True(Click(w, "Open the library")); Assert.Equal(Frame.Library, frame.Page);
+        Sky.Use(BuiltInThemes.Colours[0]);
+    }
     static Game G2(MainWindow w, string title) => w.State.S.Library.Games.First(g => g.Title == title);
 
     [AvaloniaFact] public async Task A_theme_is_made_shared_and_imported()
@@ -603,12 +618,13 @@ public class UiTests
 
     [AvaloniaFact] public async Task A_download_shows_a_bar_with_what_it_does()
     {
-        var w = await OpenAsync(); await Begin(w); SpatialFocus.Targets(w).First(b => (b.Tag as Game)?.Title == "Copper Tide").Focus(); Settle(); Assert.True(Shows(w, "Preparing the download")); Shot(w, "home-preparing");
+        var w = await OpenAsync(); await Begin(w); await Until(() => Shows(w, "…")); Shot(w, "home-preparing"); // beside the clock, as Home has no cover for it yet
+        w.Host.Push(new GameScreen(w.State, G2(w, "Copper Tide"))); Settle(); Assert.True(Shows(w, "Preparing the download"));
         _steamGet.Report!(new(.42, 7_900_000_000, 31_000_000, TimeSpan.FromMinutes(3))); Settle();
         var panel = w.GetVisualDescendants().OfType<ProgressPanel>().Single(p => p.IsEffectivelyVisible); Assert.True(Shows(panel, "Downloading")); Assert.True(Shows(panel, "42%")); Assert.True(Shows(panel, "3.1 GB of 7.4 GB, 30 MB each second, 3 min left"));
         Assert.Equal(.42, panel.GetVisualDescendants().OfType<LoadingBar>().Single().Share); Shot(w, "home-downloading");
-        w.Host.Push(new GameScreen(w.State, G2(w, "Copper Tide"))); Settle(); Shot(w, "game-progress");
-        _steamGet.Report!(new(1, 7_900_000_000, Phase: DownloadPhase.Installing, Installed: .6)); Settle(); Assert.True(Shows(w, "Installing, 60%")); w.Host.Pop(); Settle(); Shot(w, "home-installing");
+        Shot(w, "game-progress");
+        _steamGet.Report!(new(1, 7_900_000_000, Phase: DownloadPhase.Installing, Installed: .6)); Settle(); Assert.True(Shows(w, "Installing, 60%")); w.Host.Pop(); Settle(); Assert.True(Shows(w, "60%")); Shot(w, "home-installing");
         _steamGet.Done.SetResult(); await Until(() => !w.GetVisualDescendants().OfType<ProgressPanel>().Any(p => p.IsEffectivelyVisible));
     }
 

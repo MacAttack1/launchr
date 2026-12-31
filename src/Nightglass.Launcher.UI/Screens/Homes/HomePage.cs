@@ -40,8 +40,10 @@ public abstract class HomePage(LauncherState state, Action selected) : Screen
     protected bool IsShown => TopLevel.GetTopLevel(this) is not null && IsVisible && Host?.Top is Frame { Page: Frame.Home };
     protected int Total => state.S.Library.Games.Count(g => !g.Record.Hidden);
 
-    /// <summary>What is being downloaded comes first, so that it can be watched. Then what was played last, then favourites, then what still waits to be started.</summary>
-    protected List<Game> Games(int most = 20) => state.S.Library.Games.Where(g => !g.Record.Hidden).OrderByDescending(g => state.Download(g)?.State == Core.Downloads.DownloadState.Running).ThenByDescending(g => g.Installed)
+    /// <summary>Home is for what can be started: everything else is in the Library, and what is on its way is in Downloads.</summary>
+    protected IEnumerable<Game> Here => state.S.Library.Games.Where(g => g.Installed && !g.Record.Hidden);
+    /// <summary>A game that is being updated comes first, so that it can be watched. Then what was played last, then favourites, then what still waits to be started.</summary>
+    protected List<Game> Games(int most = 20) => Here.OrderByDescending(g => state.Download(g)?.State == Core.Downloads.DownloadState.Running)
         .ThenByDescending(g => state.Download(g) is not null).ThenByDescending(g => g.LastPlayed ?? DateTimeOffset.MinValue).ThenByDescending(g => g.Record.Favorite).ThenBy(g => g.Title).Take(most).ToList();
 
     /// <summary>One line on how things stand with a game.</summary>
@@ -56,17 +58,23 @@ public abstract class HomePage(LauncherState state, Action selected) : Screen
         return false;
     }
 
-    /// <summary>What Home says before there is any game.</summary>
+    /// <summary>What to do while Home has no game: choose one of the library, or a store as long as the library is empty too.</summary>
+    protected (string Icon, string Name, string Title, string Text, Action Go) Invite => Total > 0
+        ? ("library-big", T("Open the library"), T("Nothing is installed yet"), T("Choose a game in your library and install it. It appears here as soon as it is ready to play."), () => Go(Frame.Library))
+        : ("store", T("Choose your stores"), T("Your games will appear here"), T("Add the stores you use, sign in once, and everything you install shows up in one library."), () => Go(Frame.Stores));
+
+    /// <summary>What Home says while it has no game.</summary>
     protected Control Empty()
     {
+        var start = Invite; var owns = Total > 0;
         var stores = state.S.Stores.Where(s => s.IsPresent(state.S.StoreHost)).ToList();
-        var buttons = Ui.Stack(10, Ui.Button(Ui.IconText("store", T("Choose your stores")), () => Go(Frame.Stores), "solid"),
-            Ui.Button(Ui.IconText("wifi", T("Connect to Wi-Fi")), () => Host.Push(new WifiScreen(state)), "solid"),
+        var buttons = Ui.Stack(10, Ui.Button(Ui.IconText(start.Icon, start.Name), start.Go, "solid"),
+            owns ? Ui.Button(Ui.IconText("download", T("Downloads")), () => Go(Frame.Downloads), "solid") : Ui.Button(Ui.IconText("wifi", T("Connect to Wi-Fi")), () => Host.Push(new WifiScreen(state)), "solid"),
             Ui.Button(Ui.IconText("monitor", T("Go to Desktop Mode")), () => state.Send(new SwitchModeRequest(OperatingMode.Desktop)), "solid"));
         foreach (var b in buttons.Children.OfType<Button>()) b.HorizontalContentAlignment = HorizontalAlignment.Left;
         buttons.Width = 420; buttons.HorizontalAlignment = HorizontalAlignment.Left;
-        var p = Ui.Stack(20, Ui.Text(T("Your games will appear here"), "title"), Ui.Paragraph(stores.Count == 0
-            ? T("Add the stores you use, sign in once, and everything you install shows up in one library.")
+        var p = Ui.Stack(20, Ui.Text(start.Title, "title"), Ui.Paragraph(owns || stores.Count == 0
+            ? start.Text
             : T("Install something in one of your stores and it appears here by itself."), 560), buttons);
         ((Control)p.Children[0]).MaxWidth = 640; ((Control)p.Children[0]).HorizontalAlignment = HorizontalAlignment.Left;
         p.Margin = new(56, 0, 56, 40); p.VerticalAlignment = VerticalAlignment.Center;

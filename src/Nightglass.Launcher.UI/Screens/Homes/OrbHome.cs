@@ -61,9 +61,9 @@ public sealed class OrbHome : HomePage
     void Fill()
     {
         List<Button> all = _inside
-            ? [.. Games(60).Select(g => Pill(g.Installed ? null : "download", g.Title, Say(g), () => Play(g), g))]
-            : [Pill("gamepad-2", T("Games"), T("{0} games", Total), () => Turn(true)), .. Pages.Select(p => Pill(p.Icon, p.Name(), PageDetail(p.Page), () => Go(p.Page))), Pill("power", T("Power"), null, () => Host.Push(new PowerDialog(State, desktop: true)))];
-        if (all.Count == 0) all.Add(Pill("store", T("Choose your stores"), null, () => Go(Frame.Stores)));
+            ? [.. Games(60).Select(g => Pill(null, g.Title, Say(g), () => Play(g), g))]
+            : [Pill("gamepad-2", T("Games"), T("{0} games", Here.Count()), () => Turn(true)), .. Pages.Select(p => Pill(p.Icon, p.Name(), PageDetail(p.Page), () => Go(p.Page))), Pill("power", T("Power"), null, () => Host.Push(new PowerDialog(State, desktop: true)))];
+        if (all.Count == 0) all.Add(Pill(Invite.Icon, Invite.Name, Invite.Title, Invite.Go));
         _wheel.Fill(all, _inside ? _gameAt : _menuAt);
         Note(_wheel.Item?.Tag as Game); Picture();
     }

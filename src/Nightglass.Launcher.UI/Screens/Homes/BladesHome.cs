@@ -46,9 +46,9 @@ public sealed class BladesHome : HomePage
             _list.Children.Add(b);
         }
         void Other(string icon, string name, Action go) { var b = Ui.Button(Ui.IconText(icon, name), go, "solid"); b.HorizontalContentAlignment = HorizontalAlignment.Left; b.CornerRadius = new(27); b.GotFocus += (_, _) => Choose(null); _list.Children.Add(b); }
-        if (games.Count == 0) Other("store", T("Choose your stores"), () => Go(Frame.Stores)); else Other("library-big", T("All games"), () => Go(Frame.Library));
+        if (games.Count == 0) Other(Invite.Icon, Invite.Name, Invite.Go); else Other("library-big", T("All games"), () => Go(Frame.Library));
         Other("power", T("Power and Desktop Mode"), () => Host.Push(new PowerDialog(State, desktop: true)));
-        if (games.FirstOrDefault(g => g.Key == _key) is { } same) Describe(same); else if (games.Count > 0) Describe(games[0]); else { _title.Text = T("Your games will appear here"); _state.Text = ""; _line.Text = T("Add the stores you use, sign in once, and everything you install shows up in one library."); }
+        if (games.FirstOrDefault(g => g.Key == _key) is { } same) Describe(same); else if (games.Count > 0) Describe(games[0]); else { (_key, _title.Text, _state.Text, _line.Text) = (null, Invite.Title, "", Invite.Text); _picture.Children.Clear(); }
         if (had && IsShown) Dispatcher.UIThread.Post(() => (_list.Children.FirstOrDefault(c => (c.Tag as Game)?.Key == _key && _key is not null) ?? _list.Children[Math.Clamp(at, 0, _list.Children.Count - 1)]).Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
     }
     void Describe(Game g)
