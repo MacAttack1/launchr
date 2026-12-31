@@ -44,7 +44,7 @@ public sealed class QuickMenuWindow : Window
     {
         _before = _state.S.Windows.Foreground;
         _host.Clear();
-        if (Screens.Primary is { } screen)
+        if (this.TheScreen() is { } screen)
         {
             var area = screen.Bounds;
             var width = Math.Min(area.Width, (int)(area.Height / 800.0 * 480 * _state.S.Settings.InterfaceScale));

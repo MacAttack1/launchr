@@ -204,7 +204,7 @@ public sealed class MainWindow : Window
     {
         if (Machine.Linux) { Move(pointing, left, right, seconds); return; } // the pointer itself is seen there
         if (!pointing) { if (_ring.IsVisible) _ring.Hide(); return; }
-        var (x, y, wheel) = _stick.Move(left.X, left.Y, right.Y, seconds, Screens.Primary?.Bounds.Height ?? 1080);
+        var (x, y, wheel) = _stick.Move(left.X, left.Y, right.Y, seconds, this.TheScreen()?.Bounds.Height ?? 1080);
         if (x != 0 || y != 0) _state.S.StoreWindows.MovePointer(x, y);
         if (wheel != 0) _state.S.StoreWindows.Wheel(wheel);
         if (x != 0 || y != 0 || _ring.IsVisible) _ring.Follow(_state.S.StoreWindows.Pointer);
@@ -213,7 +213,7 @@ public sealed class MainWindow : Window
     void Move(bool pointing, (double X, double Y) left, (double X, double Y) right, double seconds)
     {
         if (!pointing) return;
-        var (x, y, wheel) = _stick.Move(left.X, left.Y, right.Y, seconds, Screens.Primary?.Bounds.Height ?? 800);
+        var (x, y, wheel) = _stick.Move(left.X, left.Y, right.Y, seconds, this.TheScreen()?.Bounds.Height ?? 800);
         if (x != 0 || y != 0) _state.S.StoreWindows.MovePointer(x, y);
         if (wheel != 0) _state.S.StoreWindows.Wheel(wheel);
     }

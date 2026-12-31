@@ -27,7 +27,12 @@ cat > /tmp/inside <<'I'
 env | grep -E 'DISPLAY|GAMESCOPE'
 /usr/lib/launchr/Nightglass.Session.Linux --software > /out/session.txt 2>&1 &
 # 3 is everything that is on the screen, with the windows over the game.
-shot() { rm -f /tmp/gamescope.png; xprop -root -f GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT 32c -set GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT 3; sleep 3; cp /tmp/gamescope.png "/out/gamescope-$1.png"; }
+shot() { rm -f /tmp/gamescope.png; xprop -root -f GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT 32c -set GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT 3; sleep 3; cp /tmp/gamescope.png "/out/gamescope-$1.png"
+    # What the launcher itself has drawn, to tell its faults from gamescope's.
+    for w in "LAUNCHR" "LAUNCHR quick menu"; do
+        id=$(xwininfo -root -tree | grep -F "\"$w\":" | grep -o "0x[0-9a-f]*" | head -n 1)
+        xwininfo -id "$id" | grep -q IsViewable && ffmpeg -nostdin -v error -y -f x11grab -window_id $((id)) -i "$DISPLAY" -frames:v 1 "/out/own-$1-${w// /-}.png"
+    done; }
 pad() { echo "$1" > /tmp/pad; sleep "$2"; }
 for i in {1..40}; do pgrep -f Nightglass.Launcher.Linux > /dev/null && break; sleep 1; done
 sleep 14; shot 1-home

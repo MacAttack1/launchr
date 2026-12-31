@@ -220,7 +220,7 @@ public sealed class PerformanceWindow : Window
             sample = sample with { CpuCelsius = r.CpuCelsius, CpuWatts = r.CpuWatts, GpuWatts = r.GpuWatts, GpuCelsius = r.GpuCelsius ?? sample.GpuCelsius, GpuFanRpm = r.GpuFanRpm ?? sample.GpuFanRpm };
         (_state.Measured, _state.Sensors) = (sample, _sensors);
         var c = Overlay.Read(_state.S.Settings);
-        var screen = Screens.Primary;
+        var screen = this.TheScreen();
         // Letters are as tall as MangoHud's on a full HD screen, and keep their share of other screens.
         var size = Math.Max(14, (screen?.Bounds.Height ?? 1080) / 1080.0 * 24) / (screen?.Scaling ?? 1);
         _view.Show(c, Hud.Rows(c, sample, _frames, _battery, DateTime.Now), _frames.Recent(160), size, (screen?.Bounds.Width ?? 1920) * .97 / (screen?.Scaling ?? 1));
@@ -231,7 +231,7 @@ public sealed class PerformanceWindow : Window
 
     void Place()
     {
-        if (Screens.Primary is not { } screen) return;
+        if (this.TheScreen() is not { } screen) return;
         if (Machine.Linux)
         {
             _view.Margin = new(screen.Bounds.Height * .012 / screen.Scaling);
@@ -246,4 +246,10 @@ public sealed class PerformanceWindow : Window
         var y = _place switch { HudPlace.TopLeft or HudPlace.TopCenter or HudPlace.TopRight => area.Y + gap, HudPlace.MiddleLeft or HudPlace.MiddleRight => area.Y + (area.Height - h) / 2, _ => area.Bottom - h - gap };
         if (Position != new PixelPoint(x, y)) Position = new(x, y);
     }
+}
+
+static class ScreenOf
+{
+    /// <summary>The screen that everything is on. gamescope has one and does not call it the first.</summary>
+    public static Avalonia.Platform.Screen? TheScreen(this Window w) => w.Screens.Primary ?? w.Screens.All.FirstOrDefault();
 }
