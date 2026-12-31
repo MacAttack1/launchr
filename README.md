@@ -34,6 +34,8 @@ Other options: `-UserName`, `-Region`, `-Keyboard`, `-TimeZone`.
 
 Setup still asks for the edition and the disk. **Installing Windows on a disk erases what you delete there, so back up first.**
 
+For the Steam Deck and the Legion Go S there is also a [Linux version](docs/LINUX.md), with its own ISO.
+
 ## Add it to an existing Windows 11 instead
 
 In an administrator terminal: `app\Nightglass.Setup.exe plan` lists every change, `install` makes them after you confirm,

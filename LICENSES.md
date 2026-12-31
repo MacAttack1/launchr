@@ -37,3 +37,6 @@ their logos, pictures, sounds or fonts. PlayStation and Xbox are trademarks of t
 
 LAUNCHR contains no Microsoft Windows files. The ISO builder uses the Windows 11 ISO that you supply, and the result
 is for your own licensed devices. Do not publish or share a built ISO, because it contains Windows itself.
+
+The [Linux version](docs/LINUX.md) is made from [Bazzite](https://github.com/ublue-os/bazzite) (Apache 2.0) and the packages of Fedora in it,
+each under its own licence. It is not made or approved by Bazzite, Fedora, Valve or Lenovo.
