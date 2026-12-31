@@ -1,20 +1,44 @@
 #!/usr/bin/bash
-# Runs inside the image, in a container without a screen: LAUNCHR in the real gamescope, drawn by the processor.
-# Pictures and logs go to /out.
+# Runs inside the image, in a container without a screen: LAUNCHR in the real gamescope, drawn by the processor, used with
+# a controller made of software: start, a game, the quick menu over it, back. Pictures and logs go to /out.
 set -x
 useradd -m -u 1000 player
 export XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/player
 mkdir -p $XDG_RUNTIME_DIR /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix; chown player $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR
+# A game in Steam's library, and a Steam that only starts it.
+steam=$HOME/.local/share/Steam; game=$steam/steamapps/common/Kiln
+mkdir -p "$game" "$HOME/.local/share/Nightglass" "$steam/config"
+cp /usr/bin/kdialog "$game/kiln"
+echo '"AppState" { "appid" "4242" "name" "Kiln" "StateFlags" "4" "installdir" "Kiln" "SizeOnDisk" "1000" }' > "$steam/steamapps/appmanifest_4242.acf"
+echo "\"libraryfolders\" { \"0\" { \"path\" \"$steam\" \"apps\" { \"4242\" \"1000\" } } }" > "$steam/steamapps/libraryfolders.vdf"
+echo '{"SetupDone":true,"SetupStep":9,"SeenVersion":"99","ShowPerformanceOverlay":true,"Language":"en"}' > "$HOME/.local/share/Nightglass/settings.json"
+cat > /tmp/steam <<S
+#!/usr/bin/bash
+echo "\$*" >> /tmp/steam.log
+case "\$*" in *rungameid*|*applaunch*) QT_QPA_PLATFORM=xcb exec "$game/kiln" --title Kiln --msgbox "This stands for a game" --geometry 900x600 ;; esac
+S
+chmod 755 /tmp/steam; mount --bind /tmp/steam /usr/bin/steam
+chown -R player $HOME; touch /tmp/steam.log; chmod 666 /tmp/steam.log
+chmod 666 /dev/udmabuf /dev/uinput; ls -la /dev/udmabuf /dev/uinput /dev/dri
+mkfifo /tmp/pad; chmod 666 /tmp/pad; python3 /test/pad.py <> /tmp/pad > /out/pad.txt 2>&1 &
+sleep 1; chmod 666 /dev/input/event*
 cat > /tmp/inside <<'I'
 #!/usr/bin/bash
-env | grep -E 'DISPLAY|GAMESCOPE' 
+env | grep -E 'DISPLAY|GAMESCOPE'
 /usr/lib/launchr/Nightglass.Session.Linux --software > /out/session.txt 2>&1 &
-sleep 25
-gamescopectl screenshot /out/gamescope-1.png; sleep 3
+shot() { gamescopectl screenshot "/out/gamescope-$1.png"; sleep 2; }
+pad() { echo "$1" > /tmp/pad; sleep "$2"; }
+for i in {1..40}; do pgrep -f Nightglass.Launcher.Linux > /dev/null && break; sleep 1; done
+sleep 14; shot 1-home
+pad a 12; shot 2-game; ps axo pid,args | grep kiln
+pad guide+a 4; shot 3-quick-menu-over-game
+pad b 4; shot 4-game-again
 xprop -root > /out/xprop.txt 2>&1
+pkill -x kiln; sleep 6; shot 5-home-again
+pad guide+a 4; shot 6-quick-menu
 ps axo pid,args > /out/ps.txt
 I
 chmod 755 /tmp/inside; chmod 777 /out
-runuser -u player -- env HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR dbus-run-session -- timeout 90 gamescope --backend headless -W 1280 -H 800 --xwayland-count 1 --steam -- /tmp/inside > /out/gamescope.txt 2>&1
-cp -r $HOME/.local/share/Nightglass/logs /out/ || true
+runuser -u player -- env HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR dbus-run-session -- timeout 150 gamescope --backend headless -W 1280 -H 800 --xwayland-count 1 --steam -- /tmp/inside > /out/gamescope.txt 2>&1
+cp $HOME/.local/share/Nightglass/logs/*.log /tmp/steam.log /out/ || true
 ls -la /out

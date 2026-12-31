@@ -12,6 +12,40 @@ concurrency: { group: "linux-${{ github.ref }}", cancel-in-progress: true }
 env:
   IMAGE: ghcr.io/macattack1/launchr-os
 jobs:
+  gamescope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make room
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with: { preinstalled-runtimes: true }
+      - name: Put the images on a compressed disk
+        run: |
+          df -h
+          sudo apt-get update -q; sudo apt-get install -yq qemu-system-x86 ovmf btrfs-progs ffmpeg
+          sudo truncate -s 130G /mnt/room.img
+          sudo mkfs.btrfs -q -f -m single -d single /mnt/room.img
+          sudo podman system reset --force; sudo systemctl stop podman.service podman.socket || true
+          sudo mkdir -p /mnt/room /var/lib/containers/storage
+          sudo mount -o loop,compress-force=zstd:2,discard=async,noatime /mnt/room.img /mnt/room
+          sudo mkdir -p /mnt/room/{storage,tmp,vm,out}; sudo chmod 1777 /mnt/room/{tmp,vm,out}
+          sudo mount --bind /mnt/room/storage /var/lib/containers/storage
+          echo "VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props).$(date -u +%Y%m%d)" >> "$GITHUB_ENV"
+      - name: Build the system
+        run: sudo env TMPDIR=/mnt/room/tmp podman build --security-opt label=disable --build-arg VERSION="$VERSION" -t "$IMAGE:latest" -f linux/Containerfile .
+      - name: Try LAUNCHR in gamescope
+        run: |
+          sudo modprobe uinput || { sudo apt-get install -yq "linux-modules-extra-$(uname -r)"; sudo modprobe uinput; }
+          sudo modprobe udmabuf || true; sudo modprobe vgem || true
+          mkdir -p /mnt/room/out/gamescope
+          sudo podman run --rm --privileged -v /dev:/dev -v /mnt/room/out/gamescope:/out -v "$PWD/linux/test:/test:ro" "$IMAGE:latest" bash /test/gamescope.sh
+      - name: Show pictures and logs
+        if: always()
+        run: bash linux/test/show.sh /mnt/room/out/gamescope
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: gamescope, path: /mnt/room/out }
   iso:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
@@ -34,12 +68,6 @@ jobs:
           echo "VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props).$(date -u +%Y%m%d)" >> "$GITHUB_ENV"
       - name: Build the system
         run: sudo env TMPDIR=/mnt/room/tmp podman build --security-opt label=disable --build-arg VERSION="$VERSION" -t "$IMAGE:latest" -f linux/Containerfile .
-      - name: Try LAUNCHR in gamescope
-        continue-on-error: true
-        run: |
-          mkdir -p /mnt/room/out/gamescope
-          sudo podman run --rm --privileged -v /mnt/room/out/gamescope:/out -v "$PWD/linux/test:/test:ro" "$IMAGE:latest" bash /test/gamescope.sh
-          bash linux/test/show.sh /mnt/room/out/gamescope
       - name: Build the installer system
         run: |
           sudo env TMPDIR=/mnt/room/tmp podman build --cap-add sys_admin --security-opt label=disable \

@@ -1,0 +1,10 @@
+[Unit]
+Description=Give the player their folder
+# In the file system of a stick everything belongs to the administrator.
+Before=display-manager.service systemd-user-sessions.service
+After=local-fs.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/chown -R 1000:1000 /var/home/player /var/lib/launchr/requests
+[Install]
+WantedBy=multi-user.target

@@ -23,6 +23,8 @@ chmod 440 /etc/sudoers.d/launchr-live
 mkdir -p /etc/sddm.conf.d /var/lib/launchr/{requests,updates,packs}
 printf '[Autologin]\nUser=player\nSession=launchr.desktop\nRelogin=true\n' > /etc/sddm.conf.d/zz-holo-autologin.conf
 install -m 755 /src/launchr-install /usr/libexec/launchr-install
+install -m 644 /src/launchr-live.service /usr/lib/systemd/system/launchr-live.service
+systemctl enable launchr-live.service
 
 for s in launchr-user.service launchr-boot.service launchr-update.timer launchr-update.path bazzite-autologin.service \
     rpm-ostree-countme.service tailscaled.service bazzite-hardware-setup.service ublue-hardware-setup.service \
