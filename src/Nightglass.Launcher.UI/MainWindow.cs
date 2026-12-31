@@ -229,16 +229,17 @@ public sealed class MainWindow : Window
         _state.S.SaveSettings();
     }
 
-    LaunchCurtain? _curtain;
+    Curtain? _curtain;
     /// <summary>True until the greeting has gone.</summary>
     public bool Greeting => _curtain is not null;
-    /// <summary>The logo takes off while the library loads.</summary>
+    /// <summary>The logo takes off while the library loads. A console theme starts in the manner of its console.</summary>
     async void Greet()
     {
         Door(); // already behind the logo, so that Home is not seen in between
-        var curtain = _curtain = new LaunchCurtain();
+        var curtain = _curtain = Curtain.For(Sky.Current.Theme);
         ((Panel)Content!).Children.Add(curtain);
         await curtain.PlayAsync();
+        if (curtain.Skipped) { Sounds.Hush?.Invoke(); MenuMusic.Wait(TimeSpan.Zero); Hear(); } // whoever goes on at once has no use for the rest of the start sound
         ((Panel)Content!).Children.Remove(curtain);
         _curtain = null;
         Door();

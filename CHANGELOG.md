@@ -3,6 +3,9 @@
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
 ## 0.8.1
+- The console themes start in the manner of their consoles: dust that gathers into light (PS5), a line that opens into waves (PS4), a ribbon across the dark (PS3), a flight over glass towers and then circling blocks (PS2), a green beam (Xbox Series), ribbons that close into a ball (Xbox 360) and a boiling core that bursts (first Xbox). LAUNCHR's own themes keep the logo that takes off. The theme you use decides at every start.
+- Any button skips the start, and its sound with it. The menu music follows when the start sound has ended.
+- The Xbox Series and Xbox 360 themes have no menu music any more. Lounge and Sunroom can still be chosen in Settings.
 - The ISO builder takes your own sound packs along: put them into a folder named `packs` next to the script. A pack named after a theme, such as "PS4 sounds.launchrsounds", is that theme's default on every device installed from the ISO. A device that has LAUNCHR already takes such a pack from Downloads or a USB stick at its next start. There is nothing to import or choose. LAUNCHR itself still brings no recordings of a console maker.
 - Fixed: music files over 60 MB in a pack were left out. The limit is 200 MB now.
 

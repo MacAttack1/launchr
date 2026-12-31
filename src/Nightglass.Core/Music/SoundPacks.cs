@@ -124,7 +124,9 @@ public sealed class SoundPacks(AppSettings settings, string folder, MusicChoice 
         // Only files that say what they are. An ordinary zip file is imported by hand.
         static IEnumerable<(string Name, string Path)> Ready(string place)
         {
-            try { return Directory.Exists(place) ? [.. Directory.EnumerateFiles(place).Where(f => Path.GetExtension(f).ToLowerInvariant() is ".launchrsounds" or ".ngsounds").Order(StringComparer.OrdinalIgnoreCase).Select(f => (Path.GetFileName(f), f))] : []; }
+            // One level down as well, because Windows unpacks a zip file into a folder of its own.
+            var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 1, IgnoreInaccessible = true };
+            try { return Directory.Exists(place) ? [.. Directory.EnumerateFiles(place, "*", options).Where(f => Path.GetExtension(f).ToLowerInvariant() is ".launchrsounds" or ".ngsounds").Order(StringComparer.OrdinalIgnoreCase).Select(f => (Path.GetFileName(f), f))] : []; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
         }
     }

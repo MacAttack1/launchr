@@ -41,7 +41,7 @@ public sealed class SoundPackTests : IDisposable
     {
         var place = _d.Folder("packs"); var (ps4, ps3, ps2) = (Ps("PS4"), Ps("PS3"), Ps("PS2")); int Take() => _packs.TakeDefaults([place + "none", place], BuiltInThemes.All, _ => { });
         void Pack(string name) { using var z = ZipFile.Open(Path.Combine(place, name), ZipArchiveMode.Create); foreach (var n in new[] { "music.flac", "start.flac" }) { using var w = new StreamWriter(z.CreateEntry(n).Open()); w.Write(name); } }
-        Pack("PS4 sounds.launchrsounds"); Pack("ps3.ngsounds"); Pack("PS2 mine.launchrsounds"); Pack("XboxSeries.zip"); Pack("Holiday.launchrsounds"); File.WriteAllText(Path.Combine(place, "PS5 broken.launchrsounds"), "x");
+        Pack("PS4 sounds.launchrsounds"); Pack("ps3.ngsounds"); Pack("PS2 mine.launchrsounds"); Directory.CreateDirectory(Path.Combine(place, "unpacked")); File.Move(Path.Combine(place, "PS4 sounds.launchrsounds"), Path.Combine(place, "unpacked", "PS4 sounds.launchrsounds")); Pack("XboxSeries.zip"); Pack("Holiday.launchrsounds"); File.WriteAllText(Path.Combine(place, "PS5 broken.launchrsounds"), "x");
         _music.Choose(ps2, Tune.Neon); // the user's own choice stays
         Assert.Equal(2, Take()); Assert.Equal("PS4 sounds.launchrsounds", File.ReadAllText(_music.Wish(ps4)!.File!)); Assert.Equal("PS4 sounds.launchrsounds", Kept(ps4, Cue.Start)); Assert.NotNull(_music.FileOf(ps3));
         Assert.Equal(Tune.Neon, _music.TuneOf(ps2)); Assert.Null(_packs.FolderOf(Ps("XboxSeries"))); Assert.Null(_packs.FolderOf(Ps("PS5"))); Assert.Null(_music.FileOf(Ps("PS5")));

@@ -506,6 +506,18 @@ public class UiTests
         w.Hide(); Motion.Still = true;
         w = await OpenAsync(greet: true); Assert.True(w.Greeting); await Until(() => !w.Greeting); // the finished name, without movement
     }
+    public static TheoryData<string> OnlyConsoles => [.. BuiltInThemes.Consoles.Select(t => t.Id)];
+    /// <summary>Each console theme starts in its own manner, and LAUNCHR's own themes keep the logo that takes off.</summary>
+    [AvaloniaTheory, MemberData(nameof(OnlyConsoles))] public async Task A_console_theme_has_a_start_of_its_own(string id)
+    {
+        var hushed = 0; Sounds.Hush = () => hushed++;
+        var w = await OpenAsync(sky: id, greet: true, moving: true); Assert.True(w.Greeting);
+        var curtain = w.GetVisualDescendants().OfType<Curtain>().Single(); Assert.IsNotType<LaunchCurtain>(curtain); Assert.InRange(curtain.Seconds, 2, 10);
+        await Task.Delay(400); Nav(w, Nightglass.Launcher.UI.Nav.Right); await Until(() => !w.Greeting); Assert.Equal(1, hushed); Assert.Empty(w.GetVisualDescendants().OfType<Curtain>()); Sounds.Hush = null;
+        for (var i = 1; i <= 8; i++) { var part = Curtain.For(Sky.Current.Theme); part.At = curtain.Seconds * i / 8; var p = new Window { Width = 1280, Height = 800, Content = part }; p.Show(); Shot(p, $"start-{id}-{i}"); p.Close(); }
+        Assert.All(BuiltInThemes.All.Except(BuiltInThemes.Consoles), t => Assert.IsType<LaunchCurtain>(Curtain.For(t)));
+        Sky.Use(BuiltInThemes.Colours[0]);
+    }
     public static TheoryData<string> StoreThemes => [.. BuiltInThemes.Stores.Select(t => t.Id)];
     /// <summary>The video store from its door to the film: neon signs, the counter with its receipt, and the recorder.</summary>
     [AvaloniaTheory, MemberData(nameof(StoreThemes))] public async Task The_video_store_works_from_the_door_to_the_film(string id)
@@ -627,7 +639,7 @@ public class UiTests
     {
         const Nav A = Nightglass.Launcher.UI.Nav.Accept;
         var w = await OpenAsync(sky: "PS4"); w.Activate(); Tune? Heard() => MenuMusic.Wish?.Tune; await Until(() => Heard() == Tune.Tide);
-        w.State.UseTheme(BuiltInThemes.Colours[0]); await Until(() => Heard() is null); w.State.UseTheme(BuiltInThemes.Consoles.First(t => t.Id == "XboxSeries")); await Until(() => Heard() == Tune.Lounge);
+        w.State.UseTheme(BuiltInThemes.Colours[0]); await Until(() => Heard() is null); w.State.UseTheme(BuiltInThemes.Consoles.First(t => t.Id == "XboxFirst")); await Until(() => Heard() == Tune.Reactor); w.State.UseTheme(BuiltInThemes.Consoles.First(t => t.Id == "XboxSeries")); await Until(() => Heard() is null);
         var frame = (Frame)w.Host.Top!; w.State.SettingsGroup = 1; w.State.UseTheme(BuiltInThemes.Consoles.First(t => t.Id == "PS4")); Settle(); ((Frame)w.Host.Top!).Show(Frame.Settings); Settle();
         FocusText(w, "Menu music"); Nav(w, Nightglass.Launcher.UI.Nav.Left); await Until(() => MenuMusic.Wish is { Loud: .65 }); Nav(w, A); await Until(() => MenuMusic.Wish is null); Assert.True(Shows(w, "Off")); Nav(w, A); await Until(() => Heard() == Tune.Tide); Shot(w, "settings-sound");
         FocusText(w, "Music for this theme"); Nav(w, A); Shot(w, "music-choice"); FocusText(w, "Depths (PS2)"); Nav(w, A); await Until(() => Heard() == Tune.Depths); Assert.True(Shows(w, "Depths (PS2)"));

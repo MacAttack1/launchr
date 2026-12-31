@@ -67,3 +67,9 @@ lighter or darker. A theme holds at most one picture, up to 20 MB and 8192 pixel
 Files made with Nightglass, as LAUNCHR was called before 0.7.0, still work: they end in `.ngtheme` and begin with `nightglassTheme`.
 
 Share only pictures that you may share. Logos and artwork of console makers and games belong to them.
+
+## How a theme starts
+
+The arrangement decides what is seen while LAUNCHR starts: `Strip`, `Shelf`, `Cross`, `Blocks`, `Mosaic`, `Blades` and `Orb` each have a start in the
+manner of their console, in the colours of the theme and drawn for LAUNCHR (`Controls/Curtains.cs`). All other arrangements show the logo that takes off, and a video
+store its storefront after it. Any button skips it, and with Reduce motion only the finished picture is shown.

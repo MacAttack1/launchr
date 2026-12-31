@@ -1,9 +1,7 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Nightglass.Core.Infrastructure;
 namespace Nightglass.Launcher.UI.Controls;
 
@@ -64,40 +62,15 @@ public sealed class Mark : Control
 /// What is seen while the launcher starts. The L is put together, shakes, and its stem takes off. The view follows it past
 /// the stars until it comes to rest and the other letters of the name join it.
 /// </summary>
-public sealed class LaunchCurtain : Control
+public sealed class LaunchCurtain : Curtain
 {
-    /// <summary>In seconds. With reduced motion the finished name is shown for a shorter time.</summary>
-    public const double Length = 4.2, Leave = .5;
-    readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Motion.Thrifty ? 40 : 15) };
-    readonly Stopwatch _clock = new();
-    readonly TaskCompletionSource _done = new();
-    double _left = double.NaN;
-    /// <summary>For pictures of one moment.</summary>
-    public double? At { get; init; }
+    public const double Length = 4.2;
+    public override double Seconds => Length;
+    protected override bool Soft => false;
 
-    public LaunchCurtain() { ClipToBounds = true; IsHitTestVisible = false; _timer.Tick += (_, _) => Tick(); }
-    double Now => At ?? _clock.Elapsed.TotalSeconds;
-
-    public Task PlayAsync() { _clock.Start(); if (!Motion.Still) _timer.Start(); else DispatcherTimer.RunOnce(Finish, TimeSpan.FromSeconds(1.4)); return _done.Task; }
-    /// <summary>Any button ends it early.</summary>
-    public void Skip() { if (double.IsNaN(_left) && Now > .3) { if (Motion.Still) Finish(); else _left = Now; } }
-    void Finish() { _timer.Stop(); _done.TrySetResult(); }
-    void Tick()
+    protected override void Paint(DrawingContext c, double w, double h, double t)
     {
-        if (double.IsNaN(_left) && Now >= Length) _left = Now;
-        if (!double.IsNaN(_left)) { var gone = (Now - _left) / Leave; Opacity = 1 - Math.Clamp(gone, 0, 1); if (gone >= 1) { Finish(); return; } }
-        InvalidateVisual();
-    }
-
-    static double Part(double t, double from, double to) => Math.Clamp((t - from) / (to - from), 0, 1);
-    static double Out(double x) => 1 - Math.Pow(1 - x, 3);
-    static double InOut(double x) => x < .5 ? 4 * x * x * x : 1 - Math.Pow(-2 * x + 2, 3) / 2;
-    static Color A(Color c, double a) => Color.FromArgb((byte)(255 * Math.Clamp(a, 0, 1)), c.R, c.G, c.B);
-
-    public override void Render(DrawingContext c)
-    {
-        var (w, h, s, t) = (Bounds.Width, Bounds.Height, Sky.Current, Motion.Still && At is null ? Length : Now);
-        if (w < 1 || h < 1) return;
+        var s = Sky.Current;
         IBrush ink = new SolidColorBrush(s.Ink), lamp = new SolidColorBrush(s.Lamp);
         c.FillRectangle(new LinearGradientBrush { StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(0, 1, RelativeUnit.Relative), GradientStops = { new(s.High, 0), new(s.Deep, 1) } }, new(0, 0, w, h));
 

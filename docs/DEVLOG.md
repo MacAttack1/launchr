@@ -114,3 +114,5 @@
 ## 2026-12-31, version 0.8.1
 - Asked for: the user's own recordings as the default of the PS4 theme. This repository is public,
   so they are not in it. The ISO builder takes packs from the user's own disk, and LAUNCHR takes them over at its next start without asking.
+- Asked for: start animations like the consoles for their themes. Seven were drawn in code, each about as long as the recordings the
+  user has for it. They show LAUNCHR's name and no sign of a console maker. Without a graphics card they are drawn at half the size.
