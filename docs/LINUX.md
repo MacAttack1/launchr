@@ -39,8 +39,9 @@ The user is called `player` and has no password. Set one in Desktop Mode if othe
 
 ## Updates
 
-The system looks for a new version once a day and installs it beside the running one. Until the package `launchr-os` is public,
-Settings says that updates are not available, and a new version means a new ISO. The version before stays in the start menu.
+The system looks for a new version once a day and installs it beside the running one. It is
+used from the next start on, and the version before stays in the start menu. GitHub publishes each version as the package `launchr-os`
+after the test in a virtual machine went well. While that package is private, Settings says that updates are not available.
 
 ## Build it
 

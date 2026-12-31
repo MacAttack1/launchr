@@ -96,10 +96,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with: { name: checks, path: /mnt/room/out }
-      # Off until the owner of the repository wants installed devices to update by themselves: set the variable
-      # PUBLISH_LINUX_UPDATES to yes, and make the package launchr-os public after the first run.
+      # Installed devices update by themselves from this package (the owner agreed on 2026-12-31). It only gets here when the
+      # system installed and started well. The package launchr-os has to be made public once. The variable
+      # PUBLISH_LINUX_UPDATES with the value no stops it.
       - name: Publish the system for updates
-        if: vars.PUBLISH_LINUX_UPDATES == 'yes'
+        if: vars.PUBLISH_LINUX_UPDATES != 'no'
         run: |
           echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           sudo podman push --compression-format zstd "$IMAGE:latest"
