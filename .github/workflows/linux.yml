@@ -47,6 +47,7 @@ jobs:
         if: always()
         with: { name: gamescope, path: /mnt/room/out }
   iso:
+    if: github.ref_name == 'linux' # branches such as linux-try only do the first job
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:

@@ -7,6 +7,6 @@ find . -name '*.txt' -o -name '*.log' | sort | while read -r f; do
 done
 find . -name '*.png' | sort | while read -r f; do
     echo "::group::picture $f"
-    ffmpeg -v error -y -i "$f" -vf scale=800:-2 -q:v 6 /tmp/small.jpg && base64 -w 4000 /tmp/small.jpg | sed 's/^/JPG:/'
+    ffmpeg -nostdin -v error -y -i "$f" -vf scale=800:-2 -q:v 6 /tmp/small.jpg && base64 -w 4000 /tmp/small.jpg | sed 's/^/JPG:/'
     echo "::endgroup::"
 done

@@ -26,7 +26,8 @@ cat > /tmp/inside <<'I'
 #!/usr/bin/bash
 env | grep -E 'DISPLAY|GAMESCOPE'
 /usr/lib/launchr/Nightglass.Session.Linux --software > /out/session.txt 2>&1 &
-shot() { gamescopectl screenshot "/out/gamescope-$1.png"; sleep 2; }
+# 3 is everything that is on the screen, with the windows over the game.
+shot() { rm -f /tmp/gamescope.png; xprop -root -f GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT 32c -set GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT 3; sleep 3; cp /tmp/gamescope.png "/out/gamescope-$1.png"; }
 pad() { echo "$1" > /tmp/pad; sleep "$2"; }
 for i in {1..40}; do pgrep -f Nightglass.Launcher.Linux > /dev/null && break; sleep 1; done
 sleep 14; shot 1-home
@@ -36,9 +37,11 @@ pad b 4; shot 4-game-again
 xprop -root > /out/xprop.txt 2>&1
 pkill -x kiln; sleep 6; shot 5-home-again
 pad guide+a 4; shot 6-quick-menu
+pad b 3; for i in 1 2 3 4; do pad rb 1; done; sleep 2; shot 7-stores
+pad down 1; pad a 14; shot 8-store-opened; pad down 1; pad a 12; shot 9-sign-in
 ps axo pid,args > /out/ps.txt
 I
 chmod 755 /tmp/inside; chmod 777 /out
-runuser -u player -- env HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR dbus-run-session -- timeout 150 gamescope --backend headless -W 1280 -H 800 --xwayland-count 1 --steam -- /tmp/inside > /out/gamescope.txt 2>&1
+runuser -u player -- env HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR dbus-run-session -- timeout 220 gamescope --backend headless -W 1280 -H 800 --xwayland-count 1 --steam -- /tmp/inside > /out/gamescope.txt 2>&1
 cp $HOME/.local/share/Nightglass/logs/*.log /tmp/steam.log /out/ || true
 ls -la /out
