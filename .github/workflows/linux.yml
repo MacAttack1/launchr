@@ -19,11 +19,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: Make room
         uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
-        with: { tool-cache: true }
+        with: { preinstalled-runtimes: true }
       - name: Put the images on a compressed disk
         run: |
           df -h
-          sudo apt-get update -q; sudo apt-get install -yq qemu-system-x86 ovmf btrfs-progs
+          sudo apt-get update -q; sudo apt-get install -yq qemu-system-x86 ovmf btrfs-progs ffmpeg
           sudo truncate -s 130G /mnt/room.img
           sudo mkfs.btrfs -q -f -m single -d single /mnt/room.img
           sudo podman system reset --force; sudo systemctl stop podman.service podman.socket || true
@@ -39,16 +39,18 @@ jobs:
         run: |
           mkdir -p /mnt/room/out/gamescope
           sudo podman run --rm --privileged -v /mnt/room/out/gamescope:/out -v "$PWD/linux/test:/test:ro" "$IMAGE:latest" bash /test/gamescope.sh
+          bash linux/test/show.sh /mnt/room/out/gamescope
       - name: Build the installer system
         run: |
           sudo env TMPDIR=/mnt/room/tmp podman build --cap-add sys_admin --security-opt label=disable \
             -v /var/lib/containers/storage:/usr/lib/containers/storage:ro --build-arg IMAGE="$IMAGE:latest" -t localhost/live:latest linux/iso
       - name: Make the ISO
+        id: make
         uses: ublue-os/titanoboa@cb43b4bd9a015fa70dd12a92668fb8d928128416
         with: { image-ref: "localhost/live:latest", iso-dest: "${{ github.workspace }}/LAUNCHR.iso" }
       - name: Name and checksum
         run: |
-          mkdir iso; mv LAUNCHR.iso "iso/LAUNCHR-$VERSION-handheld.iso"
+          mkdir iso; mv "${{ steps.make.outputs.iso-dest }}" "iso/LAUNCHR-$VERSION-handheld.iso"
           cd iso; sha256sum *.iso | tee "LAUNCHR-$VERSION-handheld.iso.sha256"; ls -la; df -h
       - name: Upload the ISO
         uses: actions/upload-artifact@v7
@@ -58,6 +60,9 @@ jobs:
           sudo podman rmi -f localhost/live:latest || true
           sudo chmod 666 /dev/kvm
           python3 linux/test/vm.py iso/*.iso /mnt/room/out/vm /mnt/room/vm
+      - name: Show pictures and logs
+        if: always()
+        run: bash linux/test/show.sh /mnt/room/out/vm
       - name: Upload pictures and logs
         if: always()
         uses: actions/upload-artifact@v7
