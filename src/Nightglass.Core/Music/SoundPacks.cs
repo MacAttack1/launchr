@@ -14,7 +14,7 @@ public enum Cue { Move, Select, Back, Open, /// <summary>The launcher appears.</
 /// </summary>
 public sealed class SoundPacks(AppSettings settings, string folder, MusicChoice music)
 {
-    const long Largest = 60L << 20;
+    const long Largest = 200L << 20;
     // The first name that a pack has wins. The second part are names that such files often carry.
     static readonly (string Kept, string[] Names)[] Known =
     [
@@ -100,6 +100,33 @@ public sealed class SoundPacks(AppSettings settings, string folder, MusicChoice 
         }
         catch (InvalidDataException e) { throw new IOException(e.Message, e); }
         finally { if (Directory.Exists(fresh)) Directory.Delete(fresh, true); }
+    }
+    /// <summary>
+    /// Packs that came with the device, in the ISO its owner made, or that lie ready in Downloads or on a stick. One named after a theme, such as "PS4 sounds", becomes
+    /// that theme's default. Each is taken once, and never over something the user has chosen.
+    /// </summary>
+    public int TakeDefaults(IEnumerable<string> places, IEnumerable<Theme> themes, Action<string> log)
+    {
+        var taken = 0; var all = themes.ToList();
+        foreach (var (name, path) in places.SelectMany(Ready))
+        {
+            var word = Path.GetFileNameWithoutExtension(name).Split(' ')[0];
+            var mark = $"{name}|{new FileInfo(path).Length}"; // a new version of a pack counts as another one
+            if (all.FirstOrDefault(t => t.Id.Equals(word, StringComparison.OrdinalIgnoreCase)) is not { } theme || settings.PacksTaken.Contains(mark)) continue;
+            var newer = NameOf(theme) == Path.GetFileNameWithoutExtension(name); // the same pack from before may be replaced
+            if ((newer || FolderOf(theme) is null) && (music.Of(theme) is null || newer && music.FileOf(theme) is not null))
+                try { log($"{name}: {Import(theme, path)} sounds for {theme.Id}"); taken++; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"{name}: {e.Message}"); continue; }
+            settings.PacksTaken.Add(mark);
+        }
+        return taken;
+
+        // Only files that say what they are. An ordinary zip file is imported by hand.
+        static IEnumerable<(string Name, string Path)> Ready(string place)
+        {
+            try { return Directory.Exists(place) ? [.. Directory.EnumerateFiles(place).Where(f => Path.GetExtension(f).ToLowerInvariant() is ".launchrsounds" or ".ngsounds").Order(StringComparer.OrdinalIgnoreCase).Select(f => (Path.GetFileName(f), f))] : []; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+        }
     }
     public void Remove(Theme theme) { settings.ThemeSounds.Remove(theme.Id); if (Directory.Exists(Home(theme))) Directory.Delete(Home(theme), true); }
 }

@@ -37,6 +37,8 @@ public sealed class AppSettings
     public Dictionary<string, string> ThemeMusic { get; set; } = [];
     /// <summary>The name of the sound pack that a theme uses.</summary>
     public Dictionary<string, string> ThemeSounds { get; set; } = [];
+    /// <summary>Packs from the device's ISO that were taken over already, so that they do not come back after the user removed them.</summary>
+    public List<string> PacksTaken { get; set; } = [];
     /// <summary>The drive for new downloads, or null for the one Windows is on.</summary>
     public string? DownloadDrive { get; set; }
     public bool DownloadWhilePlaying { get; set; }

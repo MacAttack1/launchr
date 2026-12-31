@@ -63,6 +63,9 @@ public sealed class LauncherState
         return all;
     }
 
+    /// <summary>Sound packs that lie ready become the default of the theme they are named after.</summary>
+    public void TakePacks() { if (Packs.TakeDefaults([Core.Infrastructure.AppPaths.DevicePacks, .. ShareFolders().Select(f => f.Path)], Core.Themes.BuiltInThemes.All, services.Log) > 0) services.SaveSettings(); }
+
     void TellFailed(string text) { if (!Busy) Sounds.Play(Core.Music.Cue.Fail); Tell(text); }
     public void Tell(string text) => Notice?.Invoke(text);
     public void Raise() => Changed?.Invoke();

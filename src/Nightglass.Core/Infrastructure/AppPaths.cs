@@ -15,6 +15,8 @@ public sealed class AppPaths(string userRoot)
     public string Themes => Path.Combine(Root, "themes");
     public string Music => Path.Combine(Root, "music");
     public string Sounds => Path.Combine(Root, "sounds");
+    /// <summary>Sound packs that the owner put into the ISO. The setup files stay in this folder.</summary>
+    public static string DevicePacks => Path.Combine(Path.GetPathRoot(Environment.SystemDirectory) ?? "", "LaunchrSetup", "packs");
     public string Tools => Path.Combine(Root, "tools");
     public string PowerBackup => Path.Combine(Root, "power-backup.json");
     public string ArtCache => Path.Combine(Root, "art");

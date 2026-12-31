@@ -2,6 +2,10 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.8.1
+- The ISO builder takes your own sound packs along: put them into a folder named `packs` next to the script. A pack named after a theme, such as "PS4 sounds.launchrsounds", is that theme's default on every device installed from the ISO. A device that has LAUNCHR already takes such a pack from Downloads or a USB stick at its next start. There is nothing to import or choose. LAUNCHR itself still brings no recordings of a console maker.
+- Fixed: music files over 60 MB in a pack were left out. The limit is 200 MB now.
+
 ## 0.8.0
 - New theme: No Late Fees, a video rental store from the nineties, after the launcher of the same name. It comes in four looks: No Late Fees, Neon Nights, Mall Arcade and Horror Section.
 - Signs hang over the aisles and slide along when you change the page. Games are tapes on shelves with stickers for new ones, staff picks and what is not installed. A recorder's display shows the battery, downloads and the time.

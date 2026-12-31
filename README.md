@@ -29,6 +29,7 @@ You need a Windows 11 PC with about 20 GB free (30 GB if the ISO is in OneDrive)
    box, because its answers would replace LAUNCHR's.
 
 For handhelds, add `-DriverFolder` with the maker's unpacked drivers, one subfolder per device. Wi-Fi drivers matter most.
+Your own [sound packs](docs/SOUNDS.md) go into a folder named `packs` next to the script.
 Other options: `-UserName`, `-Region`, `-Keyboard`, `-TimeZone`.
 
 Setup still asks for the edition and the disk. **Installing Windows on a disk erases what you delete there, so back up first.**

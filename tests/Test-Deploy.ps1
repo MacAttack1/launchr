@@ -27,6 +27,10 @@ try {
     Check 'driver folder without drivers is refused' { Throws { Add-LaunchrToMedia "$temp/media" "$temp/app" '<x/>' "$temp/drivers" } }
     Set-Content "$temp/drivers/ally/wifi.inf" x
     Add-LaunchrToMedia "$temp/media" "$temp/app" '<x/>' "$temp/drivers"
+    $packs = New-Item -ItemType Directory "$temp/packs"
+    Check 'pack folder without packs is refused' { Throws { Add-LaunchrToMedia "$temp/media" "$temp/app" '<x/>' '' "$packs" } 'No sound packs' }
+    Set-Content "$packs/PS4 sounds.launchrsounds" x; Set-Content "$packs/notes.txt" x; Add-LaunchrToMedia "$temp/media" "$temp/app" '<x/>' '' "$packs"
+    Check 'own sound packs land beside the setup files' { @(Get-ChildItem -LiteralPath "$temp/media/sources/`$OEM`$/`$1/LaunchrSetup/packs").Name -eq 'PS4 sounds.launchrsounds' }
     Check 'files land where Setup and the fallback look' { (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$1/LaunchrSetup/sub/a.dll") -and (Test-Path -LiteralPath "$temp/media/`$WinPEDriver`$/ally/wifi.inf") }
     $answers = "$temp/media/sources/`$OEM`$/`$`$/Panther/unattend.xml"
     # In the root of the disc, Windows Setup drops an answer file that has no windowsPE pass (seen on build 26300).
@@ -66,7 +70,7 @@ try {
     $realProblem = ${function:Get-IsoBootProblem}
     function Get-IsoBootProblem($Path, $Expected) { $state.Problem }
     $state.Problem = $null
-    $WindowsIso = "$temp/win.iso"; $AppFolder = "$temp/app"; $DriverFolder = ''; $WorkFolder = "$temp/work"; $TimeZone = 'UTC'
+    $WindowsIso = "$temp/win.iso"; $AppFolder = "$temp/app"; $DriverFolder = ''; $PackFolder = ''; $WorkFolder = "$temp/work"; $TimeZone = 'UTC'
     function Build($name) { $script:OutputIso = "$temp/out/$name.iso"; Invoke-LaunchrIsoBuild *> $null }
     function Clean { -not (Get-ChildItem "$temp/work" -ErrorAction SilentlyContinue) }
 

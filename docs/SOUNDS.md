@@ -28,6 +28,14 @@ pack adds to the first, so music and sounds can come separately.
 
 LAUNCHR brings no sounds or music of a console maker, and theme files that you share never contain any. Use only recordings that you may use.
 
+## Make a pack the default on your devices
+
+Put packs into a folder named `packs` next to `Build-LaunchrIso.ps1` before you make the ISO (or give another folder with `-PackFolder`).
+A pack whose name begins with a theme's identifier becomes that theme's default when LAUNCHR starts, with nothing to choose: `PS5`, `PS4`, `PS3`,
+`PS2`, `XboxSeries`, `Xbox360`, `XboxFirst` or `NoLateFees`, for example `PS4 sounds.launchrsounds`. Music or sounds that the user chose stay, and a pack that
+was removed does not come back. Such an ISO is for your own devices only.
+On a device that has LAUNCHR already, put the `.launchrsounds` file into Downloads or plug in a USB stick that has it. LAUNCHR takes it over at its next start.
+
 ## The pieces
 
 Glimmer, Tide, Ribbon, Depths, Lounge, Sunroom, Reactor, Neon, Coin, Trail and Lamplight are calculated on the device by `Nightglass.Core/Music/Composer.cs`. They are

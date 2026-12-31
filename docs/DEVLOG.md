@@ -110,3 +110,7 @@
 - Its glow is drawn once into a picture, because so many soft lines cost too much for every frame without a graphics card.
 - Letters are Archivo and VT323, both under the Open Font License. The receipt uses Courier New from Windows.
 - LAUNCHR counts from now on how often a game was played, for "Times rented" on the receipt. Older sessions are not known.
+
+## 2026-12-31, version 0.8.1
+- Asked for: the user's own recordings as the default of the PS4 theme. This repository is public,
+  so they are not in it. The ISO builder takes packs from the user's own disk, and LAUNCHR takes them over at its next start without asking.

@@ -3,3 +3,8 @@ obj/
 /out/
 /artifacts/
 *.iso
+# Recordings of others never belong in this repository.
+*.flac
+*.ngsounds
+*.launchrsounds
+/deploy/packs/

@@ -13,6 +13,8 @@
   Checks that an ISO has a working UEFI boot entry. Changes nothing and needs no administrator rights.
 .NOTES
   D:\Drivers can hold one subfolder per device. Windows Setup picks the drivers that match.
+  A folder named packs next to this script can hold your own sound packs. A pack named after a theme, such as
+  "PS4 sounds.launchrsounds", becomes that theme's default on every device that you install.
 #>
 [CmdletBinding()]
 param(
@@ -20,6 +22,7 @@ param(
     [string]$OutputIso,
     [string]$AppFolder,
     [string]$DriverFolder,
+    [string]$PackFolder,
     [string]$CheckIso,
     [string]$UserName = 'Player',
     [string]$Region,
@@ -31,6 +34,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 # Not a parameter default: Windows PowerShell 5.1 leaves $PSScriptRoot empty there when a script runs with -File.
 if (-not $AppFolder) { $AppFolder = Join-Path $PSScriptRoot 'app' }
+if (-not $PackFolder -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'packs'))) { $PackFolder = Join-Path $PSScriptRoot 'packs' }
 
 function New-LaunchrUnattend {
     param([string]$Template, [string]$UserName, [string]$Language, [string]$Region, [string]$Keyboard, [string]$TimeZone)
@@ -47,11 +51,17 @@ function New-LaunchrUnattend {
 }
 
 function Add-LaunchrToMedia {
-    param([string]$Media, [string]$AppFolder, [string]$Unattend, [string]$DriverFolder)
+    param([string]$Media, [string]$AppFolder, [string]$Unattend, [string]$DriverFolder, [string]$PackFolder)
     $payload = [IO.Path]::Combine($Media, 'sources', '$OEM$', '$1', 'LaunchrSetup')
     New-Item -ItemType Directory -Force -Path $payload | Out-Null
     Copy-Item -Path (Join-Path $AppFolder '*') -Destination $payload -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.cmd') -Destination $payload
+    if ($PackFolder) {
+        $packs = @(Get-ChildItem -LiteralPath $PackFolder -File | Where-Object { $_.Extension -in '.launchrsounds', '.ngsounds' })
+        if (-not $packs) { throw "No sound packs in $PackFolder." }
+        New-Item -ItemType Directory -Force -Path (Join-Path $payload 'packs') | Out-Null
+        foreach ($pack in $packs) { Copy-Item -LiteralPath $pack.FullName -Destination (Join-Path $payload 'packs'); Write-Host "Adding $($pack.Name)" }
+    }
     # Setup copies $OEM$\$$ into C:\Windows. The answers go straight to Panther, because Setup finds a file in the root of
     # the disc but does not carry it over to the installed Windows unless it has a windowsPE pass. Rufus does the same.
     $windows = [IO.Path]::Combine($Media, 'sources', '$OEM$', '$$')
@@ -242,7 +252,7 @@ function Invoke-LaunchrIsoBuild {
         Write-Host 'Adding LAUNCHR'
         $unattend = New-LaunchrUnattend -Template (Join-Path $PSScriptRoot 'autounattend.template.xml') -UserName $UserName -Language $language `
             -Region $(if ($Region) { $Region } else { $language }) -Keyboard $(if ($Keyboard) { $Keyboard } else { $language }) -TimeZone $(if ($TimeZone) { $TimeZone } else { (Get-TimeZone).Id })
-        Add-LaunchrToMedia -Media $media -AppFolder $AppFolder -Unattend $unattend -DriverFolder $DriverFolder
+        Add-LaunchrToMedia -Media $media -AppFolder $AppFolder -Unattend $unattend -DriverFolder $DriverFolder -PackFolder $PackFolder
 
         Write-Host 'Writing the new ISO. This takes a few minutes'
         try {

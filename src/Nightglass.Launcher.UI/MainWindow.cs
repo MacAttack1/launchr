@@ -57,6 +57,7 @@ public sealed class MainWindow : Window
         _look.Tick += (_, _) => { if (IsActive && _state.Mode == OperatingMode.Gaming && _state.Running is null && _host.Top is Frame or GameScreen) _ = _state.RefreshQuietlyAsync(); };
         Opened += (_, _) => _look.Start();
         Sounds.On = services.Settings.Sounds;
+        _state.TakePacks();
         Sounds.Use(_state.Packs.FolderOf(Sky.Current.Theme)); Sky.Changed += () => Sounds.Use(_state.Packs.FolderOf(Sky.Current.Theme));
         Opened += (_, _) => Sounds.Play(Core.Music.Cue.Start);
         // Music follows what is in front. A short wait, because one window goes before the next one comes.
