@@ -33,7 +33,7 @@ public sealed class QuickMenuWindow : Window
         _host.EmptyBack += CloseMenu;
         Content = new Border { Background = Ui.Brush("Panel"), BorderBrush = Ui.Brush("Edge"), BorderThickness = new(1.5, 0, 0, 0), Child = _host };
         KeyDown += (_, e) => { if (_host.Top is TextDialog t && t.OnPhysicalKey(e.Key, e.KeySymbol)) e.Handled = true; else if (ScreenHost.FromKey(e.Key) is { } n) { _host.Navigate(n); e.Handled = true; } };
-        Deactivated += (_, _) => { if (IsVisible && !_busy) HideOnly(); };
+        Deactivated += (_, _) => { if (IsVisible && !_busy && !state.S.Windows.OneAtATime) HideOnly(); };
     }
     bool _busy;
     public ScreenHost Host => _host;

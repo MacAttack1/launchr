@@ -26,6 +26,7 @@ public sealed class GameWindows : IDisposable
     readonly Lock _gate = new();
     readonly Dictionary<nuint, long> _order = [];
     readonly HashSet<nuint> _ours = [];
+    readonly Dictionary<nuint, uint> _focus = [];
     readonly Dictionary<(int Pid, string Root), bool> _belongs = [];
     HashSet<nuint> _before = [];
     Front _front;
@@ -60,9 +61,19 @@ public sealed class GameWindows : IDisposable
         if (!_scope) { if (keys is null) _x.LetThrough(w); return; }
         _x.Set(w, "STEAM_GAME", Launcher);
         _x.Set(w, keys is null ? "GAMESCOPE_EXTERNAL_OVERLAY" : "STEAM_OVERLAY", 1);
-        _x.Set(w, "_NET_WM_WINDOW_OPACITY", Solid);
-        if (keys is null) _x.LetThrough(w); else _x.Set(w, "STEAM_INPUT_FOCUS", keys == true ? 1u : 2u);
+        if (keys is null) { _x.Set(w, "_NET_WM_WINDOW_OPACITY", Solid); _x.LetThrough(w); return; }
+        lock (_gate) _focus[w] = keys == true ? 1u : 2u;
+        ShowOverlay(window, false);
     }
+    /// <summary>gamescope keeps drawing a window over the game after it was hidden, and keeps sending it the keys, until these two say otherwise.</summary>
+    public void ShowOverlay(nint window, bool shown)
+    {
+        var w = (nuint)window;
+        uint focus; lock (_gate) if (!_focus.TryGetValue(w, out focus)) return;
+        _x.Set(w, "_NET_WM_WINDOW_OPACITY", shown ? Solid : 0);
+        _x.Set(w, "STEAM_INPUT_FOCUS", shown ? focus : 0);
+    }
+    public bool OneAtATime => _scope;
 
     // ---- Looking
 

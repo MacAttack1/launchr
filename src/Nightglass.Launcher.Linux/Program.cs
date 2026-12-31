@@ -65,6 +65,8 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         windows.UseMain(window.TryGetPlatformHandle()!.Handle);
         windows.UseOverlay(window.Quick.TryGetPlatformHandle()!.Handle, keys: true);
         windows.UseOverlay(window.Keyboard.TryGetPlatformHandle()!.Handle, keys: false);
+        foreach (var over in new Window[] { window.Quick, window.Keyboard })
+            over.PropertyChanged += (_, e) => { if (e.Property == Avalonia.Visual.IsVisibleProperty && over.TryGetPlatformHandle() is { } h) windows.ShowOverlay(h.Handle, over.IsVisible); };
         window.Opened += async (_, _) =>
         {
             await Task.Delay(300); // the first picture
@@ -208,4 +210,5 @@ sealed class WindowPlatform(GameWindows windows) : IWindowPlatform
     public void Raise(nint window) => windows.Raise(window);
     public int ForegroundProcess => windows.ForegroundProcess;
     public void ShowGame() => windows.ShowGame();
+    public bool OneAtATime => windows.OneAtATime;
 }

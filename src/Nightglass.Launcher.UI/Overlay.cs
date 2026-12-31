@@ -143,6 +143,7 @@ public sealed class PerformanceWindow : Window
 {
     readonly LauncherState _state;
     readonly HudView _view = new();
+    readonly Grid? _cells;
     readonly FrameStats _frames = new();
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     PerformanceSample? _sample;
@@ -162,8 +163,13 @@ public sealed class PerformanceWindow : Window
         SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; Topmost = true; CanResize = false; ShowActivated = false; Focusable = false;
         SizeToContent = SizeToContent.WidthAndHeight;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent]; Background = Brushes.Transparent;
-        Content = _view;
-        if (Machine.Linux) { SizeToContent = SizeToContent.Manual; WindowState = WindowState.FullScreen; } // see the quick menu
+        if (Machine.Linux) // see the quick menu
+        {
+            SizeToContent = SizeToContent.Manual; WindowState = WindowState.FullScreen;
+            Grid.SetColumn(_view, 1); Grid.SetRow(_view, 1); // in a cell that is as large as what is in it
+            Content = _cells = new Grid { Children = { _view } };
+        }
+        else Content = _view;
         _timer.Tick += (_, _) => Tick();
         SizeChanged += (_, _) => Place();
         if (state.S.Frames is { } feed) { feed.Arrived += OnFrames; feed.Sensed += OnSensors; feed.Watch(0); }
@@ -229,8 +235,9 @@ public sealed class PerformanceWindow : Window
         if (Machine.Linux)
         {
             _view.Margin = new(screen.Bounds.Height * .012 / screen.Scaling);
-            _view.HorizontalAlignment = _place switch { HudPlace.TopLeft or HudPlace.MiddleLeft or HudPlace.BottomLeft => HorizontalAlignment.Left, HudPlace.TopCenter or HudPlace.BottomCenter => HorizontalAlignment.Center, _ => HorizontalAlignment.Right };
-            _view.VerticalAlignment = _place switch { HudPlace.TopLeft or HudPlace.TopCenter or HudPlace.TopRight => VerticalAlignment.Top, HudPlace.MiddleLeft or HudPlace.MiddleRight => VerticalAlignment.Center, _ => VerticalAlignment.Bottom };
+            var (left, right) = _place switch { HudPlace.TopLeft or HudPlace.MiddleLeft or HudPlace.BottomLeft => (0, 1), HudPlace.TopCenter or HudPlace.BottomCenter => (1, 1), _ => (1, 0) };
+            var (above, below) = _place switch { HudPlace.TopLeft or HudPlace.TopCenter or HudPlace.TopRight => (0, 1), HudPlace.MiddleLeft or HudPlace.MiddleRight => (1, 1), _ => (1, 0) };
+            _cells!.ColumnDefinitions = new($"{left}*,Auto,{right}*"); _cells.RowDefinitions = new($"{above}*,Auto,{below}*");
             return;
         }
         var (area, gap) = (screen.Bounds, (int)(screen.Bounds.Height * .012));

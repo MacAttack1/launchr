@@ -28,6 +28,8 @@ public interface IWindowPlatform
     int ForegroundProcess { get; }
     /// <summary>Goes back to the game that runs behind the launcher. Windows has its own ways for that.</summary>
     void ShowGame() { }
+    /// <summary>The window system shows one program at a time, decides about keys by itself and draws the pointer, as gamescope does.</summary>
+    bool OneAtATime => false;
 }
 
 /// <summary>Another program's windows while they are shown inside the launcher: where they go, and input into them.</summary>

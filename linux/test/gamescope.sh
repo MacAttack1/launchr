@@ -32,7 +32,7 @@ pad() { echo "$1" > /tmp/pad; sleep "$2"; }
 for i in {1..40}; do pgrep -f Nightglass.Launcher.Linux > /dev/null && break; sleep 1; done
 sleep 14; shot 1-home
 pad a 12; shot 2-game; ps axo pid,args | grep kiln
-pad guide+a 4; shot 3-quick-menu-over-game
+pad guide+a 4; xwininfo -root -tree > /out/tree.txt; shot 3-quick-menu-over-game
 pad b 4; shot 4-game-again
 xprop -root > /out/xprop.txt 2>&1
 pkill -x kiln; sleep 6; shot 5-home-again
