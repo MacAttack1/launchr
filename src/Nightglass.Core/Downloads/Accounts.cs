@@ -179,7 +179,8 @@ public sealed class EpicAccount(IStoreHost host, ToolRunner tools, IPrograms pro
     public async Task BeforePlayAsync(StoreGame game, CancellationToken stop)
     {
         if (!SignedIn || ReadInstalled(host).FirstOrDefault(g => g.Id == game.GameId) is not { } here) return;
-        if (here is { Theirs: false, Extra: { } extra } && StoreHelpers.Inside(here.Folder, extra.Path) is { } exe && File.Exists(exe))
+        if (Machine.Linux) UseProton(game.GameId);
+        if (!Machine.Linux && here is { Theirs: false, Extra: { } extra } && StoreHelpers.Inside(here.Folder, extra.Path) is { } exe && File.Exists(exe))
             await FirstTime.RunAsync(Home, "epic-" + game.GameId, exe, extra.Arguments, programs);
         if (AccountFiles.ReadOwned(host, StoreId).FirstOrDefault(g => g.Id == game.GameId) is not { CloudSaves: true }) return;
         if (here.Saves is null)
@@ -190,6 +191,17 @@ public sealed class EpicAccount(IStoreHost host, ToolRunner tools, IPrograms pro
         if (here.Saves is null) return;
         SaveCopies.Keep(here.Saves, Path.Combine(Home, "save-copies", SteamDownloads.SafeName(game.GameId)), host.Log);
         await Run(["-y", "sync-saves", game.GameId, "--accept-path", "--skip-upload"], stop: stop);
+    }
+    /// <summary>
+    /// Legendary starts a Windows game on Linux through the program named here, and looks for its saves in the folder that
+    /// stands for its drive C. Other lines of the file stay.
+    /// </summary>
+    void UseProton(string id)
+    {
+        var file = Path.Combine(Home, "config.ini");
+        var prefix = Proton.Prefix(host, "epic-" + id);
+        Directory.CreateDirectory(Home);
+        File.WriteAllText(file, IniFile.Set(File.Exists(file) ? File.ReadAllText(file) : "", id, [("no_wine", "true"), ("wine_prefix", prefix), ("wrapper", $"{Proton.Program} {StoreHelpers.Quote(prefix)}")]));
     }
     public async Task AfterPlayAsync(StoreGame game)
     {
@@ -289,7 +301,8 @@ public sealed class GogAccount(IStoreHost host, ToolRunner tools, IPrograms prog
         if (main.ValueKind == JsonValueKind.Undefined) main = files.FirstOrDefault();
         if (main.ValueKind == JsonValueKind.Undefined || StoreHelpers.Inside(folder, S(main, "path")) is not { } exe || !File.Exists(exe)) return null;
         var at = S(main, "workingDir") is { Length: > 0 } sub ? StoreHelpers.Inside(folder, sub) : null;
-        return new LaunchSpec(LaunchKind.Executable, exe, S(main, "arguments") ?? "", at ?? folder, folder);
+        var arguments = S(main, "arguments") ?? "";
+        return Machine.Linux ? new LaunchSpec(LaunchKind.Executable, Proton.Program, $"{StoreHelpers.Quote(Proton.Prefix(host, "gog-" + id))} {StoreHelpers.Quote(exe)} {arguments}".TrimEnd(), at ?? folder, folder) : new LaunchSpec(LaunchKind.Executable, exe, arguments, at ?? folder, folder);
     });
 
     public async Task RunAsync(DownloadItem item, Action<DownloadProgress> report, CancellationToken stop)
@@ -331,7 +344,7 @@ public sealed class GogAccount(IStoreHost host, ToolRunner tools, IPrograms prog
     /// <summary>Runtimes that a game needs, such as Visual C++. Each is installed once.</summary>
     public async Task BeforePlayAsync(StoreGame game, CancellationToken stop)
     {
-        if (ReadInstalled(host).FirstOrDefault(g => g.Id == game.GameId) is not { Extras.Count: > 0 } here) return;
+        if (Machine.Linux || ReadInstalled(host).FirstOrDefault(g => g.Id == game.GameId) is not { Extras.Count: > 0 } here) return; // Proton brings such runtimes
         var wanted = here.Extras.Where(e => !FirstTime.Done(Home, "gog-" + e)).ToList();
         if (wanted.Count == 0) return;
         var folder = Path.Combine(Home, "runtimes");
@@ -346,6 +359,32 @@ public sealed class GogAccount(IStoreHost host, ToolRunner tools, IPrograms prog
         }
     }
     public Task AfterPlayAsync(StoreGame game) => Task.CompletedTask;
+}
+
+/// <summary>Runs Windows games on Linux, for stores other than Steam.</summary>
+static class Proton
+{
+    /// <summary>Part of LAUNCHR's Linux system. It gets a folder for the game's drive C, the game's program and its arguments.</summary>
+    public const string Program = "/usr/libexec/launchr-proton";
+    public static string Prefix(IStoreHost host, string game) => Path.Combine(host.LocalAppData, "Nightglass", "prefixes", SteamDownloads.SafeName(game));
+}
+
+/// <summary>Changes values in one section of a settings file with [sections] and leaves everything else alone.</summary>
+static class IniFile
+{
+    public static string Set(string text, string section, IReadOnlyList<(string Name, string Value)> values)
+    {
+        var lines = text.ReplaceLineEndings("\n").Split('\n').ToList();
+        var at = lines.FindIndex(l => l.Trim() == $"[{section}]");
+        if (at < 0) { while (lines.Count > 0 && lines[^1].Trim().Length == 0) lines.RemoveAt(lines.Count - 1); at = lines.Count; lines.Add($"[{section}]"); }
+        foreach (var (name, value) in values)
+        {
+            var end = lines.FindIndex(at + 1, l => l.TrimStart().StartsWith('[')); if (end < 0) end = lines.Count;
+            var line = lines.FindIndex(at + 1, end - at - 1, l => l.Split('=')[0].Trim() == name);
+            if (line >= 0) lines[line] = $"{name} = {value}"; else lines.Insert(at + 1, $"{name} = {value}");
+        }
+        return string.Join('\n', lines).TrimEnd('\n') + "\n";
+    }
 }
 
 /// <summary>Installers that run once before a game's first start. Windows asks for permission.</summary>

@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Nightglass.Contracts;
+using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Windows;
 using Nightglass.Launcher.UI.Controls;
 namespace Nightglass.Launcher.UI.Screens;
@@ -135,6 +136,7 @@ public sealed class StoreKeyboard : Window
         SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; Topmost = true; CanResize = false; ShowActivated = false; Focusable = false;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Opened += (_, _) => { if (TryGetPlatformHandle()?.Handle is { } h) state.S.StoreWindows.NeverActivate(h); };
+        if (Machine.Linux) { TransparencyLevelHint = [WindowTransparencyLevel.Transparent]; Background = Brushes.Transparent; }
         StayInactive(this, () => true); // the window style alone is not enough for clicks
     }
 
@@ -154,9 +156,20 @@ public sealed class StoreKeyboard : Window
         Content = new Border { Background = Ui.Brush("Panel"), Child = new LayoutTransformControl { LayoutTransform = new ScaleTransform(scale / over.RenderScaling, scale / over.RenderScaling), Child = _rows.Parent is null ? _rows : null, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         Position = new(area.X, area.Bottom - height);
         (Width, Height) = (area.Width / over.RenderScaling, height / over.RenderScaling);
+        if (Machine.Linux)
+        {
+            // The whole screen again, see the quick menu. A touch above the keys puts them away.
+            var keys = (Border)Content; keys.Height = Height; keys.VerticalAlignment = VerticalAlignment.Bottom;
+            var above = new Border { Background = Brushes.Transparent }; above.PointerPressed += (_, _) => Shut();
+            Content = new Panel { Children = { above, keys } };
+            Position = area.Position; Height = area.Height / over.RenderScaling;
+            KeysTop = area.Bottom - height;
+        }
         Show();
     }
     public void Shut() { Hide(); if (_rows.Parent is LayoutTransformControl t) t.Child = null; }
+    /// <summary>Where the keys begin when the window is larger than they are.</summary>
+    public int? KeysTop { get; private set; }
 
     void Build()
     {

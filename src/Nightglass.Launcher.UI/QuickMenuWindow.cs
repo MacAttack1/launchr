@@ -50,6 +50,12 @@ public sealed class QuickMenuWindow : Window
             var width = Math.Min(area.Width, (int)(area.Height / 800.0 * 480 * _state.S.Settings.InterfaceScale));
             Position = new(area.Right - width, area.Y);
             (Width, Height) = (width / screen.Scaling, area.Height / screen.Scaling);
+            if (Machine.Linux)
+            {
+                // Steam Deck's window system stretches a window over a game to the whole screen, so this one is as large and mostly clear.
+                Position = area.Position; Width = area.Width / screen.Scaling;
+                var panel = (Border)Content!; panel.Width = width / screen.Scaling; panel.HorizontalAlignment = HorizontalAlignment.Right;
+            }
         }
         Show();
         _host.Push(new QuickScreen(_state, this));
@@ -74,7 +80,7 @@ public sealed class QuickMenuWindow : Window
             if (st.Running is { } g)
             {
                 var name = Ui.Text(g.Title, "group"); name.Margin = new(20, 8, 20, 4);
-                rows.Children.Add(Group(name, Ui.Button(Ui.IconText("play", T("Return to game")), w.CloseMenu),
+                rows.Children.Add(Group(name, Ui.Button(Ui.IconText("play", T("Return to game")), () => { w.CloseMenu(); st.S.Windows.ShowGame(); }),
                     Ui.Button(Ui.IconText("x", T("Close game")), () => Host.Push(new ConfirmDialog(T("Close {0}?", g.Title), T("Save your progress in the game first."), (T("Close"), () => { w.CloseMenu(); st.Send(new StopGameRequest(false)); }, false), (T("Force it to close"), () => { w.CloseMenu(); st.Send(new StopGameRequest(true)); }, true), (T("Cancel"), null, false))))));
             }
             rows.Children.Add(Group(ControlRows.Volume(st), ControlRows.Brightness(st)));

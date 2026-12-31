@@ -55,7 +55,7 @@ public sealed class OverlayScreen : Screen
             Pick("star", T("Set of items"), Overlay.PresetOf(S) ?? 0, [.. Overlay.Presets.Select(l => (Overlay.NameOf(l), l))]);
         }
         _driver = new ValueRow(T("Processor temperature"), "", icon: "gauge"); _driver.Click += (_, _) => { _last = SpatialFocus.Targets(_rows).ToList().IndexOf(_driver!); Driver(); };
-        _rows.Children.Add(_driver);
+        if (Core.Infrastructure.Machine.Linux) _driver = null; else _rows.Children.Add(_driver);
         if (!Overlay.UsesFile(S))
         {
             var title = Ui.Text(T("What it shows"), "group"); title.Margin = new(20, 18, 0, 6);
@@ -87,10 +87,10 @@ public sealed class OverlayScreen : Screen
     void Show()
     {
         var on = S.ShowPerformanceOverlay;
-        _status.Text = !on ? T("Shows how a game runs, over the game. Games in exclusive full screen cover it.") : _state.S.Frames?.State switch
+        _status.Text = !on ? Core.Infrastructure.Machine.Linux ? T("Shows how a game runs, over the game.") : T("Shows how a game runs, over the game. Games in exclusive full screen cover it.") : _state.S.Frames?.State switch
         {
-            FeedState.Ready => T("Everything works. Games in exclusive full screen cover the overlay, so choose borderless there."),
-            FeedState.NoCounter => T("The frame counter did not start. The watchdog log says why."),
+            FeedState.Ready => Core.Infrastructure.Machine.Linux ? T("Everything works.") : T("Everything works. Games in exclusive full screen cover the overlay, so choose borderless there."),
+            FeedState.NoCounter => Core.Infrastructure.Machine.Linux ? T("This device's graphics do not report a frame rate, so that part stays empty.") : T("The frame counter did not start. The watchdog log says why."),
             FeedState.NoService => T("LAUNCHR's service does not answer, so there is no frame rate of games. Restart the device."),
             _ => T("Connecting to the frame counter")
         };

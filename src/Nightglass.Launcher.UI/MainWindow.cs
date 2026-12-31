@@ -163,7 +163,7 @@ public sealed class MainWindow : Window
         _host.Push(new StoreScreen(_state, store, launch, visit));
     }
     public void ToggleKeyboard() { if (_keys.IsVisible) _keys.Shut(); else _keys.Open(this); }
-    void KeyboardMoved() { if (_host.Top is StoreScreen s) s.KeyboardTop = _keys.IsVisible ? _keys.Position.Y : int.MaxValue; }
+    void KeyboardMoved() { if (_host.Top is StoreScreen s) s.KeyboardTop = _keys.IsVisible ? _keys.KeysTop ?? _keys.Position.Y : int.MaxValue; }
 
     // A store may ask something before a game starts: an update, a cloud save conflict, a licence. Those windows are
     // brought forward until the game itself runs.
@@ -202,11 +202,20 @@ public sealed class MainWindow : Window
     public void PointerUp(string button) { if (_pressed.Remove(button)) _state.S.StoreWindows.Button(button == "pad:a", false); }
     public void PointerTick(bool pointing, (double X, double Y) left, (double X, double Y) right, double seconds)
     {
+        if (Machine.Linux) { Move(pointing, left, right, seconds); return; } // the pointer itself is seen there
         if (!pointing) { if (_ring.IsVisible) _ring.Hide(); return; }
         var (x, y, wheel) = _stick.Move(left.X, left.Y, right.Y, seconds, Screens.Primary?.Bounds.Height ?? 1080);
         if (x != 0 || y != 0) _state.S.StoreWindows.MovePointer(x, y);
         if (wheel != 0) _state.S.StoreWindows.Wheel(wheel);
         if (x != 0 || y != 0 || _ring.IsVisible) _ring.Follow(_state.S.StoreWindows.Pointer);
+    }
+
+    void Move(bool pointing, (double X, double Y) left, (double X, double Y) right, double seconds)
+    {
+        if (!pointing) return;
+        var (x, y, wheel) = _stick.Move(left.X, left.Y, right.Y, seconds, Screens.Primary?.Bounds.Height ?? 800);
+        if (x != 0 || y != 0) _state.S.StoreWindows.MovePointer(x, y);
+        if (wheel != 0) _state.S.StoreWindows.Wheel(wheel);
     }
 
     void BringForward() { Show(); WindowState = WindowState.FullScreen; if (TryGetPlatformHandle()?.Handle is { } h) _state.S.Windows.Activate(h); }

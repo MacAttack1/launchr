@@ -158,7 +158,7 @@ public sealed class SettingsScreen : Screen
     Control?[] System() =>
     [
         Ui.Button(Ui.IconText("gamepad-2", T("Buttons")), () => Host.Push(new ButtonsScreen(_state))),
-        Ui.Button(Ui.IconText("rocket", T("Programs that start in Gaming Mode")), () => Host.Push(new StartupScreen(_state))),
+        Machine.Linux ? null : Ui.Button(Ui.IconText("rocket", T("Programs that start in Gaming Mode")), () => Host.Push(new StartupScreen(_state))),
         Pick("refresh-cw", T("Updates"), () => UpdatesPanel.Short(_state), () => Host.Push(new UpdatesScreen(_state))),
         Ui.Button(Ui.IconText("info", T("System information")), () => Host.Push(new SystemInfoScreen(_state))),
         Ui.Button(Ui.IconText("rotate-ccw", T("Run setup again")), () => Host.Push(new SetupScreen(_state, 0))),
@@ -194,14 +194,14 @@ public sealed class UpdatesPanel : UserControl
         var auto = new ValueRow(T("Update automatically"), updates.Automatic ? T("On") : T("Off"), icon: "download");
         auto.Click += (_, _) =>
         {
-            try { updates.Automatic = !updates.Automatic; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { state.S.Log("Update switch: " + e.Message); state.Tell(T("Windows did not allow that change.")); }
+            try { updates.Automatic = !updates.Automatic; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { state.S.Log("Update switch: " + e.Message); state.Tell(Words.NotAllowed); }
             auto.Value = updates.Automatic ? T("On") : T("Off");
         };
         _restart = Ui.Button(Ui.IconText("rotate-ccw", T("Restart and update")), () => _state.Send(new PowerRequest(PowerAction.Restart)), "solid");
         _restart.HorizontalAlignment = HorizontalAlignment.Left;
         var check = Ui.Button(Ui.IconText("refresh-cw", T("Check now")), () =>
         {
-            try { updates.RequestCheck(); _asked = DateTimeOffset.Now; Show(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { state.S.Log("Update check: " + e.Message); state.Tell(T("Windows did not allow that change.")); }
+            try { updates.RequestCheck(); _asked = DateTimeOffset.Now; Show(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { state.S.Log("Update check: " + e.Message); state.Tell(Words.NotAllowed); }
         });
         var text = Ui.Glass(Ui.Stack(10, _headline, _detail, _notes, _restart), 20); text.Margin = new(0, 0, 0, 12); _headline.Margin = default;
         Content = Ui.Stack(4, text, check, auto);
@@ -249,8 +249,8 @@ public sealed class PowerDialog : Screen
             Item("moon", T("Sleep"), () => Ask(T("Sleep?"), PowerAction.Sleep, T("Sleep"))),
             Item("rotate-ccw", T("Restart"), () => Ask(T("Restart?"), PowerAction.Restart, T("Restart"))),
             Item("power", T("Shut down"), () => Ask(T("Shut down?"), PowerAction.ShutDown, T("Shut down"))),
-            Item("log-out", T("Sign out"), () => Ask(T("Sign out?"), PowerAction.SignOut, T("Sign out"))),
-            Item("wrench", T("Restart to Windows recovery"), () => Ask(T("Restart to recovery?"), PowerAction.RestartToRecovery, T("Restart"))));
+            Machine.Linux ? null : Item("log-out", T("Sign out"), () => Ask(T("Sign out?"), PowerAction.SignOut, T("Sign out"))),
+            Machine.Linux ? null : Item("wrench", T("Restart to Windows recovery"), () => Ask(T("Restart to recovery?"), PowerAction.RestartToRecovery, T("Restart"))));
         MinWidth = 420;
     }
 }
@@ -272,7 +272,7 @@ public sealed class SystemInfoScreen : Screen
             _live.Text = PerformanceText(state); _timer.Start();
             var d = await Task.Run(state.S.System.Describe);
             rows.Children.Clear();
-            foreach (var (k, v) in new[] { (T("Device"), d.Model), (T("Processor"), d.Processor), (T("Graphics"), d.Graphics), (T("Memory"), d.Memory), (T("Storage"), d.Storage), ("Windows", d.Windows), (Product.Name, Product.Version.ToString()) })
+            foreach (var (k, v) in new[] { (T("Device"), d.Model), (T("Processor"), d.Processor), (T("Graphics"), d.Graphics), (T("Memory"), d.Memory), (T("Storage"), d.Storage), (Machine.Linux ? T("System") : "Windows", d.Windows), (Product.Name, Product.Version.ToString()) })
             {
                 var g = new Grid { ColumnDefinitions = new("160,*") };
                 var value = Ui.Text(v); value.TextWrapping = Avalonia.Media.TextWrapping.Wrap; Grid.SetColumn(value, 1);

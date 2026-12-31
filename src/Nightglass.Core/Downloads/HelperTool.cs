@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using Nightglass.Contracts;
+using Nightglass.Core.Infrastructure;
 namespace Nightglass.Core.Downloads;
 
 /// <summary>Starting and watching other programs, which only the platform can do properly.</summary>
@@ -23,10 +24,18 @@ public interface IPrograms
 public sealed record HelperTool(string Name, string Version, string Address, string Sha256)
 {
     // The same files and hashes as in Windows' package manager (derrod.legendary and HeroicGamesLauncher.GOGDL).
-    public static readonly HelperTool Epic = new("legendary", "0.21.1", "https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_windows_x64.exe", "6be77857dc0a6dd33ea7442ce8b5291944ec6da53757f81ca95b57ce794baf5b");
-    public static readonly HelperTool Gog = new("gogdl", "1.4.1", "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.1/gogdl_windows_x86_64.exe", "ae91ff7fd5dab8d1231b374cfe6f4c8802cee26a20016f2f34b527df033f1861");
+    static readonly HelperTool WindowsEpic = new("legendary", "0.21.1", "https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_windows_x64.exe", "6be77857dc0a6dd33ea7442ce8b5291944ec6da53757f81ca95b57ce794baf5b");
+    static readonly HelperTool WindowsGog = new("gogdl", "1.4.1", "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.1/gogdl_windows_x86_64.exe", "ae91ff7fd5dab8d1231b374cfe6f4c8802cee26a20016f2f34b527df033f1861");
 
-    public string PathIn(string folder) => Path.Combine(folder, $"{Name}-{Version}.exe");
+    // From the same releases. Both are Python programs in one file.
+    static readonly HelperTool LinuxEpic = new("legendary", "0.21.1", "https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_linux_x64", "dbed33bbe96031e65858233e4badf0a1d401bb6cb0cc995d1237cf3a0c826a45");
+    static readonly HelperTool LinuxGog = new("gogdl", "1.4.1", "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.1/gogdl_linux_x86_64", "685d550ee0ccc509e368da375822a44226206ffe39c5ed1bb8967014aab3dd2c");
+    public static HelperTool Epic => Machine.Linux ? LinuxEpic : WindowsEpic;
+    public static HelperTool Gog => Machine.Linux ? LinuxGog : WindowsGog;
+
+    static string Ending => Machine.Linux ? "" : ".exe";
+    public string PathIn(string folder) => Path.Combine(folder, $"{Name}-{Version}{Ending}");
+    internal string Pattern => Name + "-*" + Ending;
 }
 
 /// <summary>Gets the tools and runs them without a window.</summary>
@@ -56,8 +65,9 @@ public sealed class ToolRunner(string folder, HttpClient http, Action<Process> t
                     await answer.Content.CopyToAsync(to, stop);
                 }
                 if (!Matches(part, tool.Sha256)) { File.Delete(part); throw new InvalidDataException($"{tool.Name} is not the expected file, so it was not used."); }
+                if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(part, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
                 File.Move(part, file, true);
-                foreach (var old in Directory.EnumerateFiles(folder, tool.Name + "-*.exe").Where(f => f != file)) try { File.Delete(old); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                foreach (var old in Directory.EnumerateFiles(folder, tool.Pattern).Where(f => f != file)) try { File.Delete(old); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
             _checked.Add(file);
             return file;

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using Nightglass.Contracts;
+using Nightglass.Core.Infrastructure;
 namespace Nightglass.Core.Stores;
 
 /// <summary>An app the signed-in account has a licence for, as the Steam client describes it.</summary>
@@ -107,7 +108,7 @@ public static class SteamAccount
         {
             var common = (root["appinfo"] ?? root)["common"];
             if (common?.Text("name") is not { Length: > 0 } name || !"game".Equals(common.Text("type"), StringComparison.OrdinalIgnoreCase)) return;
-            if (common.Text("oslist") is { Length: > 0 } systems && !systems.Contains("windows", StringComparison.OrdinalIgnoreCase)) return;
+            if (common.Text("oslist") is { Length: > 0 } systems && !systems.Contains("windows", StringComparison.OrdinalIgnoreCase) && !(Machine.Linux && systems.Contains("linux", StringComparison.OrdinalIgnoreCase))) return;
             var art = common["library_assets_full"];
             string? Picture(string kind) => (art?[kind]?["image"] ?? art?[kind]?["image2x"]) is { } i ? i.Text("english") ?? i.Children.Values.FirstOrDefault()?.Value : null;
             found.Add(new(id.ToString(), name, Picture("library_capsule"), Picture("library_hero"), (root["appinfo"] ?? root)["config"]?.Text("installdir")));

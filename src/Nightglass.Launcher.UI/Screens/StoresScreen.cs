@@ -55,7 +55,7 @@ public sealed class StoresPanel : UserControl
             var games = _state.S.Library.Games.Count(g => g.Sources.Any(s => s.StoreId == store.Id));
             var account = _state.S.Account(store.Id);
             var opens = present || store.Id == "xbox" || account is not null; // the Xbox app comes with Windows, and some stores need no program
-            var canInstall = StorePackages.Winget.ContainsKey(store.Id);
+            var canInstall = !Core.Infrastructure.Machine.Linux && StorePackages.Winget.ContainsKey(store.Id); // Linux brings Steam along
             if (present && account is null) _chosen.Remove(store.Id);
             var chosen = _chosen.Contains(store.Id);
             var text = chosen ? T("Will be installed") : account is { SignedIn: false } ? T("Sign in to download") : opens ? games > 0 ? games == 1 ? T("1 game") : T("{0} games", games) : account is not null ? T("Signed in") : T("Open to sign in") : canInstall ? T("Not installed") : T("Install it in Desktop Mode");

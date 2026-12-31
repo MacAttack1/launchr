@@ -114,7 +114,7 @@ public sealed class SetupScreen : Screen
         return list;
     }
 
-    Control Language() => Page(T("Choose your language"), T("This is the language of {0}. Windows and your games keep their own.", Product.Name),
+    Control Language() => Page(T("Choose your language"), Machine.Linux ? T("This is the language of {0}. Your games keep their own.", Product.Name) : T("This is the language of {0}. Windows and your games keep their own.", Product.Name),
         Choices(L.All.Select(l => (l.Code, (Control)Ui.Text(l.Name))), c => c == L.Current.Code, c =>
         {
             if (c == L.Current.Code) { Next(); return; }
@@ -187,10 +187,10 @@ public sealed class SetupScreen : Screen
     {
         PerformanceProfile? none = null;
         return Page(T("Battery or speed?"), T("Sets how hard the processor works. You can switch at any time in the quick menu."),
-            Choices(Enum.GetValues<PerformanceProfile>().Select(p => ((PerformanceProfile?)p, (Control)Ui.Text(p.Name()))).Prepend((none, Ui.Text(T("Windows default")))).Select(x => (new Choice(x.Item1), x.Item2)),
+            Choices(Enum.GetValues<PerformanceProfile>().Select(p => ((PerformanceProfile?)p, (Control)Ui.Text(p.Name()))).Prepend((none, Ui.Text(Words.Usual))).Select(x => (new Choice(x.Item1), x.Item2)),
                 c => c.Value == _state.S.System.ActiveProfile, c =>
                 {
-                    if (c.Value is { } p) { if (!_state.S.System.ApplyProfile(p)) _state.Tell(T("Windows did not accept every setting in this profile.")); } else _state.S.System.RestoreOriginalPower();
+                    if (c.Value is { } p) { if (!_state.S.System.ApplyProfile(p)) _state.Tell(Words.ProfileRefused); } else _state.S.System.RestoreOriginalPower();
                     _state.S.Settings.Profile = c.Value; _state.S.SaveSettings();
                 }));
     }

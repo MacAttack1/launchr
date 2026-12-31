@@ -613,3 +613,10 @@ Waiting for {0} to start…	Esperando a que se inicie {0}…	En attente du lance
 Still loading. Large games can take a minute.	Sigue cargando. Los juegos grandes pueden tardar un minuto.	Toujours en chargement. Les grands jeux peuvent prendre une minute.	Lädt noch. Große Spiele brauchen manchmal eine Minute.	Ainda carregando. Jogos grandes podem levar um minuto.
 Enjoy the show!	¡Que lo disfrutes!	Bon spectacle !	Viel Spaß!	Aproveite!
 OPEN	ABIERTO	OUVERT	GEÖFFNET	ABERTO
+This is the language of {0}. Your games keep their own.	Este es el idioma de {0}. Tus juegos conservan el suyo.	C'est la langue de {0}. Vos jeux gardent la leur.	Dies ist die Sprache von {0}. Deine Spiele behalten ihre eigene.	Este é o idioma do {0}. Os seus jogos mantêm o deles.
+The system did not allow that change.	El sistema no permitió ese cambio.	Le système n'a pas autorisé ce changement.	Das System hat diese Änderung nicht erlaubt.	O sistema não permitiu essa alteração.
+Device default	Valor del dispositivo	Par défaut de l'appareil	Gerätestandard	Padrão do dispositivo
+This device does not have that power profile.	Este dispositivo no tiene ese perfil de energía.	Cet appareil n'a pas ce profil d'énergie.	Dieses Gerät hat dieses Energieprofil nicht.	Este dispositivo não tem esse perfil de energia.
+Everything works.	Todo funciona.	Tout fonctionne.	Alles funktioniert.	Tudo funciona.
+Shows how a game runs, over the game.	Muestra cómo funciona un juego, encima de él.	Montre comment tourne un jeu, par-dessus le jeu.	Zeigt über dem Spiel, wie es läuft.	Mostra como um jogo está a correr, por cima dele.
+This device's graphics do not report a frame rate, so that part stays empty.	Los gráficos de este dispositivo no indican los fotogramas por segundo, así que esa parte queda vacía.	La carte graphique de cet appareil n'indique pas d'images par seconde, cette partie reste donc vide.	Die Grafik dieses Geräts meldet keine Bildrate, daher bleibt dieser Teil leer.	Os gráficos deste dispositivo não informam a taxa de quadros, por isso essa parte fica vazia.

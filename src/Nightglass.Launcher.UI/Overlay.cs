@@ -163,6 +163,7 @@ public sealed class PerformanceWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent]; Background = Brushes.Transparent;
         Content = _view;
+        if (Machine.Linux) { SizeToContent = SizeToContent.Manual; WindowState = WindowState.FullScreen; } // see the quick menu
         _timer.Tick += (_, _) => Tick();
         SizeChanged += (_, _) => Place();
         if (state.S.Frames is { } feed) { feed.Arrived += OnFrames; feed.Sensed += OnSensors; feed.Watch(0); }
@@ -225,6 +226,13 @@ public sealed class PerformanceWindow : Window
     void Place()
     {
         if (Screens.Primary is not { } screen) return;
+        if (Machine.Linux)
+        {
+            _view.Margin = new(screen.Bounds.Height * .012 / screen.Scaling);
+            _view.HorizontalAlignment = _place switch { HudPlace.TopLeft or HudPlace.MiddleLeft or HudPlace.BottomLeft => HorizontalAlignment.Left, HudPlace.TopCenter or HudPlace.BottomCenter => HorizontalAlignment.Center, _ => HorizontalAlignment.Right };
+            _view.VerticalAlignment = _place switch { HudPlace.TopLeft or HudPlace.TopCenter or HudPlace.TopRight => VerticalAlignment.Top, HudPlace.MiddleLeft or HudPlace.MiddleRight => VerticalAlignment.Center, _ => VerticalAlignment.Bottom };
+            return;
+        }
         var (area, gap) = (screen.Bounds, (int)(screen.Bounds.Height * .012));
         int w = (int)Math.Ceiling(Bounds.Width * screen.Scaling), h = (int)Math.Ceiling(Bounds.Height * screen.Scaling);
         var x = _place switch { HudPlace.TopLeft or HudPlace.MiddleLeft or HudPlace.BottomLeft => area.X + gap, HudPlace.TopCenter or HudPlace.BottomCenter => area.X + (area.Width - w) / 2, _ => area.Right - w - gap };

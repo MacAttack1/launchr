@@ -39,7 +39,7 @@ public static class ControlRows
         row.Click += async (_, _) =>
         {
             if (on is not { } now) return;
-            if (await st.S.System.SetRadioAsync(kind, !now)) on = !now; else st.Tell(T("Windows did not allow that change."));
+            if (await st.S.System.SetRadioAsync(kind, !now)) on = !now; else st.Tell(Words.NotAllowed);
             Show();
         };
         Load();
@@ -48,13 +48,13 @@ public static class ControlRows
 
     public static ValueRow Profile(LauncherState st, ScreenHost host)
     {
-        string Name() => st.S.System.ActiveProfile?.Name() ?? T("Windows default");
+        string Name() => st.S.System.ActiveProfile?.Name() ?? Words.Usual;
         var row = new ValueRow(T("Power profile"), Name(), icon: "gauge");
         row.Click += (_, _) => host.Push(new PickerDialog(T("Power profile"), Enum.GetValues<PerformanceProfile>().Select(p => (p.Name(), p == st.S.System.ActiveProfile, (Action)(() =>
         {
-            if (!st.S.System.ApplyProfile(p)) { st.Tell(T("Windows did not accept every setting in this profile.")); }
+            if (!st.S.System.ApplyProfile(p)) { st.Tell(Words.ProfileRefused); }
             st.S.Settings.Profile = p; st.S.SaveSettings(); row.Value = Name();
-        }))).Append((T("Windows default"), st.S.System.ActiveProfile is null, () => { st.S.System.RestoreOriginalPower(); st.S.Settings.Profile = null; st.S.SaveSettings(); row.Value = Name(); }))));
+        }))).Append((Words.Usual, st.S.System.ActiveProfile is null, () => { st.S.System.RestoreOriginalPower(); st.S.Settings.Profile = null; st.S.SaveSettings(); row.Value = Name(); }))));
         return row;
     }
 

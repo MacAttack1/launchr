@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Nightglass.Contracts;
+using Nightglass.Core.Infrastructure;
 using Nightglass.Core.Stores;
 namespace Nightglass.Core.Downloads;
 
@@ -23,7 +24,7 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
     static string Arriving(string manifest, string id) => Path.Combine(Path.GetDirectoryName(manifest)!, "downloading", id);
     string? Existing(string root, string id) => SteamStore.Libraries(host, root).Select(l => Path.Combine(l, "steamapps", $"appmanifest_{id}.acf")).FirstOrDefault(File.Exists);
 
-    void Launch(string root, string arguments) => programs.Start(StoreHelpers.Client(Path.Combine(root, "steam.exe"), arguments) ?? throw new DownloadException(DownloadProblem.NotStarted, "steam.exe is missing"));
+    void Launch(string root, string arguments) => programs.Start(StoreHelpers.Client(SteamStore.Program(root), arguments, root) ?? throw new DownloadException(DownloadProblem.NotStarted, SteamStore.Program(root) + " is missing"));
     void StartHidden(string root) => Launch(root, "-silent " + SteamStore.NormalWindow);
     async Task<bool> CloseAsync(string root)
     {
@@ -164,7 +165,7 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
     string Library(string root, string drive)
     {
         var all = SteamStore.Libraries(host, root).ToList();
-        return (drive.Length > 0 ? all.FirstOrDefault(l => string.Equals(Path.GetPathRoot(l), Path.GetPathRoot(drive), StringComparison.OrdinalIgnoreCase)) : null) ?? all[0];
+        return (drive.Length > 0 ? all.FirstOrDefault(l => string.Equals(Machine.DriveOf(l), Machine.DriveOf(drive), StringComparison.OrdinalIgnoreCase)) : null) ?? all[0];
     }
     static Vdf? Read(string manifest) { using var s = new StreamReader(new FileStream(manifest, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)); return Vdf.Parse(s.ReadToEnd())["AppState"]; }
     static void Write(string manifest, string text)

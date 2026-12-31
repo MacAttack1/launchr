@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Nightglass.Contracts;
+using Nightglass.Core.Infrastructure;
 namespace Nightglass.Core.Stores;
 
 public sealed class SteamStore : IStoreProvider
@@ -13,9 +14,12 @@ public sealed class SteamStore : IStoreProvider
         new[] { host.RegistryValue(@"HKCU\Software\Valve\Steam", "SteamPath"), host.RegistryValue(@"HKLM32\SOFTWARE\Valve\Steam", "InstallPath") }
             .FirstOrDefault(p => p is not null && Directory.Exists(p));
 
+    /// <summary>On Linux the system's own start script, which also puts Steam into the user's folder at the first start.</summary>
+    internal static string Program(string root) => Machine.Linux ? "/usr/bin/steam" : Path.Combine(root, "steam.exe");
+
     public bool IsPresent(IStoreHost host) => Root(host) is not null;
     public LaunchSpec? OpenClient(IStoreHost host) =>
-        Root(host) is { } root ? StoreHelpers.Client(Path.Combine(root, "steam.exe"), NormalWindow + " steam://open/games") : null;
+        Root(host) is { } root ? StoreHelpers.Client(Program(root), NormalWindow + " steam://open/games", root) : null;
     // Overrides "start in Big Picture" in Steam's own settings for this start only.
     internal const string NormalWindow = "-nobigpicture";
 
@@ -23,10 +27,10 @@ public sealed class SteamStore : IStoreProvider
     public (LaunchSpec Quit, LaunchSpec Restart)? WriteList(IStoreHost host)
     {
         if (Root(host) is not { } root || !SignedIn(host, root) || Owned(host, root).Count > 0) return null;
-        var exe = Path.Combine(root, "steam.exe");
+        var exe = Program(root);
         // Closing Steam would interrupt a download.
         if (FindInstalledGames(host).Any(g => g.State == InstallState.Downloading || g.DownloadProgress is not null)) return null;
-        return StoreHelpers.Client(exe, "-shutdown") is { } quit && StoreHelpers.Client(exe, "-silent " + NormalWindow) is { } start ? (quit, start) : null;
+        return StoreHelpers.Client(exe, "-shutdown", root) is { } quit && StoreHelpers.Client(exe, "-silent " + NormalWindow, root) is { } start ? (quit, start) : null;
     }
 
     internal static bool SignedIn(IStoreHost host, string root)
@@ -56,7 +60,7 @@ public sealed class SteamStore : IStoreProvider
         {
             if (Tools.Contains(app.Id)) continue;
             var known = usage.TryGetValue(app.Id, out var u);
-            yield return new(Id, app.Id, app.Name, new(LaunchKind.Executable, Path.Combine(root, "steam.exe"), $"{NormalWindow} steam://install/{app.Id}", root))
+            yield return new(Id, app.Id, app.Name, new(LaunchKind.Executable, Program(root), $"{NormalWindow} steam://install/{app.Id}", root))
             {
                 State = InstallState.NotInstalled,
                 CoverPath = Art(root, app.Id, "library_600x900.jpg"), CoverUrl = Address(app.Id, app.Cover, "library_600x900.jpg"),
@@ -112,7 +116,7 @@ public sealed class SteamStore : IStoreProvider
         var directory = Path.Combine(apps, "common", app.Text("installdir") ?? "");
         var known = usage.TryGetValue(id, out var u);
         return new(Id, id, name, // Without -silent Steam opens its own window when it was not running yet. Arguments after the number go to the game.
-            new(LaunchKind.Executable, Path.Combine(root, "steam.exe"), $"-silent {NormalWindow} -applaunch {id}", root, directory))
+            new(LaunchKind.Executable, Program(root), $"-silent {NormalWindow} -applaunch {id}", root, directory))
         {
             InstallDirectory = directory,
             State = !installed ? InstallState.Downloading : downloading || (flags & 2) != 0 ? InstallState.UpdateRequired : InstallState.Installed,

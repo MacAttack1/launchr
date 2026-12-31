@@ -26,6 +26,8 @@ public interface IWindowPlatform
     void Raise(nint window);
     /// <summary>The program whose window is in front, or 0.</summary>
     int ForegroundProcess { get; }
+    /// <summary>Goes back to the game that runs behind the launcher. Windows has its own ways for that.</summary>
+    void ShowGame() { }
 }
 
 /// <summary>Another program's windows while they are shown inside the launcher: where they go, and input into them.</summary>

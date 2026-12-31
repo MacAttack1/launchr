@@ -11,7 +11,19 @@ public sealed record Binding(SystemAction Action, string[] Buttons, PressKind Pr
 
 public sealed record BindingSet(List<Binding> Bindings, int HoldMilliseconds = 700)
 {
-    public static BindingSet Default() => new(
+    /// <summary>
+    /// Holding the guide button does nothing on Linux, because going to the desktop ends everything that runs there. The
+    /// button with the dots on a Steam Deck, and the second one on a Legion Go S, arrive as guide and A together.
+    /// </summary>
+    public static BindingSet Default()
+    {
+        var set = Windows();
+        if (!Infrastructure.Machine.Linux) return set;
+        set.Bindings.RemoveAll(b => b is { Action: SystemAction.ToggleMode, Press: PressKind.Hold });
+        set.Bindings.Insert(1, new(SystemAction.QuickMenu, ["pad:guide", "pad:a"]));
+        return set;
+    }
+    static BindingSet Windows() => new(
     [
         new(SystemAction.QuickMenu, ["pad:guide"]),
         new(SystemAction.ToggleMode, ["pad:guide"], PressKind.Hold),
