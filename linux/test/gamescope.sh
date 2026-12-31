@@ -28,10 +28,12 @@ env | grep -E 'DISPLAY|GAMESCOPE'
 /usr/lib/launchr/Nightglass.Session.Linux --software > /out/session.txt 2>&1 &
 # 3 is everything that is on the screen, with the windows over the game.
 shot() { rm -f /tmp/gamescope.png; xprop -root -f GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT 32c -set GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT 3; sleep 3; cp /tmp/gamescope.png "/out/gamescope-$1.png"
-    # What the launcher itself has drawn, to tell its faults from gamescope's.
-    for w in "LAUNCHR" "LAUNCHR quick menu"; do
-        id=$(xwininfo -root -tree | grep -F "\"$w\":" | grep -o "0x[0-9a-f]*" | head -n 1)
-        xwininfo -id "$id" | grep -q IsViewable && ffmpeg -nostdin -v error -y -f x11grab -window_id $((id)) -i "$DISPLAY" -frames:v 1 "/out/own-$1-${w// /-}.png"
+    # What each window has drawn itself. These are the ones to judge by: without a graphics card gamescope copies a window's
+    # picture buffer once and shows that old copy again when the buffer comes back (vulkan_create_texture_from_wlr_buffer
+    # behind s_BufferMemos), so its own pictures are right about places and order, not about the newest contents.
+    n=0; xwininfo -root -children | grep -oE "^ +0x[0-9a-f]+" | while read -r id; do
+        about=$(xwininfo -id "$id"); [[ $about == *IsViewable* && $about =~ Width:\ ([0-9]+) && ${BASH_REMATCH[1]} -gt 300 ]] || continue
+        ffmpeg -nostdin -v error -y -f x11grab -window_id $((id)) -i "$DISPLAY" -frames:v 1 "/out/own-$1-$((++n)).png"
     done; }
 pad() { echo "$1" > /tmp/pad; sleep "$2"; }
 for i in {1..40}; do pgrep -f Nightglass.Launcher.Linux > /dev/null && break; sleep 1; done
@@ -43,10 +45,12 @@ xprop -root > /out/xprop.txt 2>&1
 pkill -x kiln; sleep 6; shot 5-home-again
 pad guide+a 4; shot 6-quick-menu
 pad b 3; for i in 1 2 3 4; do pad rb 1; done; sleep 2; shot 7-stores
-pad down 1; pad a 14; shot 8-store-opened; pad down 1; pad a 12; shot 9-sign-in
+# The second store is Epic: its sign-in page is a program of its own.
+pad right 1; pad a 25; shot 8-sign-in; xwininfo -root -tree > /out/tree-sign-in.txt
+pad b 4; shot 9-back
 ps axo pid,args > /out/ps.txt
 I
 chmod 755 /tmp/inside; chmod 777 /out
-runuser -u player -- env HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR dbus-run-session -- timeout 220 gamescope --backend headless -W 1280 -H 800 --xwayland-count 1 --steam -- /tmp/inside > /out/gamescope.txt 2>&1
+runuser -u player -- env HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR dbus-run-session -- timeout 260 gamescope --backend headless -W 1280 -H 800 --xwayland-count 1 --steam -- /tmp/inside > /out/gamescope.txt 2>&1
 cp $HOME/.local/share/Nightglass/logs/*.log /tmp/steam.log /out/ || true
 ls -la /out
