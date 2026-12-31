@@ -620,3 +620,23 @@ This device does not have that power profile.	Este dispositivo no tiene ese perf
 Everything works.	Todo funciona.	Tout fonctionne.	Alles funktioniert.	Tudo funciona.
 Shows how a game runs, over the game.	Muestra cómo funciona un juego, encima de él.	Montre comment tourne un jeu, par-dessus le jeu.	Zeigt über dem Spiel, wie es läuft.	Mostra como um jogo está a correr, por cima dele.
 This device's graphics do not report a frame rate, so that part stays empty.	Los gráficos de este dispositivo no indican los fotogramas por segundo, así que esa parte queda vacía.	La carte graphique de cet appareil n'indique pas d'images par seconde, cette partie reste donc vide.	Die Grafik dieses Geräts meldet keine Bildrate, daher bleibt dieser Teil leer.	Os gráficos deste dispositivo não informam a taxa de quadros, por isso essa parte fica vazia.
+Install {0} on this device	Instala {0} en este dispositivo	Installer {0} sur cet appareil	{0} auf diesem Gerät installieren	Instale o {0} neste dispositivo
+It replaces what is on the disk that you choose. Nothing is changed until you confirm the disk.	Sustituye lo que hay en el disco que elijas. No cambia nada hasta que confirmes el disco.	Il remplace le contenu du disque choisi. Rien ne change avant la confirmation du disque.	Es ersetzt, was auf dem gewählten Datenträger ist. Bis du ihn bestätigst, wird nichts geändert.	Ele substitui o que está no disco escolhido. Nada muda até você confirmar o disco.
+Choose a disk	Elegir un disco	Choisir un disque	Datenträger wählen	Escolher um disco
+Turn off	Apagar	Éteindre	Ausschalten	Desligar
+Where should {0} go?	¿Dónde debe ir {0}?	Où installer {0} ?	Wohin soll {0}?	Onde instalar o {0}?
+Looking for disks	Buscando discos	Recherche de disques	Datenträger werden gesucht	Procurando discos
+Removable	Extraíble	Amovible	Wechseldatenträger	Removível
+too small, {0} GB are needed	demasiado pequeño, se necesitan {0} GB	trop petit, il faut {0} Go	zu klein, {0} GB sind nötig	pequeno demais, são necessários {0} GB
+{0} is on it now	Ahora contiene {0}	Contient {0} actuellement	{0} ist jetzt darauf	Contém {0} agora
+Look again	Buscar otra vez	Chercher à nouveau	Erneut suchen	Procurar de novo
+The disk that you choose will be erased.	El disco que elijas se borrará.	Le disque choisi sera effacé.	Der gewählte Datenträger wird gelöscht.	O disco escolhido será apagado.
+No disk was found.	No se encontró ningún disco.	Aucun disque trouvé.	Kein Datenträger gefunden.	Nenhum disco encontrado.
+Erase this disk?	¿Borrar este disco?	Effacer ce disque ?	Diesen Datenträger löschen?	Apagar este disco?
+Everything on it will be deleted for good: the system, games, saves and files. This cannot be undone. Copy what you want to keep first.	Todo lo que contiene se eliminará para siempre: el sistema, los juegos, las partidas y los archivos. No se puede deshacer. Copia antes lo que quieras conservar.	Tout son contenu sera supprimé définitivement : système, jeux, sauvegardes et fichiers. C'est irréversible. Copiez d'abord ce que vous voulez garder.	Alles darauf wird endgültig gelöscht: System, Spiele, Spielstände und Dateien. Das lässt sich nicht rückgängig machen. Kopiere vorher, was du behalten willst.	Tudo nele será excluído para sempre: o sistema, os jogos, os saves e os arquivos. Isso não pode ser desfeito. Copie antes o que quiser manter.
+Erase it and install {0}	Borrarlo e instalar {0}	L'effacer et installer {0}	Löschen und {0} installieren	Apagar e instalar o {0}
+Installing {0}	Instalando {0}	Installation de {0}	{0} wird installiert	Instalando o {0}
+This takes 5 to 20 minutes. Keep the device plugged in and leave the USB stick where it is.	Tarda entre 5 y 20 minutos. Mantén el dispositivo enchufado y no quites la memoria USB.	Cela prend de 5 à 20 minutes. Laissez l'appareil branché et la clé USB en place.	Das dauert 5 bis 20 Minuten. Lass das Gerät am Strom und den USB-Stick stecken.	Isso leva de 5 a 20 minutos. Mantenha o dispositivo na tomada e o pendrive conectado.
+{0} is installed	{0} está instalado	{0} est installé	{0} ist installiert	O {0} está instalado
+Restart the device and take the USB stick out when the screen goes dark.	Reinicia el dispositivo y retira la memoria USB cuando la pantalla se apague.	Redémarrez l'appareil et retirez la clé USB quand l'écran s'éteint.	Starte das Gerät neu und zieh den USB-Stick ab, wenn der Bildschirm dunkel wird.	Reinicie o dispositivo e remova o pendrive quando a tela apagar.
+The installation did not work	La instalación no funcionó	L'installation a échoué	Die Installation hat nicht geklappt	A instalação não funcionou
