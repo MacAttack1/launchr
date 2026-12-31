@@ -1,0 +1,10 @@
+[Unit]
+Description=Make the player
+After=local-fs.target systemd-sysusers.service
+Before=bazzite-autologin.service systemd-user-sessions.service display-manager.service bazzite-hardware-setup.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/launchr-user
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+# launchr-install /dev/disk: erases the disk and puts LAUNCHR on it. Only the installer screen calls this, after its warning.
+# Prints "progress 0.5" while it works. The last line says what went wrong.
+set -o pipefail
+disk=$1
+image=$(podman images --format '{{.Repository}}:{{.Tag}}' | grep launchr-os | head -n 1)
+[[ -b "$disk" && "$(lsblk -dno TYPE "$disk")" == disk ]] || { echo "$disk is not a disk"; exit 1; }
+[[ -n "$image" ]] || { echo "The system to install is missing on this stick"; exit 1; }
+[[ -d /sys/firmware/efi ]] || { echo "Start this stick in UEFI mode"; exit 1; }
+
+# A disk with an old swap or a mounted partition cannot be erased.
+for p in $(lsblk -lnpo NAME "$disk"); do swapoff "$p" 2>/dev/null; umount -q "$p" 2>/dev/null; done
+
+name=$(basename "$disk"); size=$(podman image inspect "$image" --format '{{.Size}}')
+written() { awk '{print $7 * 512}' "/sys/block/$name/stat"; }
+start=$(written)
+bootc install to-disk --source-imgref "containers-storage:$image" --target-imgref "$image" --skip-fetch-check \
+    --filesystem btrfs --wipe --karg quiet --karg rhgb "$disk" 2>&1 &
+job=$!
+while kill -0 $job 2>/dev/null; do
+    awk -v w=$(( $(written) - start )) -v s="$size" 'BEGIN { p = w / s * 0.97; if (p > 0.97) p = 0.97; printf "progress %.3f\n", p }'
+    sleep 1
+done
+wait $job || exit 1
+sync
+echo "progress 1"

@@ -1,0 +1,2 @@
+#!/usr/bin/bash
+exec systemctl --no-ask-password start --no-block launchr-session@game.service

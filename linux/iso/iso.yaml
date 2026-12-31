@@ -1,0 +1,10 @@
+label: "LAUNCHR"
+grub2:
+  timeout: 3
+  entries:
+    - name: "Start the LAUNCHR installer"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=LAUNCHR enforcing=0 rd.live.image"
+      initrd: "/images/pxeboot/initrd.img"
+    - name: "Start the LAUNCHR installer with simple graphics"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=LAUNCHR enforcing=0 rd.live.image nomodeset"
+      initrd: "/images/pxeboot/initrd.img"

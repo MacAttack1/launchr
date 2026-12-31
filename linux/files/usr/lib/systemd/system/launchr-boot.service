@@ -1,0 +1,9 @@
+[Unit]
+Description=Start into LAUNCHR
+After=bazzite-autologin.service
+Before=display-manager.service
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/launchr-switch boot
+[Install]
+WantedBy=graphical.target

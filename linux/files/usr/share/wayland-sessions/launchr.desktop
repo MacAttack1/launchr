@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=LAUNCHR
+Comment=Games on the whole screen
+Exec=/usr/bin/launchr-session
+Type=Application
+DesktopNames=gamescope

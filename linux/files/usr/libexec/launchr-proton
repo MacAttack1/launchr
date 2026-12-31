@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+# launchr-proton <folder of this game's Windows files> <program> [arguments...]
+# Starts a Windows game of Epic or GOG with Proton. umu downloads Proton at the first start.
+export WINEPREFIX="$1"; shift
+export GAMEID="${GAMEID:-umu-default}" STORE="${STORE:-none}"
+unset STEAM_MULTIPLE_XWAYLANDS XDG_CURRENT_DESKTOP
+mkdir -p "$WINEPREFIX"
+exec umu-run "$@"

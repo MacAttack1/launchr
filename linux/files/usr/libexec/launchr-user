@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+# The one user of a console: no name to choose and no password, until the owner sets one in Desktop Mode.
+set -eu
+if ! getent passwd 1000 >/dev/null; then
+    useradd --create-home --uid 1000 --groups wheel --comment Player --shell /bin/bash player
+    passwd --delete player
+fi
+mkdir -p /var/lib/launchr/requests /var/lib/launchr/updates /var/lib/launchr/packs
+chown 1000:1000 /var/lib/launchr/requests /var/lib/launchr/packs

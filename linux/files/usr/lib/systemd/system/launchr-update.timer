@@ -1,0 +1,7 @@
+[Unit]
+Description=Look for a newer LAUNCHR system every day
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1d
+[Install]
+WantedBy=timers.target

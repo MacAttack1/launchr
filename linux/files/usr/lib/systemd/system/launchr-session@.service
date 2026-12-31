@@ -1,0 +1,5 @@
+[Unit]
+Description=Show %i
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/launchr-switch %i

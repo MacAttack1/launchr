@@ -1,0 +1,10 @@
+#!/usr/bin/bash
+# launchr-switch game|desktop|boot: which session the device shows. "boot" only sets it, for the start of the device.
+set -eu
+session=launchr.desktop
+[[ "$1" == desktop ]] && session=plasma.desktop
+mkdir -p /etc/sddm.conf.d
+printf '[Autologin]\nSession=%s\n' "$session" > /etc/sddm.conf.d/zz-holo-autologin.conf
+# sddm ignores files with a time in the future, and the clock of a handheld can be wrong at the start.
+touch -d @0 /etc/sddm.conf.d/zz-holo-autologin.conf
+[[ "$1" == boot ]] || systemctl restart sddm.service

@@ -1,0 +1,27 @@
+# LAUNCHR as a Linux system for handhelds: Bazzite's image for the Steam Deck and others, with LAUNCHR in place of
+# Steam's own screen. Build from the root of the repository: podman build -f linux/Containerfile .
+ARG BASE=ghcr.io/ublue-os/bazzite-deck:stable
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS programs
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 AVALONIA_TELEMETRY_OPTOUT=1
+COPY Directory.Build.props /work/
+COPY src /work/src
+COPY docs /work/docs
+COPY deploy/launchr.ico /work/deploy/
+COPY *.md /work/
+RUN for p in Launcher Session SignIn Installer; do \
+        dotnet publish /work/src/Nightglass.$p.Linux -c Release -r linux-x64 --self-contained -o /out --nologo -v q || exit 1; \
+    done; rm -f /out/*.pdb
+
+FROM ${BASE}
+ARG VERSION=0
+COPY --from=programs /out /usr/lib/launchr
+COPY linux/files /
+COPY linux/setup.sh /tmp/setup.sh
+RUN bash /tmp/setup.sh && rm -f /tmp/setup.sh
+RUN bootc container lint || true
+LABEL org.opencontainers.image.title="LAUNCHR" \
+      org.opencontainers.image.description="A console for handhelds, made from Bazzite" \
+      org.opencontainers.image.source="https://github.com/MacAttack1/launchr" \
+      org.opencontainers.image.version="${VERSION}" \
+      containers.bootc="1"

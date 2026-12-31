@@ -1,0 +1,6 @@
+[Unit]
+Description=Look for a newer LAUNCHR system when the launcher asks
+[Path]
+PathExists=/var/lib/launchr/requests/check-now
+[Install]
+WantedBy=paths.target

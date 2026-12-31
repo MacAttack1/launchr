@@ -1,0 +1,9 @@
+# LAUNCHR in gamescope. Read by gamescope-session-plus.
+CLIENTCMD=/usr/lib/launchr/Nightglass.Session.Linux
+if [ -e /etc/launchr-live ]; then CLIENTCMD=/usr/lib/launchr/Nightglass.Installer.Linux; fi
+XWAYLAND_COUNT=1
+AVALONIA_TELEMETRY_OPTOUT=1
+# The numbers on the screen are LAUNCHR's own.
+mangoapp() { sleep infinity; }
+# After several failures in a row: the plain screen of launchr-session, until the next start of the device.
+short_session_recover() { touch "/tmp/launchr-plain"; }

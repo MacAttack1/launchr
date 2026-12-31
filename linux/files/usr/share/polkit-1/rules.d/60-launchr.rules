@@ -1,0 +1,6 @@
+// The person at the device may switch between LAUNCHR and the desktop and choose a power profile.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("verb") == "start" && subject.local &&
+        /^launchr-(session@(game|desktop)|power@[A-Za-z]+)\.service$/.test(action.lookup("unit")))
+        return polkit.Result.YES;
+});

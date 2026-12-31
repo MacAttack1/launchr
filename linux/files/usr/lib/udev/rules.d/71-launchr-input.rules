@@ -1,0 +1,2 @@
+# The session reads the menu button of controllers and the power and volume keys. Only for the person at the device.
+SUBSYSTEM=="input", KERNEL=="event*", TAG+="uaccess"

@@ -1,0 +1,29 @@
+#!/usr/bin/bash
+# Looks for a newer LAUNCHR system and puts it beside the running one; the next start of the device uses it. The one
+# before stays in the start menu. The launcher reads status.json and leaves "off" or "check-now" in the requests folder.
+base=/var/lib/launchr; now=$base/requests/check-now
+asked=; [[ -e $now ]] && asked=1
+rm -f "$now"
+[[ -e $base/requests/off && -z $asked ]] && exit 0
+
+status() { # state version message
+    jq -n --arg s "$1" --arg v "$2" --arg m "$3" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        '{State: $s, Version: (if $v == "" then null else $v end), Checked: $t, Message: (if $m == "" then null else $m end), Progress: 0}' \
+        > $base/updates/status.json.new && mv $base/updates/status.json.new $base/updates/status.json
+}
+version() { bootc status --json 2>/dev/null | jq -r ".status.$1.image.version // empty"; }
+
+failed() {
+    if grep -qiE 'unauthorized|denied|forbidden|authentication' <<<"$1"; then status Unavailable "$(version booted)" ""
+    else status Failed "$(version booted)" "$(tail -n 1 <<<"$1")"; fi
+    echo "$1"; exit 0
+}
+
+status Checking "" ""
+out=$(bootc upgrade --check 2>&1) || failed "$out"
+if ! grep -qi 'update available' <<<"$out" && [[ -z "$(version staged)" ]]; then status UpToDate "$(version booted)" ""; exit 0; fi
+if grep -qi 'update available' <<<"$out"; then
+    status Downloading "$(sed -n 's/^ *Version: *//p' <<<"$out" | head -n 1)" ""
+    out=$(bootc upgrade 2>&1) || failed "$out"
+fi
+status Ready "$(version staged)" ""

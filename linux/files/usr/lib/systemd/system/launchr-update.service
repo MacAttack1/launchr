@@ -1,0 +1,10 @@
+[Unit]
+Description=Look for a newer LAUNCHR system
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/run/ostree-booted
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/launchr-update
+Nice=10
+IOSchedulingClass=idle

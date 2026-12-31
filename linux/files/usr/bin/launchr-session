@@ -1,0 +1,20 @@
+#!/usr/bin/bash
+# What the sign-in service starts. With a graphics card: gamescope, as on SteamOS. Without one, or when gamescope
+# failed several times: KWin, drawing in software, so that there is always a screen to use.
+export AVALONIA_TELEMETRY_OPTOUT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+program=/usr/lib/launchr/Nightglass.Session.Linux
+[[ -e /etc/launchr-live ]] && program=/usr/lib/launchr/Nightglass.Installer.Linux
+
+card() {
+    grep -q '\bnomodeset\b' /proc/cmdline && return 1
+    local d
+    for d in /sys/class/drm/card*/device/driver; do
+        case "$(basename "$(readlink -f "$d")")" in amdgpu|radeon|i915|xe|nvidia|nouveau) return 0 ;; esac
+    done
+    return 1
+}
+
+if card && [[ ! -e "/tmp/launchr-plain" ]]; then exec gamescope-session-plus launchr; fi
+export XDG_CURRENT_DESKTOP=KDE
+dbus-update-activation-environment --systemd XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+exec kwin_wayland --xwayland --no-lockscreen --exit-with-session "$program --software"

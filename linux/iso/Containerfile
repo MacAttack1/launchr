@@ -1,0 +1,6 @@
+# The system on the USB stick: LAUNCHR's image with the installer screen, and the same image once more as what it installs.
+# Needs: podman build --cap-add sys_admin --security-opt label=disable
+ARG IMAGE=ghcr.io/macattack1/launchr-os:latest
+FROM ${IMAGE}
+ARG IMAGE
+RUN --mount=type=bind,source=.,target=/src IMAGE="${IMAGE}" bash /src/build.sh

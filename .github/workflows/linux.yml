@@ -1,0 +1,71 @@
+# The Linux system for handhelds: builds the image, tries LAUNCHR in gamescope, makes the ISO and installs it in a virtual
+# machine. The ISO is at the bottom of the run's page, under Artifacts.
+name: Linux ISO
+on:
+  push:
+    branches: [linux, "linux-*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency: { group: "linux-${{ github.ref }}", cancel-in-progress: true }
+env:
+  IMAGE: ghcr.io/macattack1/launchr-os
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make room
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with: { tool-cache: true }
+      - name: Put the images on a compressed disk
+        run: |
+          df -h
+          sudo apt-get update -q; sudo apt-get install -yq qemu-system-x86 ovmf btrfs-progs
+          sudo truncate -s 130G /mnt/room.img
+          sudo mkfs.btrfs -q -f -m single -d single /mnt/room.img
+          sudo podman system reset --force; sudo systemctl stop podman.service podman.socket || true
+          sudo mkdir -p /mnt/room /var/lib/containers/storage
+          sudo mount -o loop,compress-force=zstd:2,discard=async,noatime /mnt/room.img /mnt/room
+          sudo mkdir -p /mnt/room/{storage,tmp,vm,out}; sudo chmod 1777 /mnt/room/{tmp,vm,out}
+          sudo mount --bind /mnt/room/storage /var/lib/containers/storage
+          echo "VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props).$(date -u +%Y%m%d)" >> "$GITHUB_ENV"
+      - name: Build the system
+        run: sudo env TMPDIR=/mnt/room/tmp podman build --security-opt label=disable --build-arg VERSION="$VERSION" -t "$IMAGE:latest" -f linux/Containerfile .
+      - name: Try LAUNCHR in gamescope
+        continue-on-error: true
+        run: |
+          mkdir -p /mnt/room/out/gamescope
+          sudo podman run --rm --privileged -v /mnt/room/out/gamescope:/out -v "$PWD/linux/test:/test:ro" "$IMAGE:latest" bash /test/gamescope.sh
+      - name: Build the installer system
+        run: |
+          sudo env TMPDIR=/mnt/room/tmp podman build --cap-add sys_admin --security-opt label=disable \
+            -v /var/lib/containers/storage:/usr/lib/containers/storage:ro --build-arg IMAGE="$IMAGE:latest" -t localhost/live:latest linux/iso
+      - name: Make the ISO
+        uses: ublue-os/titanoboa@cb43b4bd9a015fa70dd12a92668fb8d928128416
+        with: { image-ref: "localhost/live:latest", iso-dest: "${{ github.workspace }}/LAUNCHR.iso" }
+      - name: Name and checksum
+        run: |
+          mkdir iso; mv LAUNCHR.iso "iso/LAUNCHR-$VERSION-handheld.iso"
+          cd iso; sha256sum *.iso | tee "LAUNCHR-$VERSION-handheld.iso.sha256"; ls -la; df -h
+      - name: Upload the ISO
+        uses: actions/upload-artifact@v7
+        with: { name: LAUNCHR-ISO, path: iso, compression-level: 0, if-no-files-found: error }
+      - name: Install and start it in a virtual machine
+        run: |
+          sudo podman rmi -f localhost/live:latest || true
+          sudo chmod 666 /dev/kvm
+          python3 linux/test/vm.py iso/*.iso /mnt/room/out/vm /mnt/room/vm
+      - name: Upload pictures and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: checks, path: /mnt/room/out }
+      # Off until the owner of the repository wants installed devices to update by themselves: set the variable
+      # PUBLISH_LINUX_UPDATES to yes, and make the package launchr-os public after the first run.
+      - name: Publish the system for updates
+        if: vars.PUBLISH_LINUX_UPDATES == 'yes'
+        run: |
+          echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo podman push --compression-format zstd "$IMAGE:latest"
