@@ -25,20 +25,23 @@ public sealed class ChangeLedger(string path, IRegistryStore registry)
     readonly List<AppliedChange> _applied = JsonStore.Load(path, () => new List<AppliedChange>());
     [JsonIgnore] public IReadOnlyList<AppliedChange> Applied => _applied;
 
-    public void Apply(RegistryChange change)
+    /// <param name="ours">The value may already be there from LAUNCHR's own answer file. Undoing then removes it.</param>
+    public void Apply(RegistryChange change, bool ours = false)
     {
         var index = _applied.FindIndex(a => Same(a, change.Key, change.Name));
         if (index >= 0) _applied[index] = _applied[index] with { After = change.Value, Reason = change.Reason }; // reinstall: keep the true original
-        else _applied.Add(new(change.Key, change.Name, registry.Read(change.Key, change.Name), change.Value, change.Reason));
+        else _applied.Add(new(change.Key, change.Name, registry.Read(change.Key, change.Name) is var before && ours && before == change.Value ? null : before, change.Value, change.Reason));
         JsonStore.Save(path, _applied);
         if (change.Value is { } v) registry.Write(change.Key, change.Name, v); else registry.Delete(change.Key, change.Name);
     }
 
     /// <summary>Undoes everything, newest first. A value someone else changed since is left alone and reported.</summary>
-    public IReadOnlyList<string> RevertAll()
+    public IReadOnlyList<string> RevertAll() => Revert(_applied);
+    public IReadOnlyList<string> Revert(IEnumerable<RegistryChange> changes) => Revert(_applied.Where(a => changes.Any(c => Same(a, c.Key, c.Name))));
+    IReadOnlyList<string> Revert(IEnumerable<AppliedChange> these)
     {
         var notes = new List<string>();
-        foreach (var a in _applied.AsEnumerable().Reverse().ToList())
+        foreach (var a in these.Reverse().ToList())
         {
             var now = registry.Read(a.Key, a.Name);
             if (now == a.After)

@@ -12,7 +12,8 @@ $ns = @{ u = 'urn:schemas-microsoft-com:unattend' }
 
 Check 'no placeholders are left' { (New-LaunchrUnattend @good) -notmatch '\{\{' }
 Check 'no windowsPE pass, so the disk is always chosen by hand' { -not (Select-Xml $xml -XPath "//u:settings[@pass='windowsPE']" -Namespace $ns) }
-Check 'only the first-start pass is used, which Windows reads from the Panther folder' { (@(Select-Xml $xml -XPath '//u:settings/@pass' -Namespace $ns).Node.Value -join ',') -eq 'oobeSystem' }
+Check 'only passes are used that Windows reads from the Panther folder' { (@(Select-Xml $xml -XPath '//u:settings/@pass' -Namespace $ns).Node.Value -join ',') -eq 'specialize,oobeSystem' }
+Check 'firmware updates wait, and only those' { $c = @(Select-Xml $xml -XPath '//u:RunSynchronousCommand/u:Path' -Namespace $ns).Node.InnerText; $c.Count -eq 3 -and $c[0] -match 'DenyDeviceClasses" /v 1 /t REG_SZ /d \{f2e7dd72-6468-4e36-b6f1-6488f42c1b52\} /f$' -and -not ($c | Where-Object { $_.Length -gt 259 }) }
 Check 'first sign-in runs the installer script' { (Select-Xml $xml -XPath '//u:FirstLogonCommands//u:CommandLine' -Namespace $ns).Node.InnerText -eq 'cmd /c C:\LaunchrSetup\install.cmd auto' }
 Check 'account and automatic sign-in match' { (Select-Xml $xml -XPath '//u:LocalAccount/u:Name' -Namespace $ns).Node.InnerText -eq (Select-Xml $xml -XPath '//u:AutoLogon/u:Username' -Namespace $ns).Node.InnerText }
 Check 'special characters are escaped' { $a = $good.Clone(); $a.UserName = "Tom & Jo"; ([xml](New-LaunchrUnattend @a)).OuterXml -match 'Tom &amp; Jo' }

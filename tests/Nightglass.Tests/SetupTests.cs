@@ -15,6 +15,17 @@ public class SetupTests
     }
     static InstallOptions Options(string? auto = null) => new(@"C:\Program Files\Nightglass", "S-1-5-21-1", auto, "PC");
 
+    [Fact] public void A_fresh_device_keeps_its_firmware_until_the_user_allows_updates()
+    {
+        using var d = new TempDir(); var r = new MemoryRegistry();
+        Assert.DoesNotContain(InstallPlan.Build(Options()), InstallPlan.Firmware.Contains); // an existing Windows keeps its own rule
+        foreach (var c in InstallPlan.Firmware) r.Write(c.Key, c.Name, c.Value!); // the answer file was there first
+        var l = new ChangeLedger(d.File("l.json"), r);
+        foreach (var c in InstallPlan.Build(Options() with { HoldFirmware = true })) l.Apply(c, ours: InstallPlan.Firmware.Contains(c));
+        var others = l.Applied.Count - InstallPlan.Firmware.Count;
+        Assert.Empty(l.Revert(InstallPlan.Firmware)); Assert.Equal(others, l.Applied.Count);
+        Assert.DoesNotContain(r.Data.Keys, k => k.Item1.Contains("DeviceInstall"));
+    }
     [Fact] public void Uninstall_restores_the_exact_starting_point_even_after_a_reinstall()
     {
         using var d = new TempDir(); var r = new MemoryRegistry();

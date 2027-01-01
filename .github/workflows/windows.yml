@@ -18,6 +18,19 @@ jobs:
         run: |
           deploy/publish.sh
           dotnet publish tests/Nightglass.Windows.Check -c Release -r win-x64 --self-contained true -o artifacts/check --nologo -v quiet
+      - name: Firmware updates wait
+        shell: pwsh
+        run: |
+          pwsh tests/Test-Deploy.ps1; if ($LASTEXITCODE) { exit 1 }
+          $rule = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceInstall\Restrictions'
+          function Rule { $r = Get-ItemProperty $rule -ErrorAction SilentlyContinue; "$($r.DenyDeviceClasses) $($r.DenyDeviceClassesRetroactive) $((Get-ItemProperty "$rule\DenyDeviceClasses" -ErrorAction SilentlyContinue).'1')".Trim() }
+          $want = '1 0 {f2e7dd72-6468-4e36-b6f1-6488f42c1b52}'
+          & artifacts\app\Nightglass.Setup.exe firmware-updates hold; if ((Rule) -ne $want) { "hold: $(Rule)"; exit 1 }
+          & artifacts\app\Nightglass.Setup.exe firmware-updates allow; if ((Rule) -ne '') { "allow: $(Rule)"; exit 1 }
+          # The commands of the answer file have to write the same.
+          foreach ($c in ([xml](Get-Content deploy/autounattend.template.xml -Raw)).GetElementsByTagName('Path')) { Set-Content one.cmd "@$($c.InnerText)"; cmd /c one.cmd; if ($LASTEXITCODE) { exit 1 } }
+          if ((Rule) -ne $want) { "answers: $(Rule)"; exit 1 }
+          Remove-Item $rule -Recurse
       - name: Sounds
         shell: pwsh
         run: |
