@@ -63,7 +63,8 @@ public sealed class ScreenHost : Decorator
         {
             screen.HorizontalAlignment = HorizontalAlignment.Center;
             screen.VerticalAlignment = VerticalAlignment.Center;
-            layer = new Border { Background = new SolidColorBrush(Color.Parse("#A6000006")), Child = new Border { Background = Ui.Brush("Panel"), BorderBrush = Ui.Brush("Edge"), BorderThickness = new(1.2), CornerRadius = Sky.Round(24), Padding = new(30), MaxHeight = 760, Child = screen, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            if (!_fitWidth) { screen.MinWidth = 0; screen.Width = double.NaN; screen.MaxWidth = 388; screen.HorizontalAlignment = HorizontalAlignment.Stretch; } // the panel is narrower than these were made for
+            layer = new Border { Background = new SolidColorBrush(Color.Parse("#A6000006")), Child = new Border { Background = Ui.Brush("Panel"), BorderBrush = Ui.Brush("Edge"), BorderThickness = new(1.2), CornerRadius = Sky.Round(24), Padding = new(30), MaxHeight = 760, MinWidth = _fitWidth ? 0 : 440, Child = screen, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         }
         else if (_fitWidth && screen is not (Frame or SetupScreen))
         {

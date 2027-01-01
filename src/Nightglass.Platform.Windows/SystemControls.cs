@@ -21,7 +21,8 @@ public sealed class SystemControls : ISystemControls
     readonly Counters _counters = new();
     (long Idle, long Total) _cpu;
     WiFiAdapter? _wifi;
-    bool? _hasBrightness;
+    long _noBrightness;
+    readonly object _light = new(); int? _wantedLight; bool _lighting;
 
     public SystemControls(AppPaths paths, Action<string> log) { (_paths, _log) = (paths, log); _plan = new(paths.PowerBackup, log); Sample(); }
 
@@ -54,23 +55,39 @@ public sealed class SystemControls : ISystemControls
     {
         get
         {
-            if (_hasBrightness == false) return null;
+            lock (_light) if (_wantedLight is { } soon) return soon;
+            if (_noBrightness != 0 && Environment.TickCount64 - _noBrightness < 60000) return null; // asking is slow, and the screen's driver can come late
             try
             {
                 using var search = new ManagementObjectSearcher(@"root\wmi", "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active = TRUE");
-                foreach (var o in search.Get()) using (o) { _hasBrightness = true; return (byte)o["CurrentBrightness"]; }
+                foreach (var o in search.Get()) using (o) { _noBrightness = 0; return (byte)o["CurrentBrightness"]; }
             }
             catch (Exception e) { _log($"Brightness: {e.Message}"); } // some drivers throw instead of returning nothing
-            _hasBrightness = false;
+            _noBrightness = Math.Max(1, Environment.TickCount64);
             return null;
         }
-        set => Try("Brightness", () =>
+        set
+        {
+            // The screen takes a moment for each step. While it does, only the newest wish is kept, so that the slider never lags.
+            lock (_light) { _wantedLight = Math.Clamp(value ?? 50, 0, 100); if (_lighting) return; _lighting = true; }
+            Task.Run(() =>
+            {
+                while (true)
+                {
+                    int next;
+                    lock (_light) next = _wantedLight!.Value;
+                    SetBrightness(next);
+                    lock (_light) if (_wantedLight == next) { _wantedLight = null; _lighting = false; return; }
+                }
+            });
+        }
+    }
+    void SetBrightness(int percent) => Try("Brightness", () =>
         {
             using var search = new ManagementObjectSearcher(@"root\wmi", "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active = TRUE");
-            foreach (ManagementObject o in search.Get()) using (o) o.InvokeMethod("WmiSetBrightness", [1u, (byte)Math.Clamp(value ?? 50, 0, 100)]);
+            foreach (ManagementObject o in search.Get()) using (o) o.InvokeMethod("WmiSetBrightness", [1u, (byte)percent]);
             return true;
         });
-    }
 
     // ---- Display ----
     static Native.DEVMODE NewMode() => new() { size = (ushort)Marshal.SizeOf<Native.DEVMODE>(), deviceName = "", formName = "" };
@@ -146,15 +163,20 @@ public sealed class SystemControls : ISystemControls
         };
     }
 
-    public async Task<IReadOnlyList<Nightglass.Core.Device.BluetoothDevice>> FindBluetoothAsync()
+    public Task<IReadOnlyList<Nightglass.Core.Device.BluetoothDevice>> FindBluetoothAsync() => BluetoothAsync(false);
+    public Task<IReadOnlyList<Nightglass.Core.Device.BluetoothDevice>> PairedBluetoothAsync() => BluetoothAsync(true);
+    public async Task<string?> ForgetBluetoothAsync(string id)
     {
-        string[] filters =
-        [
-            global::Windows.Devices.Bluetooth.BluetoothDevice.GetDeviceSelectorFromPairingState(false), global::Windows.Devices.Bluetooth.BluetoothDevice.GetDeviceSelectorFromPairingState(true),
-            BluetoothLEDevice.GetDeviceSelectorFromPairingState(false), BluetoothLEDevice.GetDeviceSelectorFromPairingState(true)
-        ];
-        var found = await Task.WhenAll(filters.Select(f => DeviceInformation.FindAllAsync(f).AsTask()));
-        return [.. found.SelectMany(d => d).Where(d => d.Name.Length > 0).DistinctBy(d => d.Id).Select(d => new Nightglass.Core.Device.BluetoothDevice(d.Id, d.Name, d.Pairing.IsPaired)).OrderByDescending(d => d.Paired).ThenBy(d => d.Name)];
+        var result = await (await DeviceInformation.CreateFromIdAsync(id)).Pairing.UnpairAsync();
+        return result.Status is DeviceUnpairingResultStatus.Unpaired or DeviceUnpairingResultStatus.AlreadyUnpaired ? null : $"Windows did not remove the device ({result.Status}).";
+    }
+    static async Task<IReadOnlyList<Nightglass.Core.Device.BluetoothDevice>> BluetoothAsync(bool pairedOnly)
+    {
+        string[] known = [global::Windows.Devices.Bluetooth.BluetoothDevice.GetDeviceSelectorFromPairingState(true), BluetoothLEDevice.GetDeviceSelectorFromPairingState(true)];
+        string[] filters = pairedOnly ? known : [.. known, global::Windows.Devices.Bluetooth.BluetoothDevice.GetDeviceSelectorFromPairingState(false), BluetoothLEDevice.GetDeviceSelectorFromPairingState(false)];
+        const string connected = "System.Devices.Aep.IsConnected";
+        var found = await Task.WhenAll(filters.Select(f => DeviceInformation.FindAllAsync(f, [connected]).AsTask()));
+        return [.. found.SelectMany(d => d).Where(d => d.Name.Length > 0).DistinctBy(d => d.Id).Select(d => new Nightglass.Core.Device.BluetoothDevice(d.Id, d.Name, d.Pairing.IsPaired, d.Properties.TryGetValue(connected, out var on) && on is true)).OrderByDescending(d => d.Connected).ThenByDescending(d => d.Paired).ThenBy(d => d.Name)];
     }
     public async Task<string?> PairBluetoothAsync(string id)
     {
@@ -168,8 +190,54 @@ public sealed class SystemControls : ISystemControls
 
     // ---- Performance ----
     public PerformanceProfile? ActiveProfile { get; private set; }
-    public bool ApplyProfile(PerformanceProfile profile) { var ok = Try("Profile", () => _plan.Apply(profile)); if (ok) ActiveProfile = profile; return ok; }
-    public bool RestoreOriginalPower() { var ok = Try("Restore power", () => _plan.Restore()); if (ok) ActiveProfile = null; return ok; }
+    // The mode that the device was in before LAUNCHR changed it, kept beside the values of the power plan.
+    sealed record ModeBefore(int Mode);
+    string ModeFile => _paths.PowerBackup + ".mode";
+    readonly Lock _power = new();
+    public bool HasDeviceModes { get; private set; }
+    public int? Watts(PerformanceProfile profile) => HasDeviceModes ? DevicePower.Watts(ThisDevice.Model, DevicePower.ModeOf(profile)) : null;
+    public IReadOnlyList<(string Button, string Name)> ExtraButtons => ThisDevice.Model.Buttons;
+    public void LookAtPower()
+    {
+        if (!ThisDevice.Model.Maker.Contains("lenovo", StringComparison.OrdinalIgnoreCase)) return;
+        lock (_power)
+        {
+            if (PowerLink.Ask(null, _log) is not { } mode) return;
+            HasDeviceModes = true;
+            // The device's own button may have changed it. A mode of the maker that LAUNCHR has no name for shows as none.
+            if (ActiveProfile is not { } p || DevicePower.ModeOf(p) != mode) ActiveProfile = DevicePower.ProfileOf(mode);
+        }
+    }
+    public bool ApplyProfile(PerformanceProfile profile)
+    {
+        LookAtPower();
+        lock (_power)
+        {
+            var ok = Try("Profile", () => _plan.Apply(profile));
+            if (HasDeviceModes)
+            {
+                var wanted = DevicePower.ModeOf(profile);
+                if (!File.Exists(ModeFile) && PowerLink.Ask(null, _log) is { } before) Try("Power mode", () => { JsonStore.Save(ModeFile, new ModeBefore(before)); return true; });
+                ok &= PowerLink.Ask(wanted, _log) == wanted;
+            }
+            if (ok) ActiveProfile = profile;
+            return ok;
+        }
+    }
+    public bool RestoreOriginalPower()
+    {
+        lock (_power)
+        {
+            var ok = Try("Restore power", () => _plan.Restore());
+            if (File.Exists(ModeFile))
+            {
+                if (JsonStore.Load<ModeBefore?>(ModeFile, () => null) is { } m && m.Mode is >= 1 and <= 3) ok &= PowerLink.Ask(m.Mode, _log) == m.Mode;
+                if (ok) { File.Delete(ModeFile); File.Delete(ModeFile + ".bak"); }
+            }
+            if (ok) ActiveProfile = null;
+            return ok;
+        }
+    }
 
     public PerformanceSample Sample()
     {

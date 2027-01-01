@@ -43,7 +43,6 @@ Password for {0}	Contraseña de {0}	Mot de passe de {0}	Passwort für {0}	Senha 
 Connect	Conectar	Se connecter	Verbinden	Conectar
 Connecting to {0}	Conectando con {0}	Connexion à {0}	Verbindung mit {0}	Conectando a {0}
 Could not connect.	No se pudo conectar.	Connexion impossible.	Verbindung fehlgeschlagen.	Não foi possível conectar.
-Put the controller or headset in pairing mode, then search.	Pon el mando o los auriculares en modo de emparejamiento y busca.	Mettez la manette ou le casque en mode d'association, puis lancez la recherche.	Versetze Controller oder Headset in den Kopplungsmodus und suche dann.	Coloque o controle ou o fone em modo de pareamento e procure.
 Search	Buscar	Rechercher	Suchen	Buscar
 Searching. This takes up to 30 seconds.	Buscando. Tarda hasta 30 segundos.	Recherche en cours. Cela prend jusqu'à 30 secondes.	Suche läuft. Das dauert bis zu 30 Sekunden.	Procurando. Leva até 30 segundos.
 Paired	Emparejado	Associé	Gekoppelt	Pareado
@@ -196,7 +195,6 @@ Holding the guide button always works as well.	Mantener pulsado el botón Guía 
 Now: {0}	Ahora: {0}	Actuellement : {0}	Jetzt: {0}	Agora: {0}
 Choose a button	Elegir un botón	Choisir un bouton	Taste wählen	Escolher um botão
 Pick a quick menu button	Elige un botón para el menú rápido	Choisissez un bouton pour le menu rapide	Wähle eine Taste fürs Schnellmenü	Escolha um botão para o menu rápido
-The quick menu holds volume, brightness, Wi-Fi and power, also during a game. If your device has a spare button, use it for this.	El menú rápido reúne volumen, brillo, Wi-Fi y encendido, también durante un juego. Si tu dispositivo tiene un botón libre, úsalo para esto.	Le menu rapide réunit volume, luminosité, Wi-Fi et alimentation, même pendant un jeu. Si votre appareil a un bouton libre, utilisez-le pour cela.	Das Schnellmenü enthält Lautstärke, Helligkeit, WLAN und Ein/Aus, auch während eines Spiels. Hat dein Gerät eine freie Taste, nimm sie dafür.	O menu rápido reúne volume, brilho, Wi-Fi e energia, também durante um jogo. Se seu dispositivo tem um botão livre, use-o para isso.
 No button was seen. You can try again or continue without one.	No se detectó ningún botón. Puedes probar otra vez o seguir sin él.	Aucun bouton détecté. Vous pouvez réessayer ou continuer sans.	Keine Taste erkannt. Versuche es erneut oder mach ohne weiter.	Nenhum botão detectado. Você pode tentar de novo ou continuar sem ele.
 Games use that button. Choose another.	Los juegos usan ese botón. Elige otro.	Les jeux utilisent ce bouton. Choisissez-en un autre.	Spiele benutzen diese Taste. Wähle eine andere.	Os jogos usam esse botão. Escolha outro.
 Battery or speed?	¿Batería o velocidad?	Batterie ou vitesse ?	Akku oder Tempo?	Bateria ou velocidade?
@@ -207,8 +205,6 @@ Everything is ready	Todo está listo	Tout est prêt	Alles ist bereit	Tudo pronto
 Install a game in one of your stores and it appears on Home by itself.	Instala un juego en una de tus tiendas y aparecerá solo en Inicio.	Installez un jeu dans l'une de vos boutiques et il apparaîtra tout seul dans l'accueil.	Installiere ein Spiel in einem deiner Stores, dann erscheint es von selbst auf der Startseite.	Instale um jogo em uma das suas lojas e ele aparece sozinho no Início.
 1 game is waiting for you.	1 juego te espera.	1 jeu vous attend.	1 Spiel wartet auf dich.	1 jogo espera por você.
 {0} games are waiting for you.	{0} juegos te esperan.	{0} jeux vous attendent.	{0} Spiele warten auf dich.	{0} jogos esperam por você.
-Menu opens the quick menu. In a game, press Guide or hold View and Menu.	Menu abre el menú rápido. En un juego, pulsa Guía o mantén View y Menu.	Menu ouvre le menu rapide. Dans un jeu, appuyez sur Guide ou maintenez View et Menu.	Menu öffnet das Schnellmenü. Im Spiel drücke Guide oder halte View und Menu.	Menu abre o menu rápido. Em um jogo, aperte Guia ou segure View e Menu.
-Desktop Mode is in the quick menu, or press Ctrl+Alt+Shift+D.	El modo escritorio está en el menú rápido, o pulsa Ctrl+Alt+Shift+D.	Le mode Bureau est dans le menu rapide, ou appuyez sur Ctrl+Alt+Shift+D.	Der Desktopmodus ist im Schnellmenü, oder drücke Ctrl+Alt+Shift+D.	O modo desktop está no menu rápido, ou aperte Ctrl+Alt+Shift+D.
 When an update is ready, the next restart installs it.	Cuando hay una actualización lista, el siguiente reinicio la instala.	Quand une mise à jour est prête, le prochain redémarrage l'installe.	Ist ein Update bereit, wird es beim nächsten Neustart installiert.	Quando uma atualização está pronta, a próxima reinicialização a instala.
 Remove favourite	Quitar favorito	Retirer des favoris	Favorit entfernen	Remover favorito
 Add favourite	Añadir favorito	Ajouter aux favoris	Als Favorit	Adicionar favorito
@@ -642,3 +638,25 @@ This takes 5 to 20 minutes. Keep the device plugged in and leave the USB stick w
 {0} is installed	{0} está instalado	{0} est installé	{0} ist installiert	O {0} está instalado
 Restart the device and take the USB stick out when the screen goes dark.	Reinicia el dispositivo y retira la memoria USB cuando la pantalla se apague.	Redémarrez l'appareil et retirez la clé USB quand l'écran s'éteint.	Starte das Gerät neu und zieh den USB-Stick ab, wenn der Bildschirm dunkel wird.	Reinicie o dispositivo e remova o pendrive quando a tela apagar.
 The installation did not work	La instalación no funcionó	L'installation a échoué	Die Installation hat nicht geklappt	A instalação não funcionou
+A key for Windows and games	Una tecla para Windows y los juegos	Une touche pour Windows et les jeux	Eine Taste für Windows und Spiele	Uma tecla para o Windows e os jogos
+All actions	Todas las acciones	Toutes les actions	Alle Aktionen	Todas as ações
+Chosen	Elegido	Choisi	Ausgewählt	Escolhido
+Desktop Mode is in the main menu, or press Ctrl+Alt+Shift+D.	El modo escritorio está en el menú principal, o pulsa Ctrl+Alt+Shift+D.	Le mode Bureau est dans le menu principal, ou appuyez sur Ctrl+Alt+Shift+D.	Der Desktopmodus ist im Hauptmenü, oder drücke Ctrl+Alt+Shift+D.	O modo desktop está no menu principal, ou aperte Ctrl+Alt+Shift+D.
+Find a new device	Buscar un dispositivo nuevo	Chercher un nouvel appareil	Neues Gerät suchen	Procurar um novo dispositivo
+It connects by itself when it is switched on.	Se conecta solo al encenderlo.	Il se connecte tout seul quand on l'allume.	Es verbindet sich von selbst, wenn es eingeschaltet wird.	Ele se conecta sozinho quando é ligado.
+It is connected.	Está conectado.	Il est connecté.	Es ist verbunden.	Está conectado.
+Key {0}	Tecla {0}	Touche {0}	Taste {0}	Tecla {0}
+Main menu	Menú principal	Menu principal	Hauptmenü	Menu principal
+No device is paired yet.	Aún no hay ningún dispositivo emparejado.	Aucun appareil n'est encore associé.	Noch ist kein Gerät gekoppelt.	Nenhum dispositivo pareado ainda.
+Nothing	Nada	Rien	Nichts	Nada
+Open main menu	Abrir el menú principal	Ouvrir le menu principal	Hauptmenü öffnen	Abrir o menu principal
+Put the controller or headset in pairing mode.	Pon el mando o los auriculares en modo de emparejamiento.	Mettez la manette ou le casque en mode association.	Versetze den Controller oder das Headset in den Kopplungsmodus.	Coloque o controle ou o fone em modo de pareamento.
+Quiet	Silencioso	Silencieux	Leise	Silencioso
+Remove this device	Quitar este dispositivo	Supprimer cet appareil	Dieses Gerät entfernen	Remover este dispositivo
+The device could not be removed.	No se pudo quitar el dispositivo.	L'appareil n'a pas pu être supprimé.	Das Gerät konnte nicht entfernt werden.	Não foi possível remover o dispositivo.
+The device did not accept this power profile.	El dispositivo no aceptó este perfil de energía.	L'appareil n'a pas accepté ce profil d'alimentation.	Das Gerät hat dieses Energieprofil nicht angenommen.	O dispositivo não aceitou este perfil de energia.
+The guide button opens the main menu, also in a game. Guide and A together, or View and Menu held, open the quick menu.	El botón Guía abre el menú principal, también en un juego. Guía y A juntos, o mantener View y Menu, abren el menú rápido.	Le bouton Guide ouvre le menu principal, même dans un jeu. Guide et A ensemble, ou View et Menu maintenus, ouvrent le menu rapide.	Die Guide-Taste öffnet das Hauptmenü, auch im Spiel. Guide und A zusammen, oder View und Menu gehalten, öffnen das Schnellmenü.	O botão Guia abre o menu principal, também em um jogo. Guia e A juntos, ou View e Menu segurados, abrem o menu rápido.
+The quick menu holds volume, brightness, the power profile, Wi-Fi and Bluetooth, also during a game. If your device has a spare button, use it for this.	El menú rápido reúne volumen, brillo, perfil de energía, Wi-Fi y Bluetooth, también durante un juego. Si tu dispositivo tiene un botón libre, úsalo para esto.	Le menu rapide réunit volume, luminosité, profil d'alimentation, Wi-Fi et Bluetooth, même pendant un jeu. Si votre appareil a un bouton libre, utilisez-le pour cela.	Das Schnellmenü enthält Lautstärke, Helligkeit, Energieprofil, WLAN und Bluetooth, auch während eines Spiels. Hat dein Gerät eine freie Taste, nimm sie dafür.	O menu rápido reúne volume, brilho, perfil de energia, Wi-Fi e Bluetooth, também durante um jogo. Se o seu dispositivo tem um botão livre, use-o para isso.
+Waits for the internet	Espera a internet	Attend la connexion internet	Wartet auf das Internet	Aguarda a internet
+hold	mantener	maintenir	halten	segurar
+A key for games	Una tecla para los juegos	Une touche pour les jeux	Eine Taste für Spiele	Uma tecla para os jogos

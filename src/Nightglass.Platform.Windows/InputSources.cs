@@ -25,10 +25,16 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
     /// <summary>Only bound keys are looked at, so ordinary typing is never observed.</summary>
     public void Watch(BindingSet set)
     {
-        _watchedKeys = set.Bindings.SelectMany(b => b.Buttons).Where(b => b.StartsWith("key:", StringComparison.Ordinal))
-            .Select(b => int.TryParse(b.AsSpan(4), System.Globalization.NumberStyles.HexNumber, null, out var k) && k is > 0 and < 256 ? k : 0).Where(k => k > 0).Distinct().ToArray();
+        _watchedKeys = [.. Bound(set), .. VolumeKeys];
         router.Load(set);
     }
+    static readonly int[] VolumeKeys = [0xAD, 0xAE, 0xAF]; // mute, down, up
+    /// <summary>A volume button on the device or a keyboard was pressed, or is held: 0 for mute, otherwise the direction. Explorer acts on these when it runs.</summary>
+    public event Action<int>? Volume;
+    long _volumeNext;
+
+    static int[] Bound(BindingSet set) => set.Bindings.SelectMany(b => b.Buttons).Where(b => b.StartsWith("key:", StringComparison.Ordinal))
+            .Select(b => int.TryParse(b.AsSpan(4), System.Globalization.NumberStyles.HexNumber, null, out var k) && k is > 0 and < 256 ? k : 0).Where(k => k > 0).Distinct().ToArray();
 
     /// <summary>Waits for the next button on any device. Null after the time limit.</summary>
     public async Task<string?> LearnAsync(TimeSpan limit)
@@ -43,7 +49,7 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
 
     public static string Describe(string button)
     {
-        if (button.StartsWith("pad:", StringComparison.Ordinal)) return "Controller " + button[4..];
+        if (button.StartsWith("pad:", StringComparison.Ordinal)) return button switch { KnownPads.Guide => "Guide", KnownPads.Quick => "Legion R", KnownPads.BackLeft => "Y1", KnownPads.BackRight => "Y2", _ => "Controller " + button[4..] };
         if (button.StartsWith("key:", StringComparison.Ordinal))
         {
             var scan = Native.MapVirtualKey(Convert.ToUInt32(button[4..], 16), 0);
@@ -70,6 +76,7 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
                     var key = learning ? i + 1 : _watchedKeys[i];
                     if (learning && key is <= 6 or 0xE8 or (>= 0xA0 and <= 0xA5)) continue; // mouse buttons, our own key, left/right duplicates
                     var down = (Native.GetAsyncKeyState(key) & 0x8000) != 0;
+                    if (!learning && key is >= 0xAD and <= 0xAF) Turn(key, down);
                     if (down == _keys[key]) continue;
                     _keys[key] = down;
                     if (down) Down($"key:{key:X2}"); else Up($"key:{key:X2}");
@@ -79,6 +86,24 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
             catch (Exception e) { log($"Input polling: {e.Message}"); Thread.Sleep(1000); }
             Thread.Sleep(16);
         }
+    }
+
+    // As Windows does it: one step at once, and more while the button is held.
+    void Turn(int key, bool down)
+    {
+        if (!down) return;
+        var now = Environment.TickCount64;
+        if (!_keys[key]) _volumeNext = now + 450; else if (key == 0xAD || now < _volumeNext) return; else _volumeNext = now + 90;
+        Volume?.Invoke(key == 0xAD ? 0 : key == 0xAF ? 1 : -1);
+    }
+
+    /// <summary>Holds a key down in Windows, or lets it go, for a button that stands for it.</summary>
+    public static void MoveKey(string key, bool down)
+    {
+        if (!ushort.TryParse(key, System.Globalization.NumberStyles.HexNumber, null, out var vk) || vk is 0 or > 254) return;
+        // Games often look at the place of the key and not at its code.
+        Native.INPUT[] one = [new() { type = 1, ki = new() { vk = vk, scan = (ushort)Native.MapVirtualKey(vk, 0), flags = (down ? 0u : 2u) | (vk is >= 0x21 and <= 0x28 or 0x2D or 0x2E or 0x5B or 0x5C ? 1u : 0u) } }];
+        Native.SendInput(1, one, Marshal.SizeOf<Native.INPUT>());
     }
 
     void HidLoop()
@@ -101,6 +126,8 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
     }
 
     // Vendor pages, plus the consumer and system-control pages that some devices use for extra buttons.
+    const string Known = "known";
+    readonly HashSet<string> _extra = [];
     static Dictionary<nint, string> Register(nint window)
     {
         uint count = 0, size = (uint)Marshal.SizeOf<Native.RAWINPUTDEVICELIST>();
@@ -116,6 +143,9 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
             uint s = 32;
             if (Native.GetRawInputDeviceInfo(d.device, 0x2000000b, ref info, ref s) is 0 or uint.MaxValue) continue;
             if (info.page < 0xFF00 && (info.page, info.usage) is not ((0x0C, 0x01) or (0x01, 0x80))) continue;
+            uint length = 1024; var name = new char[length];
+            var path = Native.GetRawInputDeviceInfo(d.device, 0x20000007, name, ref length) is > 0 and not uint.MaxValue and var n ? new string(name, 0, (int)Math.Min(n, 1024)) : "";
+            if (KnownPads.Reads(info.vendor, info.product, info.page, info.usage, path)) { devices[d.device] = Known; usages.Add((info.page, info.usage)); continue; }
             devices[d.device] = $"{info.vendor:X4}:{info.product:X4}:{info.page:X4}:{info.usage:X4}";
             usages.Add((info.page, info.usage));
         }
@@ -137,6 +167,13 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
         var reports = BitConverter.ToInt32(data, (int)header + 4);
         for (var i = 0; i < reports && header + 8 + (i + 1L) * each <= size; i++)
         {
+            if (device == Known)
+            {
+                if (KnownPads.Read(data.AsSpan((int)header + 8 + i * each, each)) is not { } now) continue;
+                foreach (var b in _extra.Where(b => !now.Contains(b)).ToList()) { _extra.Remove(b); Up(b); }
+                foreach (var b in now) if (_extra.Add(b)) Down(b);
+                continue;
+            }
             var (released, pressed) = _hid.OnReport(device, data.AsSpan((int)header + 8 + i * each, each), DateTimeOffset.UtcNow);
             if (released is not null) Up(released);
             if (pressed is not null) Down(pressed);

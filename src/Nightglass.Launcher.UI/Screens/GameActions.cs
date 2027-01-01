@@ -262,7 +262,7 @@ public sealed class LauncherState
     public string Say(DownloadItem i) => i.State switch
     {
         DownloadState.Running => ProgressPanel.Now(this, i) is var (what, share) && share is { } f ? i.Phase == DownloadPhase.Installing ? T("Installing, {0:P0}", Math.Floor(f * 100) / 100) : T("Downloading, {0:P0}", Math.Floor(f * 100) / 100) : what,
-        DownloadState.Waiting => services.Downloads.Held ? T("Waits until your game ends") : i.Tries > 0 ? T("Tries again soon") : T("In the queue"),
+        DownloadState.Waiting => services.Downloads.Held ? T("Waits until your game ends") : services.Downloads.Offline ? T("Waits for the internet") : i.Tries > 0 ? T("Tries again soon") : T("In the queue"),
         DownloadState.Paused => T("Paused"), DownloadState.Done => T("Ready to play"),
         _ => i.Problem switch
         {

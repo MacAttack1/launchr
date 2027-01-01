@@ -55,6 +55,8 @@ public sealed class ValueRow : Button
     readonly Border? _fill;
     protected override Type StyleKeyOverride => typeof(Button);
     public Action<int>? Adjust { get; init; }
+    /// <summary>Shows the value that the device has now, where something else can change it.</summary>
+    public Action? Refresh { get; set; }
 
     public ValueRow(string label, string value, bool bar = false, string? icon = null)
     {

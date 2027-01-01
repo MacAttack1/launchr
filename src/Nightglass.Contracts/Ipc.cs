@@ -4,7 +4,7 @@ namespace Nightglass.Contracts;
 public enum OperatingMode { Gaming, Desktop }
 
 /// <summary>Actions a hardware button can be bound to.</summary>
-public enum SystemAction { QuickMenu, ToggleMode, GamingMode, DesktopMode, Settings, PerformanceOverlay, SystemInfo, PowerMenu, Home }
+public enum SystemAction { QuickMenu, ToggleMode, GamingMode, DesktopMode, Settings, PerformanceOverlay, SystemInfo, PowerMenu, Home, MainMenu, Screenshot, PressKey }
 
 public enum PowerAction { Sleep, Restart, ShutDown, SignOut, RestartToRecovery }
 

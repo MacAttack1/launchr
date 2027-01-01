@@ -65,7 +65,8 @@ The shell is separate from the launcher, so a launcher crash loses neither the g
 - **Any button by learning.** Handhelds report their extra buttons differently, so Settings, Buttons records whatever
   arrives when you press one, instead of relying on a list of devices.
 - **Performance profiles use documented processor power settings**, with the originals saved. No services are disabled and no
-  security feature is weakened, so there is little to break. Vendor power limits (TDP) and fans are not touched.
+  security feature is weakened, so there is little to break. On Lenovo gaming devices the service can switch between the three modes that the maker built in
+  (LENOVO_GAMEZONE_DATA), which set watts and fan. It takes no other request, and no watts or fan speeds are written directly.
 - **The overlay measures from outside.** MangoHud's way, code inside the game, risks bans in games with anti-cheat. Windows records
   every frame a program shows, but only administrators may read that, so the service does it and hands on nothing but times.
 - **The service takes no commands**, so it adds little to attack. A signed-in user can ask it for the frame times of one process id, over a

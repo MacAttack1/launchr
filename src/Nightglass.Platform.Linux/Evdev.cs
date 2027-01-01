@@ -13,7 +13,7 @@ public sealed unsafe class Evdev(bool keys, Action<string>? log = null)
 
     const int Again = 11, KeyType = 1, AxisType = 3, SynType = 0, Dropped = 3, South = 0x130;
     // The kernel's Xbox driver calls X "north" and Y "west", and so do the pads that are made to look like one.
-    static readonly Dictionary<int, string> Buttons = new() { [0x130] = "a", [0x131] = "b", [0x133] = "x", [0x134] = "y", [0x136] = "lb", [0x137] = "rb", [0x13a] = "back", [0x13b] = "start", [0x13c] = "guide", [0x13d] = "ls", [0x13e] = "rs", [0x220] = "up", [0x221] = "down", [0x222] = "left", [0x223] = "right" };
+    static readonly Dictionary<int, string> Buttons = new() { [0x130] = "a", [0x131] = "b", [0x133] = "x", [0x134] = "y", [0x136] = "lb", [0x137] = "rb", [0x13a] = "back", [0x13b] = "start", [0x13c] = "guide", [0x13d] = "ls", [0x13e] = "rs", [0x2c4] = "y2", [0x2c5] = "r5", [0x2c6] = "y1", [0x2c7] = "l5", [0x224] = "y1", [0x225] = "y2", [0x226] = "l5", [0x227] = "r5", [0x220] = "up", [0x221] = "down", [0x222] = "left", [0x223] = "right" };
 
     sealed class Device
     {
@@ -58,7 +58,8 @@ public sealed unsafe class Evdev(bool keys, Action<string>? log = null)
         return d;
     }
 
-    public static string Describe(string button) => button.StartsWith("key:", StringComparison.Ordinal) ? Keys.Name(Convert.ToInt32(button[4..], 16)) : "Controller " + button[(button.IndexOf(':') + 1)..];
+    /// <summary>The buttons on the back arrive as extra buttons of an Xbox Elite controller.</summary>
+    public static string Describe(string button) => SystemControls.Device.Buttons.FirstOrDefault(b => b.Button == button).Name is { } printed ? printed : button.StartsWith("key:", StringComparison.Ordinal) ? Keys.Name(Convert.ToInt32(button[4..], 16)) : "Controller " + button[(button.IndexOf(':') + 1)..];
 
     /// <summary>Hands on everything since the last call. Keys arrive as "key:" and the Windows number of the key.</summary>
     public void Poll(Action<string> down, Action<string> up, Action disconnected)

@@ -63,28 +63,42 @@ public sealed class BluetoothScreen : Screen
     public BluetoothScreen(LauncherState state)
     {
         _state = state;
-        var p = Ui.Stack(14, Ui.Text(T("Bluetooth"), "heading"), ControlRows.Radio(state, Nightglass.Core.Device.RadioKind.Bluetooth), Ui.Paragraph(T("Put the controller or headset in pairing mode, then search.")), Ui.Button(T("Search"), Find, "solid"), _status, new ScrollViewer { Content = _list, MaxHeight = 400 });
+        var search = Ui.Button(Ui.IconText("search", T("Find a new device")), () => Load(search: true), "solid"); search.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        var p = Ui.Stack(14, Ui.Text(T("Bluetooth"), "heading"), ControlRows.Radio(state, Nightglass.Core.Device.RadioKind.Bluetooth), new ScrollViewer { Content = _list, MaxHeight = 330 }, _status, search);
         p.Width = 720; p.Margin = new(56, 40); p.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         Content = p;
+        Load(search: false);
     }
-    async void Find()
+
+    /// <summary>The paired devices are there at once. Looking for new ones takes half a minute, so that is a choice.</summary>
+    async void Load(bool search)
     {
         if (_busy) return;
-        _busy = true; _status.Text = T("Searching. This takes up to 30 seconds.");
+        _busy = true;
+        if (search) _status.Text = T("Put the controller or headset in pairing mode.") + " " + T("Searching. This takes up to 30 seconds.");
         try
         {
-            var found = await _state.S.System.FindBluetoothAsync();
+            var found = search ? await _state.S.System.FindBluetoothAsync() : await _state.S.System.PairedBluetoothAsync();
             _list.Children.Clear();
-            foreach (var d in found) _list.Children.Add(Ui.Button(Ui.Split(Ui.Text(d.Name), Ui.Text(d.Paired ? T("Paired") : T("Pair"), "quiet")), () => { if (!d.Paired) Pair(d); }));
-            _status.Text = found.Count == 0 ? T("Nothing found. Check that the device is in pairing mode.") : T("Choose a device to pair it.");
+            foreach (var d in found)
+                _list.Children.Add(Ui.Button(Ui.Split(Ui.IconText("bluetooth", d.Name), Ui.Text(d.Connected ? T("Connected") : d.Paired ? T("Paired") : T("Pair"), "quiet")), () => { if (d.Paired) Offer(d); else Pair(d); }));
+            _status.Text = found.Count > 0 ? search ? T("Choose a device to pair it.") : "" : search ? T("Nothing found. Check that the device is in pairing mode.") : T("No device is paired yet.");
         }
         catch (Exception e) { _state.S.Log("Bluetooth: " + e); _status.Text = T("Bluetooth could not be searched. Check that it is on."); }
         finally { _busy = false; }
     }
     async void Pair(BluetoothDevice d)
     {
+        if (_busy) return;
         _status.Text = T("Pairing {0}", d.Name);
-        try { _status.Text = await _state.S.System.PairBluetoothAsync(d.Id) ?? T("{0} is paired.", d.Name); } catch (Exception e) { _state.S.Log("Pair: " + e); _status.Text = T("Pairing did not finish."); }
+        try { if (await _state.S.System.PairBluetoothAsync(d.Id) is { } problem) { _status.Text = problem; return; } Load(search: false); _state.Tell(T("{0} is paired.", d.Name)); }
+        catch (Exception e) { _state.S.Log("Pair: " + e); _status.Text = T("Pairing did not finish."); }
+    }
+    void Offer(BluetoothDevice d) => Host.Push(new ConfirmDialog(d.Name, d.Connected ? T("It is connected.") : T("It connects by itself when it is switched on."), (T("Done"), null, false), (T("Remove this device"), () => Forget(d), true)));
+    async void Forget(BluetoothDevice d)
+    {
+        try { if (await _state.S.System.ForgetBluetoothAsync(d.Id) is { } problem) _status.Text = problem; else Load(search: false); }
+        catch (Exception e) { _state.S.Log("Forget: " + e); _status.Text = T("The device could not be removed."); }
     }
 }
 

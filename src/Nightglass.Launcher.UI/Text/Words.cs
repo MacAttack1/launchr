@@ -5,6 +5,7 @@ namespace Nightglass.Launcher.UI.Text;
 public static class Words
 {
     public static string NotAllowed => Machine.Linux ? T("The system did not allow that change.") : T("Windows did not allow that change.");
+    public static string KeyForGames => Machine.Linux ? T("A key for games") : T("A key for Windows and games");
     public static string Usual => Machine.Linux ? T("Device default") : T("Windows default");
     public static string ProfileRefused => Machine.Linux ? T("This device does not have that power profile.") : T("Windows did not accept every setting in this profile.");
 }

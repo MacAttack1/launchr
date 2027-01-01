@@ -23,7 +23,7 @@ public sealed unsafe class Uinput(Action<string> log)
         void Bit(int kind, int n) => ioctl(f, Io(kind, 4), n);
         Bit(100, 1); // buttons and keys
         if (mouse) { Bit(100, 2); Bit(101, 0x110); Bit(101, 0x111); Bit(102, 0); Bit(102, 1); Bit(102, 8); Bit(102, 11); }
-        else for (var k = 1; k < 120; k++) Bit(101, k);
+        else { for (var k = 1; k < 120; k++) Bit(101, k); for (var k = 183; k < 195; k++) Bit(101, k); }
         var setup = new Setup { Bus = 6, Vendor = 0x4C41, Product = (ushort)(mouse ? 1 : 2), Version = 1 };
         for (var i = 0; i < name.Length; i++) setup.Name[i] = (byte)name[i];
         ioctl(f, Io(3, sizeof(Setup)), (nint)(&setup));
@@ -38,6 +38,24 @@ public sealed unsafe class Uinput(Action<string> log)
             (_mouse, _keys) = (Create("LAUNCHR pointer", true), Create("LAUNCHR keyboard", false));
             _failed = _mouse < 0 || _keys < 0;
             if (_failed) log("There is no virtual mouse or keyboard: /dev/uinput cannot be opened");
+        }
+    }
+    /// <summary>Holds a key down, or lets it go, for a button that stands for it.</summary>
+    /// <param name="windows">The Windows number of the key, in hexadecimal digits.</param>
+    public void Hold(string windows, bool down)
+    {
+        if (!int.TryParse(windows, System.Globalization.NumberStyles.HexNumber, null, out var w) || Keys.Windows.FirstOrDefault(k => k.Value == w).Key is not (> 0 and var key)) return;
+        PrepareKeys();
+        lock (_gate) { Send(_keys, 1, key, down ? 1 : 0); Send(_keys, 0, 0, 0); }
+    }
+    /// <summary>Only the keyboard: a mouse would show its arrow.</summary>
+    public void PrepareKeys()
+    {
+        lock (_gate)
+        {
+            if (_keys >= 0 || _failed) return;
+            _keys = Create("LAUNCHR keys", false);
+            if (_failed = _keys < 0) log("There is no virtual keyboard: /dev/uinput cannot be opened");
         }
     }
     static void Send(int f, int type, int code, int value) { if (f < 0) return; var e = new Event { Type = (ushort)type, Code = (ushort)code, Value = value }; write(f, &e, sizeof(Event)); }

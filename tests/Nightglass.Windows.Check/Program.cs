@@ -23,6 +23,26 @@ if (args is ["sounds"])
     player.Play(new(Nightglass.Core.Themes.Tune.Depths, null, .7)); Thread.Sleep(5000); player.Play(null); Thread.Sleep(1500);
     return bad == 0 ? 0 : 1;
 }
+if (args is ["buttons"])
+{
+    // This machine has no power modes of Lenovo, so the service has to say exactly that, and to nothing else has it an answer.
+    string? Ask(string line)
+    {
+        using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", Nightglass.Core.Device.DevicePower.Pipe, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
+        pipe.Connect(3000); pipe.Write(System.Text.Encoding.ASCII.GetBytes(line + "\n")); using var r = new StreamReader(pipe);
+        try { return r.ReadLine(); } catch (IOException) { return null; }
+    }
+    var (one, two, three) = (Ask("?"), Ask("3"), Ask("9")); Console.WriteLine($"power: {one} {two} [{three}]");
+    // A button that stands for a key, and the volume keys, through Windows and back.
+    var router = new Nightglass.Core.Input.InputRouter(new([new(Nightglass.Contracts.SystemAction.Home, ["key:7C"])]));
+    var (home, steps) = (0, new List<int>()); router.Triggered += _ => home++;
+    using var input = new InputSources(router, m => Console.WriteLine("input: " + m)); input.Volume += s => { lock (steps) steps.Add(s); };
+    input.Watch(new([new(Nightglass.Contracts.SystemAction.Home, ["key:7C"])])); input.Start(); Thread.Sleep(500);
+    void Tap(string key, int ms) { InputSources.MoveKey(key, true); Thread.Sleep(ms); InputSources.MoveKey(key, false); Thread.Sleep(150); }
+    Tap("7C", 100); Tap("AD", 100); Tap("AF", 100); Tap("AE", 1000);
+    Console.WriteLine($"home {home}, volume {string.Join(' ', steps)}; device {ThisDevice.Model}");
+    return one == "-" && two == "-" && three is null && home == 1 && steps is [0, 1, -1, -1, ..] ? 0 : 1;
+}
 var frames = 0; var answers = 0; double sum = 0;
 var feed = new FrameFeed(m => Console.WriteLine("feed: " + m));
 feed.Arrived += (_, t) => { answers++; frames += t.Length; sum += t.Sum(); };

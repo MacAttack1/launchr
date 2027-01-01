@@ -100,10 +100,17 @@ public sealed class SystemControls(AppPaths paths, Action<string> log) : ISystem
     public async Task<IReadOnlyList<BluetoothDevice>> FindBluetoothAsync()
     {
         await Tool.RunAsync("bluetoothctl", ["--timeout", "8", "scan", "on"], 12);
-        static IEnumerable<(string Id, string Name)> Read(string text) => text.Split('\n').Select(l => l.Trim().Split(' ', 3)).Where(p => p is ["Device", _, _]).Select(p => (p[1], p[2]));
-        var paired = Read((await Tool.RunAsync("bluetoothctl", ["devices", "Paired"])).Text).Select(d => d.Id).ToHashSet();
-        return [.. Read((await Tool.RunAsync("bluetoothctl", ["devices"])).Text).Where(d => d.Name.Replace('-', ':') != d.Id).Select(d => new BluetoothDevice(d.Id, d.Name, paired.Contains(d.Id))).OrderByDescending(d => d.Paired).ThenBy(d => d.Name)];
+        var known = (await PairedBluetoothAsync()).ToDictionary(d => d.Id);
+        return [.. (await DevicesAsync()).Where(d => known.ContainsKey(d.Id) || d.Name.Replace('-', ':') != d.Id).Select(d => known.GetValueOrDefault(d.Id) ?? new BluetoothDevice(d.Id, d.Name, false)).OrderByDescending(d => d.Connected).ThenByDescending(d => d.Paired).ThenBy(d => d.Name)];
     }
+    static async Task<List<(string Id, string Name)>> DevicesAsync(params string[] which) =>
+        [.. (await Tool.RunAsync("bluetoothctl", ["devices", .. which], 5)).Text.Split('\n').Select(l => l.Trim().Split(' ', 3)).Where(p => p is ["Device", _, _]).Select(p => (p[1], p[2])).DistinctBy(d => d.Item1)];
+    public async Task<IReadOnlyList<BluetoothDevice>> PairedBluetoothAsync()
+    {
+        var connected = (await DevicesAsync("Connected")).Select(d => d.Id).ToHashSet();
+        return [.. (await DevicesAsync("Paired")).Select(d => new BluetoothDevice(d.Id, d.Name, true, connected.Contains(d.Id))).OrderByDescending(d => d.Connected).ThenBy(d => d.Name)];
+    }
+    public async Task<string?> ForgetBluetoothAsync(string id) => await Tool.RunAsync("bluetoothctl", ["remove", id], 10) is { Ok: false } a && (await DevicesAsync("Paired")).Any(d => d.Id == id) ? a.Text.Trim() is { Length: > 0 } why ? why : "The device could not be removed." : null;
     public async Task<string?> PairBluetoothAsync(string id)
     {
         await Tool.RunAsync("bluetoothctl", ["trust", id]);
@@ -116,7 +123,15 @@ public sealed class SystemControls(AppPaths paths, Action<string> log) : ISystem
 
     // ---- Power. A small part of the system with more rights does the writing, see launchr-power.
 
-    public PerformanceProfile? ActiveProfile => Enum.TryParse<PerformanceProfile>(Tool.Read(Active), out var p) ? p : null;
+    public static DeviceModel Device { get; } = new(Dmi("sys_vendor"), Dmi("product_name"), Dmi("product_version"));
+    const string Platform = "/sys/firmware/acpi/platform_profile";
+    /// <summary>The kernel's words for the modes of a Legion, which its own buttons change as well.</summary>
+    internal static PerformanceProfile? ProfileOf(string? word) => word switch { "low-power" or "quiet" => PerformanceProfile.BatterySaver, "balanced" => PerformanceProfile.Balanced, "performance" or "balanced-performance" or "max-power" => PerformanceProfile.Performance, _ => null };
+    static readonly Lazy<bool> Modes = new(() => (Device.LegionGoS || Device.LegionGo) && (Tool.Read(Platform + "_choices") ?? "").Split(' ') is var all && all.Contains("low-power") && all.Contains("balanced") && all.Contains("performance"));
+    public bool HasDeviceModes => Modes.Value || Device.SteamDeck;
+    public int? Watts(PerformanceProfile profile) => HasDeviceModes ? DevicePower.Watts(Device, DevicePower.ModeOf(profile)) : null;
+    public IReadOnlyList<(string Button, string Name)> ExtraButtons => Device.Buttons;
+    public PerformanceProfile? ActiveProfile => Modes.Value ? ProfileOf(Tool.Read(Platform)) : Enum.TryParse<PerformanceProfile>(Tool.Read(Active), out var p) ? HasDeviceModes ? DevicePower.ProfileOf(DevicePower.ModeOf(p)) : p : null;
     const string Active = "/run/launchr/power";
     static bool Unit(string name) => Tool.Run("systemctl", "--no-ask-password", "start", $"launchr-power@{name}.service").Ok;
     public bool ApplyProfile(PerformanceProfile profile) => Unit(profile.ToString());

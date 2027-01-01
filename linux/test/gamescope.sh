@@ -43,7 +43,7 @@ pad guide+a 4; xwininfo -root -tree > /out/tree.txt; shot 3-quick-menu-over-game
 pad b 4; shot 4-game-again
 xprop -root > /out/xprop.txt 2>&1
 pkill -x kiln; sleep 6; shot 5-home-again
-pad guide+a 4; shot 6-quick-menu
+pad guide 4; shot 6-main-menu
 pad b 3; for i in 1 2 3 4; do pad rb 1; done; sleep 2; shot 7-stores
 # The second store is Epic: its sign-in page is a program of its own.
 pad right 1; pad a 25; shot 8-sign-in; xwininfo -root -tree > /out/tree-sign-in.txt

@@ -40,7 +40,7 @@ public sealed class MainWindow : Window
         _state.BackdropWanted += (g, v) => _backdrop.Show(g, _state.Art, v);
         _host = new(services.Settings.InterfaceScale);
         _frame = NewFrame();
-        _quick = new(_state);
+        _quick = new(_state); _quick.PageWanted += GoTo;
         _host.Push(_frame);
         if (!services.Settings.SetupDone) _host.Push(new SetupScreen(_state, services.Settings.SetupStep));
         // Pages opened from Home, such as Wi-Fi, need a calm background.
@@ -106,10 +106,10 @@ public sealed class MainWindow : Window
     {
         _backdrop.Wake();
         if (_curtain is { } c) { c.Skip(); return; } // the first press only ends the greeting
-        if (_door is { } door) { if (nav == Nav.Menu) { door.Enter(); _quick.Toggle(); } else { Sounds.Play(Cue.Open); door.Enter(); } return; }
+        if (_door is { } door) { if (nav == Nav.Menu) { door.Enter(); _quick.Toggle(main: true); } else { Sounds.Play(Cue.Open); door.Enter(); } return; }
         if (_quick.IsVisible) _quick.Host.Navigate(nav);
         else if (_keys.IsVisible) _keys.Navigate(nav);
-        else if (nav == Nav.Menu && _host.Top is not TextDialog) _quick.Toggle();
+        else if (nav == Nav.Menu && _host.Top is not TextDialog) _quick.Toggle(main: true);
         else if (nav == Nav.Areas) { if (_host.Top is Frame) _host.Push(new AreasScreen(_state, _frame.Page, _frame.Show)); else if (_host.Top is AreasScreen) _host.Pop(); }
         else _host.Navigate(nav);
     }
@@ -120,7 +120,7 @@ public sealed class MainWindow : Window
         switch (message)
         {
             case ModeChanged m:
-                if (m.Mode == OperatingMode.Desktop) { StopWatch(); (_host.Top as StoreScreen)?.Finish(); Hide(); } else BringForward();
+                if (m.Mode == OperatingMode.Desktop) { StopWatch(); (_host.Top as StoreScreen)?.Finish(); Hide(); } else { BringForward(); if (_then is { } page) { _then = null; GoTo(page); } }
                 break;
             case RequestFailed: StopWatch(); (_host.Top as StoreScreen)?.Fail(); break;
             case GameEnded when _host.Top is StoreScreen: StopWatch(); break; // the store stays in front
@@ -134,15 +134,33 @@ public sealed class MainWindow : Window
         switch (action)
         {
             case SystemAction.QuickMenu: _quick.Toggle(); break;
-            case SystemAction.PowerMenu: _quick.Open(s => new PowerDialog(s)); break;
+            case SystemAction.MainMenu: _quick.Toggle(main: true); break;
+            case SystemAction.Screenshot: Capture(); break;
+            case SystemAction.PowerMenu: _quick.Open(s => new PowerDialog(s), main: true); break;
             case SystemAction.PerformanceOverlay: _state.S.Settings.ShowPerformanceOverlay ^= true; _state.S.SaveSettings(); UpdateOverlay(); break;
             case SystemAction.Home or SystemAction.Settings or SystemAction.SystemInfo when _state.Mode == OperatingMode.Gaming && _state.S.Settings.SetupDone:
-                if (_host.Top is StoreScreen open) { open.Finish(); break; }
-                while (_host.Depth > 1) _host.Pop();
-                if (action == SystemAction.SystemInfo) _host.Push(new SystemInfoScreen(_state)); else _frame.Show(action == SystemAction.Home ? Frame.Home : Frame.Settings);
-                BringForward();
+                GoTo(action == SystemAction.Home ? Frame.Home : Frame.Settings);
+                if (action == SystemAction.SystemInfo && _host.Top is Frame) _host.Push(new SystemInfoScreen(_state));
                 break;
         }
+    }
+
+    /// <summary>Shows a page, from wherever the user is. A game keeps running behind it.</summary>
+    void GoTo(int page)
+    {
+        if (!_state.S.Settings.SetupDone) return;
+        if (_state.Mode == OperatingMode.Desktop) { _then = page; _state.Send(new SwitchModeRequest(OperatingMode.Gaming)); return; }
+        if (_host.Top is StoreScreen open) { open.Finish(); return; }
+        while (_host.Depth > 1) _host.Pop();
+        _frame.Show(page);
+        BringForward();
+    }
+    int? _then;
+
+    async void Capture()
+    {
+        try { _state.Tell(T("Saved {0}", Path.GetFileName(await _state.S.System.CaptureScreenAsync()))); Sounds.Play(Cue.Select); }
+        catch (Exception e) { _state.S.Log("Capture: " + e); _state.Tell(T("The screenshot could not be saved.")); }
     }
 
     readonly StoreKeyboard _keys;

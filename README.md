@@ -1,7 +1,7 @@
 ![LAUNCHR](docs/images/launchr.svg)
 
 A console-style gaming system built on Windows 11. The device starts straight into a controller-first launcher, a
-button opens a quick menu over games, and a full Windows desktop is one press away without a restart.
+button opens a main menu over games, a second one a quick menu for the device, and a full Windows desktop is one press away without a restart.
 
 ![Home](docs/images/home.png)
 
@@ -57,7 +57,7 @@ or make a release with that tag on GitHub's website. GitHub then tests, builds a
 
 | Situation | Do this |
 |---|---|
-| Go to the desktop | Quick menu, Switch to Desktop Mode. Or hold the guide button. Or Ctrl+Alt+Shift+D |
+| Go to the desktop | Main menu (guide button), Switch to Desktop Mode. Or hold the guide button. Or Ctrl+Alt+Shift+D |
 | Start on the desktop once | Hold Shift while Windows signs in |
 | Launcher keeps failing | LAUNCHR opens the desktop by itself after repeated crashes or two failed starts |
 | Black screen | Wait 30 seconds for the recovery service. Or Ctrl+Alt+Del, Task Manager, Run new task, `explorer` |

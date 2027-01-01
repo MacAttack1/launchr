@@ -31,6 +31,7 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
     RunningGame? _game;
     volatile bool _leaving;
     volatile Action<string>? _learn;
+    readonly Uinput _keys = new(log.Info);
 
     sealed record RunningGame(string Key, string Title, string? Folder, int? ProcessId)
     {
@@ -41,7 +42,9 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
     {
         log.Info($"LAUNCHR session on {SystemControls.Model}");
         _router.Triggered += a => Run(() => OnActionAsync(a));
+        _router.KeyMoved += _keys.Hold;
         _router.Load(LoadBindings());
+        if (SystemControls.Device.Buttons.Count > 0) _keys.PrepareKeys(); // the window system needs a moment to notice a new keyboard
         new Thread(ReadButtons) { IsBackground = true, Name = "Buttons" }.Start();
         _ = AcceptAsync();
         if (_guard.TryBegin()) StartLauncher();
@@ -97,7 +100,7 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
 
     // ---- Buttons
 
-    BindingSet LoadBindings() => JsonStore.Load(paths.Bindings, BindingSet.Default);
+    BindingSet LoadBindings() => BindingSet.Load(paths.Bindings);
 
     void ReadButtons()
     {
@@ -105,7 +108,7 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
         var power = 0L;
         void Down(string b)
         {
-            if (_learn is { } learn) { learn(b); return; }
+            if (_learn is { } learn) { if (b != KnownPads.Guide) learn(b); return; } // the guide button may be the first half of the second one
             switch (b)
             {
                 case "key:5F": power = Environment.TickCount64; return;
@@ -117,15 +120,17 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
         }
         void Up(string b)
         {
+            if (b == KnownPads.Guide && _learn is { } learn) { learn(b); return; }
             if (b != "key:5F") { _router.Release(b, DateTimeOffset.UtcNow); return; }
             if (power == 0) return;
             var held = Environment.TickCount64 - power; power = 0;
             // A short press sleeps, a longer one asks.
             Run(() => held < 900 ? PowerAsync(PowerAction.Sleep) : OnActionAsync(SystemAction.PowerMenu));
         }
+        var combo = new QuickCombo(Down, Up, () => _router.ReleaseAll("pad:"));
         while (!_leaving)
         {
-            try { input.Poll(Down, Up, () => _router.ReleaseAll("pad:")); _router.Tick(DateTimeOffset.UtcNow); }
+            try { input.Poll(combo.Down, combo.Up, combo.Lost); _router.Tick(DateTimeOffset.UtcNow); }
             catch (Exception e) { log.Error("Buttons", e); Thread.Sleep(1000); }
             Thread.Sleep(16);
         }

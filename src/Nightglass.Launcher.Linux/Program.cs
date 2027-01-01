@@ -52,10 +52,12 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         var (epic, gog) = (new EpicAccount(host, tools, programs), new GogAccount(host, tools, programs, http, () => L.Current.Culture));
         MainWindow? window = null;
         List<IGameDownloader> downloaders = [epic, gog];
-        if (stores.OfType<SteamStore>().FirstOrDefault() is { } steam) downloaders.Add(new SteamDownloads(steam, host, programs, () => window?.State.Busy == true));
-        var services = new LauncherServices(new GameLibrary(paths.Library), stores, host, new SystemControls(paths, log.Info), link, new WindowPlatform(windows), new StoreWindowPlatform(windows), paths, settings,
+        if (stores.OfType<SteamStore>().FirstOrDefault() is { } steam) downloaders.Add(new SteamDownloads(steam, host, programs, () => window?.State.Busy == true) { Patience = (TimeSpan.FromSeconds(12), TimeSpan.FromMinutes(5)) }); // Steam for Linux also brings its own libraries up to date when it starts
+        var controls = new SystemControls(paths, log.Info);
+        Nightglass.Core.Input.KnownPads.QuickName = controls.ExtraButtons.FirstOrDefault(b => b.Button == Nightglass.Core.Input.KnownPads.Quick).Name ?? "Guide + A";
+        var services = new LauncherServices(new GameLibrary(paths.Library), stores, host, controls, link, new WindowPlatform(windows), new StoreWindowPlatform(windows), paths, settings,
             new UpdateFiles("/var/lib/launchr/requests", "/var/lib/launchr/updates"), new NoInstaller(), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info),
-            new DownloadQueue(paths.Downloads, downloaders, log.Info), [epic, gog], new Nightglass.Core.Themes.ThemeStore(paths.Themes, log.Info), log.Info) { Frames = new FrameFeed(log.Info) };
+            new DownloadQueue(paths.Downloads, downloaders, log.Info) { Online = () => controls.Online }, [epic, gog], new Nightglass.Core.Themes.ThemeStore(paths.Themes, log.Info), log.Info) { Frames = new FrameFeed(log.Info) };
         Speaker.Connect(log);
         MenuMusic.Output = new MusicPlayer(log.Info).Play;
         _ = Drives.MountAsync(log.Info);

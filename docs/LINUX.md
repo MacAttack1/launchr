@@ -23,11 +23,14 @@ To try it first, use a virtual machine with UEFI, 8 GB of memory and a disk of 4
 
 | | Steam Deck | Legion Go S |
 |---|---|---|
-| Quick menu | the button with three dots | the second Legion button |
+| Main menu: pages, downloads, desktop, power | Steam button | Legion L |
+| Quick menu: volume, brightness, power mode, Wi-Fi, Bluetooth | the button with three dots | Legion R |
+| On the back | L4, R4, L5, R5 | Y1, Y2 |
 | Sleep, power menu | power button short, long | power button short, long |
 | Keyboard | Ctrl+Alt+Shift+Q for the quick menu, Ctrl+Alt+Shift+D for the desktop | the same |
 
-The quick menu also switches to Desktop Mode (KDE Plasma). The icon "Return" on the desktop goes back. Switching closes the running game.
+Settings > Buttons gives each of these another action, or a key for games. L4 and Y1 are F13, R4 and Y2 are F14 until then.
+The main menu also switches to Desktop Mode (KDE Plasma). The icon "Return" on the desktop goes back. Switching closes the running game.
 The user is called `player` and has no password. Set one in Desktop Mode if others have access to the device.
 
 ## What is different from Windows
@@ -35,7 +38,8 @@ The user is called `player` and has no password. Set one in Desktop Mode if othe
 - Stores: Steam, Epic and GOG. The Xbox app, EA, Ubisoft and Battle.net have no Linux version.
 - Windows games run with Proton. Games with some anti-cheat programs do not start on Linux, the same as on SteamOS.
 - The controller always appears as an Xbox controller. Steam Input's own trackpad and gyro settings for the Steam Deck do not work.
-- Power profiles set the processor's own modes, and the power limit of the Steam Deck (never above its normal 15 W).
+- Power modes: 8, 16 or 25 W on a Legion Go S with the device's own modes, and 8, 12 or 15 W on a Steam Deck. Other devices get the
+  processor's own modes.
 - Firmware: LAUNCHR never updates the BIOS or the controllers by itself. In Desktop Mode, the app store may offer such updates,
   and on a Steam Deck `ujust enable-deck-bios-firmware-updates` turns on Valve's.
 

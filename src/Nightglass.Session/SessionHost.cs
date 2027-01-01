@@ -24,6 +24,7 @@ sealed class SessionHost
     readonly CancellationTokenSource _stop = new();
     TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     MessageChannel? _launcher;
+    readonly SystemControls _volume;
     RunningGame? _game;
 
     sealed record RunningGame(string Key, string Title, string? Folder, int? ProcessId)
@@ -34,12 +35,16 @@ sealed class SessionHost
     public SessionHost(AppPaths paths, Log log)
     {
         (_paths, _log) = (paths, log);
+        _volume = new(paths, log.Info);
         _shell = new(new ExplorerShell(log.Info), Path.Combine(AppContext.BaseDirectory, "Nightglass.Launcher.exe"), log.Info);
         _modes = new(_shell, new CrashPolicy(TimeProvider.System), log.Info);
         _guard = new(paths.BootState);
         var router = new InputRouter(BindingSet.Default());
         _input = new(router, log.Info);
         router.Triggered += a => Run(() => OnActionAsync(a));
+        router.KeyMoved += InputSources.MoveKey;
+        // The volume buttons of a device or keyboard are Explorer's work, and in Gaming Mode there is no Explorer.
+        _input.Volume += step => { if (!_shell.IsDesktopShellRunning) lock (_volume) { if (step == 0) _volume.Muted ^= true; else { if (_volume.Muted) _volume.Muted = false; _volume.Volume = Math.Clamp((_volume.Volume ?? 0) + step * 2, 0, 100); } } };
         _shell.LauncherExited += () => Run(async () => { ResetReady(); await _modes.OnLauncherExitedAsync(_stop.Token); if (_modes.Mode == OperatingMode.Gaming) WatchLauncherStart(); });
         _modes.NothingWorks += () => { log.Error("Neither the launcher nor the desktop works; leaving it to the watchdog"); Environment.Exit(3); };
         _modes.ModeChanged += m => Run(() => BroadcastAsync(new ModeChanged(m)));
@@ -105,7 +110,7 @@ sealed class SessionHost
             catch (Exception e) { _log.Error($"Could not start {app.Name}", e); }
     }
 
-    BindingSet LoadBindings() => JsonStore.Load(_paths.Bindings, BindingSet.Default);
+    BindingSet LoadBindings() => BindingSet.Load(_paths.Bindings);
 
     async Task OnActionAsync(SystemAction action)
     {

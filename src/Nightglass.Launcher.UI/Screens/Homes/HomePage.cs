@@ -21,8 +21,8 @@ public abstract class HomePage(LauncherState state, Action selected) : Screen
         Arrangement.Map => new MapHome(state, selected), Arrangement.Cases => new CasesHome(state, selected), Arrangement.Store => new StoreHome(state, selected), _ => new HomeScreen(state, selected)
     };
 
-    public override IReadOnlyList<(string, string)> Hints => Current is null ? [("A", T("Select")), ("Menu", T("Quick menu"))] :
-        [("A", Current.Installed ? T("Play") : T("Details")), ("X", T("More")), ("Y", Current.Record.Favorite ? T("Remove favourite") : T("Add favourite")), ("Menu", T("Quick menu"))];
+    public override IReadOnlyList<(string, string)> Hints => Current is null ? [("A", T("Select")), ("Menu", T("Main menu"))] :
+        [("A", Current.Installed ? T("Play") : T("Details")), ("X", T("More")), ("Y", Current.Record.Favorite ? T("Remove favourite") : T("Add favourite")), ("Menu", T("Main menu"))];
 
     public virtual void ShowBehind() => state.ShowBehind(Current is null || state.SceneOnHome ? null : Current, Current is null || state.SceneOnHome ? Quiet ? View.Calm : View.Sky : View.Home);
     /// <summary>True while a list lies over the background.</summary>
