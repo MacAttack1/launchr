@@ -28,7 +28,7 @@ public sealed class HomeScreen : HomePage
     Game? _current;
 
     public override IReadOnlyList<(string, string)> Hints => _current is null ? [("A", T("Select"))] :
-        [("A", _current.Installed ? T("Play") : T("Details")), ("▼", T("More")), ("Y", _current.Record.Favorite ? T("Remove favourite") : T("Add favourite")), ("Menu", T("Quick menu"))];
+        [("A", _current.Installed ? T("Play") : T("Details")), ("▼", T("More")), ("Y", _current.Record.Favorite ? T("Remove favourite") : T("Add favourite")), ("Menu", T("Main menu"))];
 
     public HomeScreen(LauncherState state, Action selected) : base(state, selected)
     {

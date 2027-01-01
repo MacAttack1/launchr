@@ -2,6 +2,17 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.8.5
+- Downloads go on by themselves after the device was switched off or lost its network. LAUNCHR waits for Wi-Fi first, and a lost connection no longer counts as a failure.
+- Fixed: Resume did nothing when Steam itself had the download paused. LAUNCHR now lifts that pause, and starts Steam once more in the background when it does not go on. What you pause yourself stays paused until you choose Resume.
+- New main menu at the left edge, on the guide button: return to or close the game, Home, Library, Downloads, Stores, Settings, Desktop Mode, sleep, restart and shut down. In the launcher, the Menu button opens it too.
+- The quick menu at the right edge is now for the device: volume, brightness, power profile, Wi-Fi, Bluetooth, overlay, display and screenshot. Any controller opens it with Guide and A together.
+- Legion Go S: the left Legion button opens the main menu and the right one the quick menu. Y1 and Y2 are the keys F13 and F14 to Windows, Steam and games, for as long as you hold them. Settings, Buttons lists all four and gives each another action or key.
+- Legion Go S, Legion Go and other Lenovo gaming devices: the power profile switches the device's own modes, Quiet, Balanced and Performance (8, 16 and 25 W on the Legion Go S), which also set the fan.
+- Volume buttons on the device or a keyboard work in Gaming Mode.
+- Bluetooth shows the paired devices at once, says which are connected, and can remove them.
+- Button settings from before this version are kept. Only the guide button moves from the quick menu to the main menu.
+
 ## 0.8.4
 - The ISO no longer lets Windows Update install BIOS and firmware updates by itself, which could happen in the middle of the installation. Graphics, Wi-Fi and all other drivers still come from Windows Update. BIOS updates are now yours to start, from the maker's support page.
 - To change it, in an administrator terminal: `"C:\Program Files\Nightglass\Nightglass.Setup.exe" firmware-updates allow` or `hold`. Devices that already have LAUNCHR keep their setting until you do. Uninstalling LAUNCHR allows them again.

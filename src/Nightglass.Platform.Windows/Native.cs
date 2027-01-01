@@ -83,6 +83,7 @@ static class Native
     [DllImport("user32", SetLastError = true)] public static extern uint GetRawInputDeviceList([Out] RAWINPUTDEVICELIST[]? list, ref uint n, uint size);
     [StructLayout(LayoutKind.Sequential)] public struct RAWINPUTDEVICELIST { public nint device; public uint type; }
     [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)] public static extern uint GetRawInputDeviceInfo(nint device, uint command, ref RID_INFO data, ref uint size);
+    [DllImport("user32", EntryPoint = "GetRawInputDeviceInfoW", CharSet = CharSet.Unicode, SetLastError = true)] public static extern uint GetRawInputDeviceInfo(nint device, uint command, [Out] char[] data, ref uint size);
     [StructLayout(LayoutKind.Explicit, Size = 32)] public struct RID_INFO { [FieldOffset(0)] public uint size; [FieldOffset(4)] public uint type; [FieldOffset(8)] public uint vendor; [FieldOffset(12)] public uint product; [FieldOffset(16)] public uint version; [FieldOffset(20)] public ushort page; [FieldOffset(22)] public ushort usage; }
     [DllImport("user32", SetLastError = true)] public static extern uint GetRawInputData(nint raw, uint command, [Out] byte[]? data, ref uint size, uint headerSize);
     [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)] public static extern nint CreateWindowEx(uint ex, string cls, string? name, uint style, int x, int y, int w, int h, nint parent, nint menu, nint instance, nint param);

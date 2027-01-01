@@ -55,7 +55,8 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         MainWindow? window = null;
         List<IGameDownloader> downloaders = [epic, gog];
         if (stores.OfType<SteamStore>().FirstOrDefault() is { } steam) downloaders.Add(new SteamDownloads(steam, host, programs, () => window?.State.Busy == true));
-        var services = new LauncherServices(new GameLibrary(paths.Library), stores, host, new SystemControls(paths, log.Info), link, new WindowPlatform(), new StoreWindowPlatform(windows), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), new DownloadQueue(paths.Downloads, downloaders, log.Info), [epic, gog], new Nightglass.Core.Themes.ThemeStore(paths.Themes, log.Info), log.Info) { Frames = new FrameFeed(log.Info) };
+        var controls = new SystemControls(paths, log.Info);
+        var services = new LauncherServices(new GameLibrary(paths.Library), stores, host, controls, link, new WindowPlatform(), new StoreWindowPlatform(windows), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), new DownloadQueue(paths.Downloads, downloaders, log.Info) { Online = () => controls.Online }, [epic, gog], new Nightglass.Core.Themes.ThemeStore(paths.Themes, log.Info), log.Info) { Frames = new FrameFeed(log.Info) };
         Speaker.Connect(log);
         MenuMusic.Output = new MusicPlayer(log.Info).Play;
         window = new MainWindow(services, thrifty: software);
@@ -69,7 +70,7 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
             }
             await link.ConnectAsync();
             var begun = window.State.BeginAsync(); // a slow answer from a store must not hold up the rest
-            if (settings.Profile is { } profile) await Task.Run(() => services.System.ApplyProfile(profile));
+            await Task.Run(() => { if (settings.Profile is { } profile) controls.ApplyProfile(profile); else controls.LookAtPower(); });
             window.State.Raise();
             await begun;
         };
@@ -96,12 +97,13 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         var repeat = new NavRepeater(window.Navigate);
         var timer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(16) };
         var clock = System.Diagnostics.Stopwatch.StartNew();
+        var guide = false; // while it is held, the other buttons belong to it: Guide and A is the quick menu, not a press of A
         timer.Tick += (_, _) =>
         {
             var pointing = window.Pointing; // the controller works as a mouse in a store's window
             var active = !pointing && (window.IsActive || window.Quick.IsActive || window.Keyboard.IsVisible);
             timer.Interval = TimeSpan.FromMilliseconds(active || pointing ? 16 : 250); // almost no work while a game is in front
-            pads.Poll(b => { if (pointing) window.PointerDown(b); else if (active) repeat.Press(b); }, b => { window.PointerUp(b); repeat.Release(b); }, () => { window.PointerUp("pad:a"); window.PointerUp("pad:x"); repeat.Reset(); });
+            pads.Poll(b => { if (b == "pad:guide") guide = true; if (guide) return; if (pointing) window.PointerDown(b); else if (active) repeat.Press(b); }, b => { if (b == "pad:guide") guide = false; window.PointerUp(b); repeat.Release(b); }, () => { guide = false; window.PointerUp("pad:a"); window.PointerUp("pad:x"); repeat.Reset(); });
             window.PointerTick(pointing, pads.LeftStick, pads.RightStick, clock.Elapsed.TotalSeconds);
             clock.Restart();
             if (active) repeat.Tick(pads.LeftStick.X, pads.LeftStick.Y, DateTimeOffset.UtcNow); else repeat.Reset();

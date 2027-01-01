@@ -235,14 +235,16 @@ public sealed class UpdatesPanel : UserControl
 public sealed class PowerDialog : Screen
 {
     public override bool IsDialog => true;
+    /// <summary>Does it at once, or asks first when a game could lose something.</summary>
+    public static void Ask(LauncherState state, ScreenHost host, string title, PowerAction action, string verb, Action close)
+    {
+        void Go() { close(); state.Send(new PowerRequest(action)); }
+        if (state.Running is { } r && action != PowerAction.Sleep) host.Push(new ConfirmDialog(title, T("{0} is running. Anything you have not saved in it will be lost.", r.Title), (verb, Go, true), (T("Cancel"), null, false)));
+        else Go();
+    }
     public PowerDialog(LauncherState state, bool desktop = false)
     {
-        void Ask(string title, PowerAction action, string verb)
-        {
-            void Go() { Host.Pop(); state.Send(new PowerRequest(action)); }
-            if (state.Running is { } r && action != PowerAction.Sleep) Host.Push(new ConfirmDialog(title, T("{0} is running. Anything you have not saved in it will be lost.", r.Title), (verb, Go, true), (T("Cancel"), null, false)));
-            else Go();
-        }
+        void Ask(string title, PowerAction action, string verb) => PowerDialog.Ask(state, Host, title, action, verb, () => Host.Pop());
         static Button Item(string icon, string text, Action go) { var b = Ui.Button(Ui.IconText(icon, text), go, "solid"); b.HorizontalContentAlignment = HorizontalAlignment.Left; return b; }
         Content = Ui.Stack(10, Ui.Text(T("Power"), "heading"),
             desktop ? Item("monitor", T("Go to Desktop Mode"), () => { Host.Pop(); state.Send(new SwitchModeRequest(OperatingMode.Desktop)); }) : null,
@@ -322,14 +324,14 @@ public sealed class ButtonsScreen : Screen
     BindingSet _set;
     static (SystemAction Action, string Name)[] Actions =>
     [
-        (SystemAction.QuickMenu, T("Open quick menu")), (SystemAction.ToggleMode, T("Switch between Gaming and Desktop Mode")), (SystemAction.GamingMode, T("Go to Gaming Mode")), (SystemAction.DesktopMode, T("Go to Desktop Mode")),
+        (SystemAction.MainMenu, T("Open main menu")), (SystemAction.QuickMenu, T("Open quick menu")), (SystemAction.Screenshot, T("Take a screenshot")), (SystemAction.ToggleMode, T("Switch between Gaming and Desktop Mode")), (SystemAction.GamingMode, T("Go to Gaming Mode")), (SystemAction.DesktopMode, T("Go to Desktop Mode")),
         (SystemAction.Home, T("Go to Home")), (SystemAction.Settings, T("Open settings")), (SystemAction.PerformanceOverlay, T("Performance overlay")), (SystemAction.SystemInfo, T("System information")), (SystemAction.PowerMenu, T("Power menu"))
     ];
 
     public ButtonsScreen(LauncherState state)
     {
         _state = state;
-        _set = JsonStore.Load(state.S.Paths.Bindings, BindingSet.Default);
+        _set = BindingSet.Load(state.S.Paths.Bindings);
         var p = Ui.Stack(14, Ui.Text(T("Buttons"), "heading"), _status, new ScrollViewer { Content = _rows, MaxHeight = 540 });
         p.Margin = new(56, 36); p.MaxWidth = 900; p.HorizontalAlignment = HorizontalAlignment.Left;
         Content = p;
@@ -341,6 +343,23 @@ public sealed class ButtonsScreen : Screen
     void Build()
     {
         _rows.Children.Clear();
+        // The device's own buttons first, by the names that are printed on them.
+        foreach (var (button, name) in _state.S.System.ExtraButtons)
+            foreach (var press in button == KnownPads.Guide ? new[] { PressKind.Tap, PressKind.Hold } : [PressKind.Tap])
+            {
+                var now = _set.Bindings.FirstOrDefault(b => b.Press == press && b.Buttons is [var only] && only == button);
+                string Say(Binding? b) => b is null ? T("Nothing") : b.Action == SystemAction.PressKey ? T("Key {0}", KeyName(b.Key)) : Actions.FirstOrDefault(a => a.Action == b.Action).Name;
+                var row = new ValueRow(press == PressKind.Hold ? $"{name}, {T("hold")}" : name, Say(now), icon: "gamepad-2");
+                void Give(Binding? b) { _set.Bindings.RemoveAll(x => x.Press == press && x.Buttons is [var only] && only == button); if (b is not null) _set.Bindings.Add(b); Save(); }
+                row.Click += (_, _) => Host.Push(new PickerDialog(name,
+                [
+                    .. Actions.Select(a => (a.Name, now?.Action == a.Action, (Action)(() => Give(new(a.Action, [button], press))))),
+                    .. press == PressKind.Tap ? new[] { (T("A key for Windows and games"), now?.Action == SystemAction.PressKey, (Action)(() => Host.Push(new PickerDialog(name, Keys.Select(k => (KeyName(k), now?.Key == k, (Action)(() => Give(new(SystemAction.PressKey, [button], Key: k))))))))) } : [],
+                    (T("Nothing"), now is null, () => Give(null))
+                ]));
+                _rows.Children.Add(row);
+            }
+        if (_rows.Children.Count > 0) _rows.Children.Add(Ui.Text(T("All actions"), "group"));
         foreach (var (action, name) in Actions)
         {
             var all = _set.Bindings.Where(b => b.Action == action).Select(Describe).ToList();
@@ -354,6 +373,14 @@ public sealed class ButtonsScreen : Screen
         }
         _rows.Children.Add(Ui.Button(T("Restore the original buttons"), () => { _set = BindingSet.Default(); Save(); }));
     }
+
+    // F13 and F14 are on no keyboard, so only what the user ties to them reacts.
+    static readonly string[] Keys = ["7C", "7D", "7E", "7F", "0D", "1B", "20", "09", "10", "11", "12", "45", "46", "47", "49", "4D", "51", "52", "31", "32", "33", "34", "21", "22", "74", "78"];
+    static string KeyName(string? key) => key switch
+    {
+        "0D" => "Enter", "1B" => "Esc", "20" => T("Space"), "09" => "Tab", "10" => "Shift", "11" => "Ctrl", "12" => "Alt", "21" => "Page Up", "22" => "Page Down",
+        { Length: 2 } when Convert.ToInt32(key, 16) is var k => k is >= 0x70 and <= 0x87 ? $"F{k - 0x6F}" : ((char)k).ToString(), _ => "?"
+    };
 
     // The keyboard route out of Gaming Mode always stays.
     static bool IsEmergency(Binding b) => b is { Action: SystemAction.ToggleMode, Buttons.Length: 4 } && b.Buttons.All(k => k.StartsWith("key:", StringComparison.Ordinal));
@@ -380,7 +407,7 @@ public sealed class ButtonsScreen : Screen
     {
         static string One(string id) => id switch
         {
-            "pad:guide" => "Guide", "pad:start" => "Menu", "pad:back" => "View", "key:11" => "Ctrl", "key:12" => "Alt", "key:10" => "Shift",
+            "pad:guide" => "Guide", KnownPads.Quick => "Legion R", "pad:start" => "Menu", "pad:back" => "View", "key:11" => "Ctrl", "key:12" => "Alt", "key:10" => "Shift",
             _ when id.StartsWith("pad:", StringComparison.Ordinal) => id[4..].ToUpperInvariant(), _ when id.StartsWith("hid:", StringComparison.Ordinal) => T("Device button"),
             _ => Convert.ToInt32(id[4..], 16) is var k && k is >= 0x30 and <= 0x5A ? ((char)k).ToString() : k is >= 0x70 and <= 0x87 ? $"F{k - 0x6F}" : $"Key {id[4..]}"
         };

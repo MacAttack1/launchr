@@ -46,6 +46,8 @@ jobs:
           sc.exe start NightglassCheck
           Start-Sleep 3
           & artifacts\check\Nightglass.Windows.Check.exe; $code = $LASTEXITCODE
+          Write-Host "--- power modes and buttons"
+          & artifacts\check\Nightglass.Windows.Check.exe buttons; if ($LASTEXITCODE) { $code = 1 }
           Write-Host "--- both ways to count, side by side"
           sc.exe stop NightglassCheck | Out-Null; Start-Sleep 3
           foreach ($way in "--no_track_display", "--v1_metrics", "--v1_metrics --no_track_display", "") {

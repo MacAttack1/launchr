@@ -78,6 +78,15 @@ public sealed class DownloadQueue
 
     /// <summary>How long to wait before another try after a failure, for example while Wi-Fi comes back.</summary>
     public TimeSpan Pause { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>Whether the internet can be reached. Right after the device starts or wakes up, Wi-Fi is often not there yet.</summary>
+    public Func<bool>? Online { get; init; }
+    /// <summary>How long between two looks at the network.</summary>
+    public TimeSpan Look { get; init; } = TimeSpan.FromSeconds(3);
+    // Windows is not right about every network, so after this many looks a download is tried anyway.
+    const int MostLooks = 60;
+    int _looks; bool _looking;
+    /// <summary>True while downloads wait for the network.</summary>
+    public bool Offline { get { lock (_gate) return _looking; } }
 
     public DownloadQueue(string path, IEnumerable<IGameDownloader> stores, Action<string> log, TimeProvider? time = null)
     {
@@ -102,7 +111,17 @@ public sealed class DownloadQueue
     public Func<Task>? Remover(StoreGame game) => _stores.GetValueOrDefault(game.StoreId)?.Remover(game);
 
     /// <summary>Called once the library is known. Until then nothing is downloaded.</summary>
-    public void Start() { lock (_gate) _started = true; Next(); }
+    public void Start()
+    {
+        lock (_gate)
+        {
+            // What broke off before the device was switched off gets another chance. What the user paused stays paused.
+            foreach (var i in _items.Where(i => i is { State: DownloadState.Failed, Problem: DownloadProblem.Other or DownloadProblem.NotStarted or null })) Renew(i);
+            _started = true;
+        }
+        Changed?.Invoke(true);
+        Next();
+    }
 
     public DownloadItem Add(StoreGame game, string gameKey, string drive)
     {
@@ -202,13 +221,22 @@ public sealed class DownloadQueue
     {
         DownloadItem? item;
         TimeSpan? wait = null;
+        var offline = false;
         lock (_gate)
         {
             if (_active is not null || !_started) return;
             var now = _time.GetUtcNow();
             var ready = _items.Where(i => i.State == DownloadState.Waiting && _stores.ContainsKey(i.StoreId) && (!_held || _stores[i.StoreId].CaresForGames)).ToList();
             item = ready.FirstOrDefault(i => i.NotBefore <= now);
-            if (item is null) { if (ready.Count > 0) wait = ready.Min(i => i.NotBefore) - now; }
+            if (item is not null && Online?.Invoke() == false && _looks < MostLooks)
+            {
+                (item, offline) = (null, true);
+                if (_looking) return; // one that looks is enough
+                _looking = true;
+            }
+            else if (item is not null) { _looks = 0; _looking = false; }
+            if (offline) { }
+            else if (item is null) { if (ready.Count > 0) wait = ready.Min(i => i.NotBefore) - now; }
             else
             {
                 (item.State, item.Phase, item.Installed) = (DownloadState.Running, DownloadPhase.Preparing, null);
@@ -221,8 +249,26 @@ public sealed class DownloadQueue
             }
         }
         if (item is not null) Changed?.Invoke(true);
+        else if (offline) { _log("Downloads wait for the network"); Changed?.Invoke(true); _ = LookAsync(); }
         else if (wait is { } w) _ = Later(w);
         async Task Later(TimeSpan t) { await Task.Delay(t + TimeSpan.FromMilliseconds(50), _time); Next(); }
+    }
+
+    async Task LookAsync()
+    {
+        while (true)
+        {
+            await Task.Delay(Look, _time);
+            var there = Online?.Invoke() != false;
+            lock (_gate)
+            {
+                if (!there && ++_looks < MostLooks) continue;
+                _looking = false;
+            }
+            Changed?.Invoke(true);
+            Next();
+            return;
+        }
     }
 
     async Task WorkAsync(DownloadItem item, CancellationTokenSource stop)
@@ -253,6 +299,7 @@ public sealed class DownloadQueue
             lock (_gate)
             {
                 if (stop.IsCancellationRequested) { } // the user stopped it, which is why it failed
+                else if (problem == DownloadProblem.Other && Online?.Invoke() == false) { item.State = DownloadState.Waiting; item.NotBefore = default; } // no fault of the download
                 else if (problem == DownloadProblem.Other && ++item.Tries < 3) { item.State = DownloadState.Waiting; item.NotBefore = _time.GetUtcNow() + Pause * item.Tries; }
                 else { (item.State, item.Problem, item.Detail) = (DownloadState.Failed, problem, e.Message); tell = () => Failed?.Invoke(item); }
             }

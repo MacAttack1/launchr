@@ -11,7 +11,7 @@ using Nightglass.Launcher.UI.Screens;
 namespace Nightglass.Launcher.UI;
 
 /// <summary>
-/// The quick menu: a topmost window at the right edge, over the launcher, the desktop or a borderless game.
+/// The main menu at the left edge and the quick menu at the right one: a topmost window over the launcher, the desktop or a borderless game.
 /// It never injects into games, so it is safe with anti-cheat, and exclusive-fullscreen games minimise when it opens.
 /// </summary>
 public sealed class QuickMenuWindow : Window
@@ -23,7 +23,7 @@ public sealed class QuickMenuWindow : Window
     public QuickMenuWindow(LauncherState state)
     {
         _state = state;
-        Title = Product.Name + " quick menu";
+        Title = Product.Name + " menu";
         SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; Topmost = true; CanResize = false;
         WindowStartupLocation = WindowStartupLocation.Manual;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
@@ -38,21 +38,38 @@ public sealed class QuickMenuWindow : Window
     bool _busy;
     public ScreenHost Host => _host;
 
-    public void Toggle() { if (IsVisible) CloseMenu(); else Open(null); }
+    /// <summary>The main menu comes from the left: where to go, and the device itself. The quick menu comes from the right: what one changes during a game.</summary>
+    public bool Main { get; private set; }
+    /// <summary>A page of the launcher was chosen in the main menu.</summary>
+    public event Action<int>? PageWanted;
 
-    public void Open(Func<LauncherState, Screen>? extra)
+    public void Toggle(bool main = false)
+    {
+        if (!IsVisible) Open(null, main);
+        else if (Main == main) CloseMenu();
+        else Fill(null, main); // straight from one to the other
+    }
+
+    public void Open(Func<LauncherState, Screen>? extra, bool main = false)
     {
         _before = _state.S.Windows.Foreground;
+        Fill(extra, main);
+    }
+
+    void Fill(Func<LauncherState, Screen>? extra, bool main)
+    {
+        Main = main;
         _host.Clear();
         if (Screens.Primary is { } screen)
         {
             var area = screen.Bounds;
             var width = Math.Min(area.Width, (int)(area.Height / 800.0 * 480 * _state.S.Settings.InterfaceScale));
-            Position = new(area.Right - width, area.Y);
+            Position = new(main ? area.X : area.Right - width, area.Y);
             (Width, Height) = (width / screen.Scaling, area.Height / screen.Scaling);
         }
+        ((Border)Content!).BorderThickness = main ? new(0, 0, 1.5, 0) : new(1.5, 0, 0, 0);
         Show();
-        _host.Push(new QuickScreen(_state, this));
+        _host.Push(main ? new MainScreen(_state, this) : new QuickScreen(_state, this));
         if (extra is not null) _host.Push(extra(_state));
         if (TryGetPlatformHandle()?.Handle is { } h) _state.S.Windows.Activate(h);
     }
@@ -60,16 +77,22 @@ public sealed class QuickMenuWindow : Window
     public void HideOnly() { Hide(); _host.Clear(); }
     public void CloseMenu() { HideOnly(); if (_before != 0) _state.S.Windows.Activate(_before); }
 
-    sealed class QuickScreen : Screen
+    static Control Group(params Control?[] rows) => Ui.Glass(Ui.Stack(2, rows), 6);
+    static DockPanel Column(Control top, Control rows)
     {
-        public QuickScreen(LauncherState st, QuickMenuWindow w)
-        {
-            Loaded += (_, _) => Build(st, w);
-        }
+        var dock = new DockPanel { Margin = new(20, 28, 20, 12), Width = 440 };
+        DockPanel.SetDock(top, Dock.Top); top.Margin = new(20, 0, 20, 14);
+        dock.Children.AddRange([top, new ScrollViewer { Content = rows }]);
+        return dock;
+    }
+    static Control Clock(LauncherState st) => Ui.Split(Ui.Text(DateTime.Now.ToString("t"), "heading"), Ui.Line(10, Ui.Text(BatterySign.Say(st.S.System.Battery), "quiet"), new BatterySign(st.S.System.Battery, 26)));
+
+    sealed class MainScreen : Screen
+    {
+        public MainScreen(LauncherState st, QuickMenuWindow w) => Loaded += (_, _) => { if (Content is null) Build(st, w); };
         void Build(LauncherState st, QuickMenuWindow w)
         {
             var gaming = st.Mode == OperatingMode.Gaming;
-            static Control Group(params Control?[] rows) => Ui.Glass(Ui.Stack(2, rows), 6);
             var rows = Ui.Stack(12);
             if (st.Running is { } g)
             {
@@ -77,31 +100,59 @@ public sealed class QuickMenuWindow : Window
                 rows.Children.Add(Group(name, Ui.Button(Ui.IconText("play", T("Return to game")), w.CloseMenu),
                     Ui.Button(Ui.IconText("x", T("Close game")), () => Host.Push(new ConfirmDialog(T("Close {0}?", g.Title), T("Save your progress in the game first."), (T("Close"), () => { w.CloseMenu(); st.Send(new StopGameRequest(false)); }, false), (T("Force it to close"), () => { w.CloseMenu(); st.Send(new StopGameRequest(true)); }, true), (T("Cancel"), null, false))))));
             }
-            rows.Children.Add(Group(ControlRows.Volume(st), ControlRows.Brightness(st)));
-            rows.Children.Add(Group(ControlRows.Profile(st, Host), ControlRows.Overlay(st, Host, 424), ControlRows.Display(st, Host), ControlRows.Network(st, RadioKind.WiFi, () => Host.Push(new WifiPanel(st))), ControlRows.Radio(st, RadioKind.Bluetooth)));
+            Button Page(string icon, string text, int page) => Ui.Button(Ui.IconText(icon, text), () => { w.HideOnly(); w.PageWanted?.Invoke(page); });
+            if (st.S.Settings.SetupDone)
+            {
+                var downloads = new ValueRow(T("Downloads"), "", icon: "download");
+                downloads.Click += (_, _) => { w.HideOnly(); w.PageWanted?.Invoke(Frame.Downloads); };
+                void Tell()
+                {
+                    var queue = st.S.Downloads;
+                    downloads.Value = queue.Active is { } now ? ProgressPanel.Now(st, now).Share is { } f ? $"{Math.Floor(f * 100):0}%" : T("Starting") : queue.Items.Count(i => i.State is not Nightglass.Core.Downloads.DownloadState.Done) is var n and > 0 ? n.ToString() : "";
+                }
+                AttachedToVisualTree += (_, _) => { st.DownloadMoved -= Tell; st.DownloadMoved += Tell; Tell(); };
+                DetachedFromVisualTree += (_, _) => st.DownloadMoved -= Tell;
+                st.DownloadMoved += Tell; Tell();
+                rows.Children.Add(Group(Page("house", T("Home"), Frame.Home), Page("library-big", T("Library"), Frame.Library), downloads, Page("store", T("Stores"), Frame.Stores), Page("settings", T("Settings"), Frame.Settings)));
+            }
             rows.Children.Add(Group(
-                ControlRows.Capture(st, () => { w._busy = true; w.Hide(); }, () => { w._busy = false; w.HideOnly(); if (w._before != 0) st.S.Windows.Activate(w._before); }),
-                Ui.Button(Ui.IconText(gaming ? "monitor" : "gamepad-2", gaming ? T("Switch to Desktop Mode") : T("Return to Gaming Mode")), () => { w.HideOnly(); st.Send(new SwitchModeRequest(gaming ? OperatingMode.Desktop : OperatingMode.Gaming)); }),
-                Ui.Button(Ui.IconText("power", T("Power")), () => Host.Push(new PowerDialog(st)))));
-            var top = Ui.Split(Ui.Text(DateTime.Now.ToString("t"), "heading"), Ui.Line(10, Ui.Text(BatterySign.Say(st.S.System.Battery), "quiet"), new BatterySign(st.S.System.Battery, 26)));
-            var dock = new DockPanel { Margin = new(20, 28, 20, 12), Width = 440 };
-            DockPanel.SetDock(top, Dock.Top); top.Margin = new(20, 0, 20, 14);
-            dock.Children.AddRange([top, new ScrollViewer { Content = rows }]);
-            Content = dock;
+                Ui.Button(Ui.IconText("sliders-horizontal", T("Quick menu")), () => w.Toggle()),
+                Ui.Button(Ui.IconText(gaming ? "monitor" : "gamepad-2", gaming ? T("Switch to Desktop Mode") : T("Return to Gaming Mode")), () => { w.HideOnly(); st.Send(new SwitchModeRequest(gaming ? OperatingMode.Desktop : OperatingMode.Gaming)); })));
+            Button Power(string icon, string text, string title, PowerAction action) => Ui.Button(Ui.IconText(icon, text), () => PowerDialog.Ask(st, Host, title, action, text, w.HideOnly));
+            rows.Children.Add(Group(Power("moon", T("Sleep"), T("Sleep?"), PowerAction.Sleep), Power("rotate-ccw", T("Restart"), T("Restart?"), PowerAction.Restart), Power("power", T("Shut down"), T("Shut down?"), PowerAction.ShutDown)));
+            Content = Column(Clock(st), rows);
         }
     }
 
-    // The same Wi-Fi screen, narrowed to the panel.
-    sealed class WifiPanel : Screen
+    sealed class QuickScreen : Screen
     {
-        public WifiPanel(LauncherState st) => _inner = new(st);
-        readonly WifiScreen _inner;
+        public QuickScreen(LauncherState st, QuickMenuWindow w) => Loaded += (_, _) => { if (Content is null) Build(st, w); };
+        void Build(LauncherState st, QuickMenuWindow w)
+        {
+            var volume = ControlRows.Volume(st);
+            var capture = ControlRows.Capture(st, () => { w._busy = true; w.Hide(); }, () => { w._busy = false; w.HideOnly(); if (w._before != 0) st.S.Windows.Activate(w._before); });
+            var rows = Ui.Stack(12,
+                Group(volume, ControlRows.Brightness(st)),
+                ControlRows.PowerModes(st, Host),
+                Group(ControlRows.Network(st, RadioKind.WiFi, () => Host.Push(new Narrow(new WifiScreen(st)))), ControlRows.Network(st, RadioKind.Bluetooth, () => Host.Push(new Narrow(new BluetoothScreen(st))))),
+                Group(ControlRows.Overlay(st, Host, 424), ControlRows.Display(st, Host), capture));
+            // The device's own volume buttons work while the menu is open.
+            var look = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            look.Tick += (_, _) => volume?.Refresh?.Invoke();
+            look.Start(); DetachedFromVisualTree += (_, _) => look.Stop(); AttachedToVisualTree += (_, _) => look.Start();
+            Content = Column(Clock(st), rows);
+        }
+    }
+
+    // The full-size pages for Wi-Fi and Bluetooth, narrowed to the panel.
+    sealed class Narrow(Screen inner) : Screen
+    {
         public override void OnShown()
         {
             if (Content is not null) return;
-            _inner.Host = Host;
-            if (_inner.Content is StackPanel p) { p.Width = 424; p.Margin = new(28); }
-            Content = _inner;
+            inner.Host = Host;
+            if (inner.Content is StackPanel p) { p.Width = 424; p.Margin = new(28); }
+            Content = inner;
         }
     }
 }

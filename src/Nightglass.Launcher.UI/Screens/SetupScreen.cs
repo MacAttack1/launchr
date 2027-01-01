@@ -161,12 +161,12 @@ public sealed class SetupScreen : Screen
     Control QuickButton()
     {
         _learned = Ui.Paragraph(T("Holding the guide button always works as well."), 640);
-        var set = JsonStore.Load(_state.S.Paths.Bindings, BindingSet.Default);
+        var set = BindingSet.Load(_state.S.Paths.Bindings);
         var own = set.Bindings.Where(b => b.Action == SystemAction.QuickMenu).Select(ButtonsScreen.Describe).ToList();
         if (own.Count > 0) _learned.Text = T("Now: {0}", string.Join(" / ", own.Take(3)));
         var learn = Ui.Button(Ui.IconText("gamepad-2", T("Choose a button")), () => { _learning = true; _learned.Text = T("Press the button now. Waiting 8 seconds."); _state.Send(new LearnButtonRequest()); }, "solid");
         learn.HorizontalAlignment = HorizontalAlignment.Left;
-        return Page(T("Pick a quick menu button"), T("The quick menu holds volume, brightness, Wi-Fi and power, also during a game. If your device has a spare button, use it for this."), learn, _learned);
+        return Page(T("Pick a quick menu button"), T("The quick menu holds volume, brightness, the power profile, Wi-Fi and Bluetooth, also during a game. If your device has a spare button, use it for this."), learn, _learned);
     }
 
     void OnMessage(SessionMessage m) => Dispatcher.UIThread.Post(() =>
@@ -175,7 +175,7 @@ public sealed class SetupScreen : Screen
         _learning = false;
         if (l.ButtonId is null) { _learned.Text = T("No button was seen. You can try again or continue without one."); return; }
         if (ButtonsScreen.UsedByGames(l.ButtonId)) { _learned.Text = T("Games use that button. Choose another."); return; }
-        var set = JsonStore.Load(_state.S.Paths.Bindings, BindingSet.Default);
+        var set = BindingSet.Load(_state.S.Paths.Bindings);
         set.Bindings.RemoveAll(b => b.Buttons is [var only] && only == l.ButtonId && b.Press == PressKind.Tap);
         set.Bindings.Add(new(SystemAction.QuickMenu, [l.ButtonId], PressKind.Tap));
         JsonStore.Save(_state.S.Paths.Bindings, set);
@@ -187,7 +187,7 @@ public sealed class SetupScreen : Screen
     {
         PerformanceProfile? none = null;
         return Page(T("Battery or speed?"), T("Sets how hard the processor works. You can switch at any time in the quick menu."),
-            Choices(Enum.GetValues<PerformanceProfile>().Select(p => ((PerformanceProfile?)p, (Control)Ui.Text(p.Name()))).Prepend((none, Ui.Text(T("Windows default")))).Select(x => (new Choice(x.Item1), x.Item2)),
+            Choices(ControlRows.Profiles(_state.S.System).Select(p => ((PerformanceProfile?)p, (Control)Ui.Text(ControlRows.NameOf(_state.S.System, p)))).Prepend((none, Ui.Text(T("Windows default")))).Select(x => (new Choice(x.Item1), x.Item2)),
                 c => c.Value == _state.S.System.ActiveProfile, c =>
                 {
                     if (c.Value is { } p) { if (!_state.S.System.ApplyProfile(p)) _state.Tell(T("Windows did not accept every setting in this profile.")); } else _state.S.System.RestoreOriginalPower();
@@ -201,6 +201,6 @@ public sealed class SetupScreen : Screen
         var games = _state.S.Library.Games.Count;
         Control Line(string icon, string text) { var t = Ui.Paragraph(text, 560); t.Foreground = Ui.Brush("Canvas"); return Ui.Line(16, new Icon(icon, 26) { Foreground = Ui.Brush("Signal") }, t); }
         return Page(T("Everything is ready"), games == 0 ? T("Install a game in one of your stores and it appears on Home by itself.") : games == 1 ? T("1 game is waiting for you.") : T("{0} games are waiting for you.", games),
-            Ui.Stack(16, Line("sliders-horizontal", T("Menu opens the quick menu. In a game, press Guide or hold View and Menu.")), Line("monitor", T("Desktop Mode is in the quick menu, or press Ctrl+Alt+Shift+D.")), Line("refresh-cw", T("When an update is ready, the next restart installs it."))));
+            Ui.Stack(16, Line("sliders-horizontal", T("The guide button opens the main menu, also in a game. Guide and A together, or View and Menu held, open the quick menu.")), Line("monitor", T("Desktop Mode is in the main menu, or press Ctrl+Alt+Shift+D.")), Line("refresh-cw", T("When an update is ready, the next restart installs it."))));
     }
 }

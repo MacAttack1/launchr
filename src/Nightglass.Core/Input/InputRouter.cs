@@ -16,7 +16,12 @@ public sealed class InputRouter
 
     public InputRouter(BindingSet set) => _set = set;
     public event Action<SystemAction>? Triggered;
-    public void Load(BindingSet set) { lock (_gate) { _set = set; _down.Clear(); _fired.Clear(); _consumed = false; } }
+    /// <summary>A button that stands for a key went down or up. The key stays down for as long as the button does.</summary>
+    public event Action<string, bool>? KeyMoved;
+    readonly Dictionary<string, string> _keys = [];
+    void LetGo(Func<string, bool> which) { foreach (var b in _keys.Keys.Where(which).ToList()) if (_keys.Remove(b, out var key)) KeyMoved?.Invoke(key, false); }
+
+    public void Load(BindingSet set) { lock (_gate) { LetGo(_ => true); _set = set; _down.Clear(); _fired.Clear(); _consumed = false; } }
 
     public void Press(string button, DateTimeOffset now)
     {
@@ -25,6 +30,7 @@ public sealed class InputRouter
         {
             if (!_down.Add(button)) return; // keyboard auto-repeat
             _lastPress = now;
+            if (_set.Bindings.FirstOrDefault(b => b is { Action: SystemAction.PressKey, Key: not null, Buttons: [var only] } && only == button) is { } k) { _keys[button] = k.Key!; KeyMoved?.Invoke(k.Key!, true); return; }
             // A multi-button tap chord fires as soon as it is complete.
             if (_set.Bindings.FirstOrDefault(b => b.Press == PressKind.Tap && b.Buttons.Length > 1 && IsExactly(b)) is { } chord)
             {
@@ -41,8 +47,9 @@ public sealed class InputRouter
         lock (_gate)
         {
             if (!_down.Contains(button)) return;
+            LetGo(b => b == button);
             if (!_consumed && _down.Count == 1)
-                action = _set.Bindings.FirstOrDefault(b => b.Press == PressKind.Tap && b.Buttons is [var only] && only == button)?.Action;
+                action = _set.Bindings.FirstOrDefault(b => b.Press == PressKind.Tap && b.Action != SystemAction.PressKey && b.Buttons is [var only] && only == button)?.Action;
             _down.Remove(button);
             if (_down.Count == 0) { _consumed = false; _fired.Clear(); }
             else _consumed = true; // letting go of part of a chord is not a tap of the rest
@@ -67,7 +74,7 @@ public sealed class InputRouter
     }
 
     /// <summary>Forget held buttons, for example when a controller disconnects.</summary>
-    public void ReleaseAll(string prefix) { lock (_gate) { _down.RemoveWhere(b => b.StartsWith(prefix, StringComparison.Ordinal)); if (_down.Count == 0) _consumed = false; } }
+    public void ReleaseAll(string prefix) { lock (_gate) { LetGo(b => b.StartsWith(prefix, StringComparison.Ordinal)); _down.RemoveWhere(b => b.StartsWith(prefix, StringComparison.Ordinal)); if (_down.Count == 0) _consumed = false; } }
 
     bool IsExactly(Binding b) => b.Buttons.Length == _down.Count && b.Buttons.All(_down.Contains);
 }

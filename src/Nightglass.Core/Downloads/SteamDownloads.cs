@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using Nightglass.Contracts;
 using Nightglass.Core.Stores;
 namespace Nightglass.Core.Downloads;
@@ -39,11 +40,11 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
         if (!uint.TryParse(item.GameId, out _)) throw new DownloadException(DownloadProblem.NotStarted, "Not a Steam number: " + item.GameId);
         try
         {
-            var manifest = Existing(root, item.GameId);
+            var manifest = Existing(root, item.GameId); var ran = manifest is not null && programs.AnyRunning(root);
             if (manifest is null) manifest = await BeginAsync(root, item, stop);
-            else if (!programs.AnyRunning(root)) StartHidden(root);
+            else if (!programs.AnyRunning(root)) { Wake(manifest); StartHidden(root); }
             item.Note = manifest;
-            await FollowAsync(root, manifest, item, report, stop);
+            await FollowAsync(root, manifest, ran, item, report, stop);
         }
         catch (OperationCanceledException) when (!gameRuns())
         {
@@ -51,6 +52,30 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
             if (!await CloseAsync(root)) host.Log("Steam did not close, so it may go on downloading");
             throw;
         }
+    }
+
+    /// <summary>
+    /// The same file without Steam's marks for "paused" and "later". Steam keeps them when it is closed or the power goes, and a
+    /// download that has one does not go on when Steam starts. Everything else stays as Steam wrote it.
+    /// </summary>
+    internal static string Awake(string text)
+    {
+        const int paused = 512, required = 2, busy = 256 | 524288 | 1048576 | 2097152 | 4194304;
+        text = Regex.Replace(text, "(\"StateFlags\"\\s+\")(\\d+)\"", m => int.TryParse(m.Groups[2].Value, out var flags) && (flags & paused) != 0 ? $"{m.Groups[1].Value}{flags & ~(paused | busy) | required}\"" : m.Value);
+        return Regex.Replace(text, "(\"ScheduledAutoUpdate\"\\s+\")[1-9]\\d*\"", "${1}0\"");
+    }
+    /// <summary>Only while Steam is closed: it reads the file when it starts, and writes over it while it runs.</summary>
+    void Wake(string manifest)
+    {
+        try
+        {
+            var text = File.ReadAllText(manifest);
+            if (Awake(text) is var now && now == text) return;
+            File.WriteAllText(manifest + ".new", now, new UTF8Encoding(false));
+            File.Move(manifest + ".new", manifest, true);
+            host.Log("Steam had this download paused, so the pause was lifted");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { host.Log("Pause in Steam: " + e.Message); }
     }
 
     async Task<string> BeginAsync(string root, DownloadItem item, CancellationToken stop)
@@ -100,9 +125,13 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
         }
     }
 
-    async Task FollowAsync(string root, string manifest, DownloadItem item, Action<DownloadProgress> report, CancellationToken stop)
+    /// <param name="ran">Steam was open before this began.</param>
+    async Task FollowAsync(string root, string manifest, bool ran, DownloadItem item, Action<DownloadProgress> report, CancellationToken stop)
     {
-        var (missing, closed) = (0, 0);
+        var (missing, closed, restarts) = (0, 0, 0);
+        var (began, alive, last) = (DateTime.Now, ran && SteamLog.Read(root, item.GameId) is not null, ""); // an open Steam that is busy with it already
+        // How long Steam may do nothing before it is started again with the pause lifted. Just started, it has to sign in first.
+        var quiet = TimeSpan.Zero; var patience = ran ? Patience.Running * 2 : Patience.Started;
         while (true)
         {
             Vdf? app = null;
@@ -114,10 +143,24 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
                 int.TryParse(app.Text("StateFlags"), out var flags);
                 double N(string name) => double.TryParse(app.Text(name), CultureInfo.InvariantCulture, out var n) ? n : 0;
                 if ((flags & 4) != 0 && (flags & (2 | 256 | 1024)) == 0) return;
-                report(Progress(flags, N("BytesDownloaded"), N("BytesToDownload"), N("BytesStaged"), N("BytesToStage"), SteamLog.Read(root, item.GameId), () => Size(Arriving(manifest, item.GameId)), DateTime.Now));
+                var log = SteamLog.Read(root, item.GameId);
+                report(Progress(flags, N("BytesDownloaded"), N("BytesToDownload"), N("BytesStaged"), N("BytesToStage"), log, () => Size(Arriving(manifest, item.GameId)), DateTime.Now));
+                var now = $"{flags} {app.Text("BytesDownloaded")} {app.Text("BytesStaged")} {app.Text("BytesToDownload")}";
+                if (log?.AliveSince(began) == true || last.Length > 0 && now != last) alive = true;
+                last = now;
+                // Once it was seen to move, only Steam's own mark counts: a large game is silent for long while files are checked.
+                var asleep = (flags & 512) != 0;
+                quiet = gameRuns() || alive && !asleep ? TimeSpan.Zero : quiet + Beat;
+                if (restarts < 2 && !gameRuns() && programs.AnyRunning(root) && (asleep && !alive || quiet >= patience))
+                {
+                    host.Log(asleep ? "The download is paused in Steam, so Steam is restarted without the pause" : "Steam does not go on with the download, so it is restarted");
+                    restarts++;
+                    if (await CloseAsync(root)) { Wake(manifest); stop.ThrowIfCancellationRequested(); StartHidden(root); }
+                    (began, alive, last, quiet, patience, closed) = (DateTime.Now, false, "", TimeSpan.Zero, Patience.Started, 0);
+                }
             }
             closed = programs.AnyRunning(root) ? 0 : closed + 1;
-            if (closed == 20) { host.Log("Steam was closed, so it is started again"); StartHidden(root); }
+            if (closed == 20) { host.Log("Steam was closed, so it is started again"); Wake(manifest); StartHidden(root); }
             if (closed > 60) throw new DownloadException(DownloadProblem.Other, "Steam does not stay open");
             await Task.Delay(Beat, stop);
         }
@@ -205,7 +248,9 @@ sealed class SteamLog
 {
     public double Got, Total, ToStage;
     public DownloadPhase? Phase;
-    DateTime _started;
+    DateTime _started, _seen;
+    /// <summary>Steam wrote something about this download after this moment, so the lines are not left over from before a power cut.</summary>
+    public bool AliveSince(DateTime moment) => _seen >= moment.AddSeconds(-1);
     readonly List<(DateTime At, double Bytes)> _speeds = [];
 
     public static SteamLog? Read(string root, string id)
@@ -237,14 +282,15 @@ sealed class SteamLog
             if (rest.StartsWith(mine, StringComparison.Ordinal))
             {
                 rest = rest[mine.Length..];
-                if (rest.StartsWith("update started", StringComparison.Ordinal)) { log = new() { _started = at }; (log.Got, log.Total) = Pair(rest, "download "); log.ToStage = Pair(rest, "stage ").All; }
+                if (rest.StartsWith("update started", StringComparison.Ordinal)) { log = new() { _started = at, _seen = at }; (log.Got, log.Total) = Pair(rest, "download "); log.ToStage = Pair(rest, "stage ").All; }
                 else if (rest.StartsWith("update canceled", StringComparison.Ordinal) || rest.StartsWith("finished update", StringComparison.Ordinal)) log = null;
-                else if (log is not null && rest.StartsWith("update changed : ", StringComparison.Ordinal))
+                else if (log is not null) log._seen = at;
+                if (log is not null && rest.StartsWith("update changed : ", StringComparison.Ordinal))
                     log.Phase = rest.Contains("Downloading", StringComparison.Ordinal) ? DownloadPhase.Downloading
                         : rest.Contains("Committing", StringComparison.Ordinal) || rest.Contains("Staging", StringComparison.Ordinal) || rest.Contains("Verifying", StringComparison.Ordinal) || rest.Contains("Running Script", StringComparison.Ordinal) ? DownloadPhase.Installing
                         : rest.Contains("Preallocating", StringComparison.Ordinal) || rest.Contains("Reconfiguring", StringComparison.Ordinal) ? DownloadPhase.Preparing : log.Phase;
             }
-            else if (log is not null && Speed(rest) is { } bits) log._speeds.Add((at, bits * 1e6 / 8));
+            else if (log is not null && Speed(rest) is { } bits) { log._speeds.Add((at, bits * 1e6 / 8)); log._seen = at; }
         }
         return log;
     }

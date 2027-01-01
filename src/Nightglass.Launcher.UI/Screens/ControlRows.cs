@@ -18,6 +18,7 @@ public static class ControlRows
         void Show() { row.Percent = sys.Volume ?? 0; row.Value = Label(); }
         row = new ValueRow(T("Volume"), Label(), bar: true, icon: "volume-2") { Percent = v, Adjust = d => { if (sys.Muted) sys.Muted = false; sys.Volume = Math.Clamp((int)row.Percent + d, 0, 100); Show(); } };
         row.Click += (_, _) => { sys.Muted = !sys.Muted; Show(); };
+        row.Refresh = Show;
         return row;
     }
 
@@ -48,14 +49,67 @@ public static class ControlRows
 
     public static ValueRow Profile(LauncherState st, ScreenHost host)
     {
-        string Name() => st.S.System.ActiveProfile?.Name() ?? T("Windows default");
+        var sys = st.S.System;
+        string Name() => sys.ActiveProfile is { } now ? NameOf(sys, now) : T("Windows default");
         var row = new ValueRow(T("Power profile"), Name(), icon: "gauge");
-        row.Click += (_, _) => host.Push(new PickerDialog(T("Power profile"), Enum.GetValues<PerformanceProfile>().Select(p => (p.Name(), p == st.S.System.ActiveProfile, (Action)(() =>
-        {
-            if (!st.S.System.ApplyProfile(p)) { st.Tell(T("Windows did not accept every setting in this profile.")); }
-            st.S.Settings.Profile = p; st.S.SaveSettings(); row.Value = Name();
-        }))).Append((T("Windows default"), st.S.System.ActiveProfile is null, () => { st.S.System.RestoreOriginalPower(); st.S.Settings.Profile = null; st.S.SaveSettings(); row.Value = Name(); }))));
+        row.Click += (_, _) => host.Push(new PickerDialog(T("Power profile"), Profiles(sys).Select(p => (NameOf(sys, p), p == sys.ActiveProfile, (Action)(() => Use(st, p, () => row.Value = Name()))))
+            .Append((T("Windows default"), sys.ActiveProfile is null, () => Use(st, null, () => row.Value = Name())))));
         return row;
+    }
+
+    /// <summary>The device's own modes where it has them, otherwise LAUNCHR's profiles.</summary>
+    public static IReadOnlyList<PerformanceProfile> Profiles(ISystemControls sys) => sys.HasDeviceModes ? DevicePower.Profiles : Enum.GetValues<PerformanceProfile>();
+    static string Plain(ISystemControls sys, PerformanceProfile p) => sys.HasDeviceModes && p == PerformanceProfile.BatterySaver ? T("Quiet") : p.Name();
+    public static string NameOf(ISystemControls sys, PerformanceProfile p) => Plain(sys, p) + (sys.Watts(p) is { } w ? $", {w} W" : "");
+
+    /// <summary>Changes the profile without holding up the interface: the device takes a moment to answer.</summary>
+    /// <param name="p">Null for the settings from before LAUNCHR.</param>
+    public static async void Use(LauncherState st, PerformanceProfile? p, Action show)
+    {
+        bool ok;
+        try { ok = await Task.Run(() => p is { } wanted ? st.S.System.ApplyProfile(wanted) : st.S.System.RestoreOriginalPower()); }
+        catch (Exception e) { st.S.Log("Power profile: " + e); ok = false; }
+        if (!ok) st.Tell(st.S.System.HasDeviceModes ? T("The device did not accept this power profile.") : T("Windows did not accept every setting in this profile."));
+        st.S.Settings.Profile = p; st.S.SaveSettings();
+        show();
+    }
+
+    /// <summary>The profiles side by side, one press each.</summary>
+    public static Control PowerModes(LauncherState st, ScreenHost host)
+    {
+        var sys = st.S.System;
+        var place = new ContentControl { HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+        void Build()
+        {
+            if (!sys.HasDeviceModes) { place.Content = Ui.Glass(Profile(st, host), 6); return; }
+            var all = DevicePower.Profiles;
+            var g = new Grid { ColumnDefinitions = new(string.Join(',', all.Select(_ => "*"))), ColumnSpacing = 4 };
+            var marks = new List<Action>();
+            for (var i = 0; i < all.Count; i++)
+            {
+                var p = all[i];
+                var name = Ui.Text(Plain(sys, p), "small"); var watts = Ui.Text(sys.Watts(p) is { } w ? $"{w} W" : "", "strong");
+                name.HorizontalAlignment = watts.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center; watts.IsVisible = watts.Text != "";
+                var line = new Border { Height = 4, CornerRadius = new(2), Width = 44, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+                line.Bind(Border.BackgroundProperty, line.GetResourceObservable("Canvas"));
+                var b = Ui.Button(Ui.Stack(3, watts, name, line), () => Use(st, p, () => marks.ForEach(m => m())));
+                b.Padding = new(4, 10); b.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch; b.HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+                void Mark() { var now = sys.ActiveProfile == p; b.Classes.Set("chosen", now); line.Opacity = now ? 1 : 0; Avalonia.Automation.AutomationProperties.SetName(b, NameOf(sys, p) + (now ? ", " + T("Chosen") : "")); }
+                marks.Add(Mark); Mark();
+                Grid.SetColumn(b, i); g.Children.Add(b);
+            }
+            var title = Ui.IconText("gauge", T("Power profile")); title.Margin = new(20, 8, 20, 4);
+            place.Content = Ui.Glass(Ui.Stack(2, title, g), 6);
+        }
+        Build();
+        async void Look()
+        {
+            var before = (sys.HasDeviceModes, sys.ActiveProfile);
+            await Task.Run(sys.LookAtPower);
+            if ((sys.HasDeviceModes, sys.ActiveProfile) != before) Build();
+        }
+        Look();
+        return place;
     }
 
     /// <summary>Leads to the overlay's own page.</summary>

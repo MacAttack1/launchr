@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Nightglass.Core/Nightglass.Core.csproj" />
+    <ProjectReference Include="../Nightglass.Platform.Windows/Nightglass.Platform.Windows.csproj" />
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.*" />
   </ItemGroup>
 </Project>

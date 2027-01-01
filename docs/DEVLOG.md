@@ -1,5 +1,13 @@
 # Development log
 
+## 0.8.5: buttons, menus, downloads that go on
+- Resume did nothing in Steam: with Steam open, LAUNCHR only watched the game's file and never told Steam anything. Steam keeps "Update Paused"
+  (512 in StateFlags) in that file, also over a restart. Now the mark is lifted while Steam is closed.
+- The Legion Go S sends its buttons together with the motion sensor, many times a second. The general detector takes that for a sensor and ignores
+  it, so its buttons could never be learned. Its report is now read by position, and the part that answers settings is left out.
+- Lenovo's power modes need administrator rights, so the service switches them.
+- Explorer handles the volume keys, and Gaming Mode has no Explorer. The session host does it then.
+
 ## 2026-12-29, version 0.1
 - Checked Microsoft's current documentation on Shell Launcher, Xbox mode, Custom Logon and unattended setup. Chose the per-user shell.
 - Built the core, Windows layer, session host, watchdog, setup, launcher, quick menu and ISO builder.

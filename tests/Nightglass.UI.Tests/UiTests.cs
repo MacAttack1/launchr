@@ -42,6 +42,13 @@ sealed class FakeSystem : ISystemControls
     public Task<IReadOnlyList<BluetoothDevice>> FindBluetoothAsync() => Task.FromResult<IReadOnlyList<BluetoothDevice>>([]);
     public Task<string?> PairBluetoothAsync(string id) => Task.FromResult<string?>(null);
     public PerformanceProfile? ActiveProfile { get; private set; }
+    public bool Legion; static readonly DeviceModel _go = new("LENOVO", "83L3", "Legion Go S 8APU1");
+    public bool HasDeviceModes { get; private set; } public void LookAtPower() { if (Legion && !HasDeviceModes) { HasDeviceModes = true; ActiveProfile = PerformanceProfile.Balanced; } }
+    public int? Watts(PerformanceProfile p) => HasDeviceModes ? DevicePower.Watts(_go, DevicePower.ModeOf(p)) : null;
+    public IReadOnlyList<(string Button, string Name)> ExtraButtons => Legion ? _go.Buttons : [];
+    public List<BluetoothDevice> Paired = [new("1", "Headset", true, true), new("2", "Xbox Wireless Controller", true)];
+    public Task<IReadOnlyList<BluetoothDevice>> PairedBluetoothAsync() => Task.FromResult<IReadOnlyList<BluetoothDevice>>([.. Paired]);
+    public Task<string?> ForgetBluetoothAsync(string id) { Paired.RemoveAll(d => d.Id == id); return Task.FromResult<string?>(null); }
     public bool ApplyProfile(PerformanceProfile p) { ActiveProfile = p; return true; }
     public bool RestoreOriginalPower() { ActiveProfile = null; return true; }
     public PerformanceSample Sample() => new(23, 81, 7.4, 16) { CpuMhz = 4210, GpuCelsius = 64, GpuFanRpm = 1480, VramUsedGb = 5.2 };
@@ -710,18 +717,51 @@ public class UiTests
             }
     }
 
-    [AvaloniaFact] public async Task Quick_menu_switches_mode_and_closes_games()
+    [AvaloniaFact] public async Task Quick_menu_sets_the_device()
+    {
+        _system.Legion = true; var w = await OpenAsync();
+        _link.Push(new ActionTriggered(SystemAction.QuickMenu)); Settle(); await Task.Delay(50); Settle();
+        Assert.True(w.Quick is { IsVisible: true, Main: false }); Shot(w.Quick, "quick");
+        Nav(w, Nightglass.Launcher.UI.Nav.Right); Assert.Equal(45, _system.Volume);
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Left); Assert.Equal(55, _system.Brightness);
+        var modes = w.Quick.GetVisualDescendants().OfType<Button>().Select(b => Avalonia.Automation.AutomationProperties.GetName(b)).Where(n => n?.Contains(" W") == true); Assert.Equal(["Quiet, 8 W", "Balanced, 16 W, Chosen", "Performance, 25 W"], modes);
+        var full = w.Quick.GetVisualDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Performance, 25 W");
+        full.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); await Task.Delay(50); Settle();
+        Assert.Equal((PerformanceProfile.Performance, PerformanceProfile.Performance), (_system.ActiveProfile, w.State.S.Settings.Profile)); Assert.Equal("Performance, 25 W, Chosen", Avalonia.Automation.AutomationProperties.GetName(full));
+        w.Quick.GetVisualDescendants().OfType<ValueRow>().First(r => r.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Bluetooth")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle(); Shot(w.Quick, "quick-bluetooth");
+        w.Quick.GetVisualDescendants().OfType<Button>().First(r => r.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Headset")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle(); Shot(w.Quick, "quick-device");
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Assert.Single(_system.Paired);
+        _link.Push(new ActionTriggered(SystemAction.MainMenu)); Settle(); Assert.True(w.Quick is { IsVisible: true, Main: true }); // from one straight to the other
+        _link.Push(new ActionTriggered(SystemAction.MainMenu)); Settle(); Assert.False(w.Quick.IsVisible);
+    }
+
+    [AvaloniaFact] public async Task The_buttons_of_the_device_can_be_given_a_task()
+    {
+        _system.Legion = true; var w = await OpenAsync(); w.Host.Push(new ButtonsScreen(w.State)); Settle(); Shot(w, "buttons");
+        string[] Rows() => [.. w.Host.Top!.GetVisualDescendants().OfType<ValueRow>().Take(5).Select(r => string.Join(": ", r.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)))];
+        Assert.Equal(["Legion L: Open main menu", "Legion L, hold: Switch between Gaming and Desktop Mode", "Legion R: Open quick menu", "Y1: Key F13", "Y2: Key F14"], Rows());
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Settle(); Shot(w, "buttons-y1");
+        w.Host.Top!.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Take a screenshot")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
+        Assert.Equal("Y1: Take a screenshot", Rows()[3]); Assert.Contains(Nightglass.Core.Input.BindingSet.Load(w.State.S.Paths.Bindings).Bindings, b => b is { Action: SystemAction.Screenshot, Buttons: ["pad:y1"] }); Assert.IsType<ReloadBindingsRequest>(_link.Sent.Last());
+    }
+
+    [AvaloniaFact] public async Task Main_menu_leads_to_pages_switches_mode_and_closes_games()
     {
         var w = await OpenAsync();
         _link.Push(new GameStarted("kiln", "Kiln"));
-        _link.Push(new ActionTriggered(SystemAction.QuickMenu)); Settle();
-        Assert.True(w.Quick.IsVisible); Assert.Equal("Return to game", Focused(w.Quick)); Shot(w.Quick, "quick");
+        _link.Push(new ActionTriggered(SystemAction.MainMenu)); Settle();
+        Assert.True(w.Quick is { IsVisible: true, Main: true }); Assert.Equal("Return to game", Focused(w.Quick)); Shot(w.Quick, "menu-game");
         Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Accept);
         Assert.Equal(new StopGameRequest(false), _link.Sent.Last()); Assert.False(w.Quick.IsVisible);
         _link.Push(new ModeChanged(OperatingMode.Desktop)); Assert.False(w.IsVisible);
         _link.Push(new ActionTriggered(SystemAction.QuickMenu)); Settle(); Assert.True(w.Quick.IsVisible); // also on the desktop
         _link.Push(new ActionTriggered(SystemAction.QuickMenu));
-        _link.Push(new ModeChanged(OperatingMode.Gaming)); Assert.True(w.IsVisible);
+        _link.Push(new ActionTriggered(SystemAction.MainMenu)); Settle(); Press(w.Quick, "Downloads"); Assert.Equal(new SwitchModeRequest(OperatingMode.Gaming), _link.Sent.Last());
+        _link.Push(new ModeChanged(OperatingMode.Gaming)); Assert.True(w.IsVisible); Assert.Equal(Frame.Downloads, ((Frame)w.Host.Top!).Page); // from the desktop too
+        _link.Push(new GameEnded("kiln", 1)); _link.Push(new ActionTriggered(SystemAction.MainMenu)); Settle(); Shot(w.Quick, "menu"); Press(w.Quick, "Switch to Desktop Mode"); Assert.Equal(new SwitchModeRequest(OperatingMode.Desktop), _link.Sent.Last());
+        _link.Push(new ActionTriggered(SystemAction.MainMenu)); Settle(); Press(w.Quick, "Shut down"); Assert.Equal(new PowerRequest(PowerAction.ShutDown), _link.Sent.Last()); Assert.False(w.Quick.IsVisible);
+        _link.Push(new GameStarted("kiln", "Kiln"));
+        void Press(Window from, string text) { from.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle(); }
         _link.Push(new ActionTriggered(SystemAction.PowerMenu)); Settle(); Shot(w.Quick, "power");
         Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Accept);
         Assert.Equal(new PowerRequest(PowerAction.Restart), _link.Sent.Last());

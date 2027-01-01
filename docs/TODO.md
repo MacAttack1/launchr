@@ -25,7 +25,9 @@
 - [x] Learnable buttons, chords, short and long press
 - [x] Quick menu: volume, brightness, battery, Wi-Fi, Bluetooth, display, profiles, capture, power
 - [ ] Controllers other than Xbox type (GameInput)
-- [ ] TDP and fan control, per vendor, only through supported interfaces
+- [x] Power modes of Lenovo gaming devices, through the maker's own interface
+- [x] Extra buttons of the Legion Go S
+- [ ] Free choice of watts and fan curves, and the modes of other makers
 - [ ] Touch and gesture check on a real panel
 
 ## Phase 4: games

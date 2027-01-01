@@ -54,6 +54,20 @@ public sealed class DownloadQueueTests : IDisposable
         q.Resume(a); await Until(() => q.Active == a);
     }
 
+    [Fact] public async Task Without_a_network_it_waits_and_goes_on_by_itself()
+    {
+        var net = false; var q = new DownloadQueue(_d.File("q.json"), [_s], _ => { }) { Pause = TimeSpan.FromMilliseconds(10), Online = () => net, Look = TimeSpan.FromMilliseconds(10) }; var failed = 0; q.Failed += _ => failed++; q.Start();
+        var a = q.Add(G("A"), "a", ""); await Task.Delay(60); Assert.Empty(_s.Log); Assert.True(q.Offline);
+        for (var i = 0; i < 6; i++) _s.Runs.Enqueue((_, _, _) => { net = false; throw new IOException("gone"); }); // as when the device wakes up before its Wi-Fi
+        for (var i = 1; i <= 6; i++) { net = true; var n = i; await Until(() => _s.Log.Count == n && q.Active is null && !net); }
+        Assert.Equal((0, DownloadState.Waiting), (failed, a.State)); net = true; await Until(() => q.Active == a && _s.Log.Count == 7); Assert.False(q.Offline);
+    }
+    [Fact] public async Task A_restart_tries_again_what_broke_off_but_keeps_what_the_user_paused()
+    {
+        var q = New(); _s.Runs.Enqueue((_, _, _) => throw new DownloadException(DownloadProblem.NotStarted, "x")); _s.Runs.Enqueue((_, _, _) => throw new DownloadException(DownloadProblem.Space, "x"));
+        q.Add(G("A"), "a", ""); q.Add(G("B"), "b", ""); var c = q.Add(G("C"), "c", ""); await Until(() => q.Active == c); q.Suspend(c); await Until(() => q.Active is null); _s.Log.Clear();
+        q = New(); await Until(() => _s.Log.Count == 1); Assert.Equal([DownloadState.Running, DownloadState.Failed, DownloadState.Paused], q.Items.Select(i => i.State));
+    }
     [Fact] public async Task Waits_for_games_tries_again_and_reports_failures()
     {
         var q = New(); var failed = new List<DownloadItem>(); q.Failed += failed.Add;
@@ -79,7 +93,8 @@ sealed class PretendSteam(string root) : IPrograms
         Running = true;
         foreach (var f in Directory.GetFiles(Path.Combine(root, "steamapps"), "*.acf")) Take(f);
     }
-    void Take(string file) { if (!Refuses && File.ReadAllText(file).Contains("\"1026\"")) Set(file, 1026 | 1048576, 1000, 0); }
+    /// <summary>A game with Steam's own mark for "paused" (512), or one that waits for a later hour, stays as it is when Steam starts.</summary>
+    void Take(string file) { var text = File.ReadAllText(file); if (!Refuses && text.Contains("\"1026\"") && !text.Contains("\"1893456000\"")) Set(file, 1026 | 1048576, 1000, 0); }
     public void Set(string file, int flags, long all, long done) { var name = Path.GetFileNameWithoutExtension(file)["appmanifest_".Length..]; File.WriteAllText(file, $"\"AppState\" {{ \"appid\" \"{name}\" \"name\" \"G\" \"StateFlags\" \"{flags}\" \"installdir\" \"G\" \"BytesToDownload\" \"{all}\" \"BytesDownloaded\" \"{done}\" \"buildid\" \"5\" }}"); }
     public bool AnyRunning(string folder) => Running;
     public void Tie(Process p) { }
@@ -153,6 +168,39 @@ public sealed class SteamDownloadTests : IDisposable
         stop.Cancel(); await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run); Assert.False(_p.Running); Assert.True(File.Exists(File_));
         _seen.Clear(); run = Run(); await DownloadQueueTests.Until(() => _seen.Count > 0); Assert.True(_p.Running);
         File.Delete(File_); await Assert.ThrowsAsync<DownloadGoneException>(() => run); // cancelled in Steam itself
+    }
+    string Paused(int flags, string more = "") => $"\"AppState\"\n{{\n\t\"appid\"\t\t\"620\"\n\t\"StateFlags\"\t\t\"{flags}\"\n\t\"installdir\"\t\t\"G\"\n{more}\t\"BytesToDownload\"\t\t\"1000\"\n\t\"BytesDownloaded\"\t\t\"400\"\n\t\"UserConfig\"\n\t{{\n\t\t\"language\"\t\t\"english\"\n\t}}\n}}\n";
+    [Theory, InlineData(true), InlineData(false)] public async Task Going_on_also_lifts_the_pause_that_steam_keeps(bool running)
+    {
+        File.WriteAllText(File_, Paused(1026 | 512)); _p.Running = running;
+        var run = Run(); await DownloadQueueTests.Until(() => _seen.Any(p => p.Total == 1000)); await DownloadQueueTests.Until(() => File.ReadAllText(File_).Contains("1049602"));
+        Assert.Equal(running ? ["-shutdown", "-silent -nobigpicture"] : ["-silent -nobigpicture"], _p.Log);
+        _p.Set(File_, 4, 0, 0); await run;
+    }
+    [Fact] public async Task A_download_that_steam_put_off_or_forgot_is_started_once_more()
+    {
+        File.WriteAllText(File_, Paused(1026, "\t\"ScheduledAutoUpdate\"\t\t\"1893456000\"\n")); _p.Running = true;
+        var run = Run(); await DownloadQueueTests.Until(() => File.ReadAllText(File_).Contains("1049602")); Assert.Equal(["-shutdown", "-silent -nobigpicture"], _p.Log);
+        _p.Set(File_, 4, 0, 0); await run;
+    }
+    [Fact] public async Task Steam_is_left_alone_while_a_game_runs_and_while_it_makes_progress()
+    {
+        File.WriteAllText(File_, Paused(1026 | 512)); _p.Running = _game = true;
+        var run = Run(); await Task.Delay(300); Assert.Empty(_p.Log);
+        _game = false; await DownloadQueueTests.Until(() => _p.Log.Count == 2);
+        for (var i = 1; i < 60; i++) { _p.Set(File_, 1026, 1000, i); await Task.Delay(10); } Assert.Equal(2, _p.Log.Count);
+        _p.Set(File_, 4, 0, 0); await run;
+    }
+    [Fact] public void Only_the_marks_in_steams_file_are_changed()
+    {
+        var before = Paused(1026 | 512 | 1048576, "\t\"ScheduledAutoUpdate\"\t\t\"1893456000\"\n");
+        Assert.Equal(before.Replace($"\"{1026 | 512 | 1048576}\"", "\"1026\"").Replace("1893456000", "0"), SteamDownloads.Awake(before));
+        Assert.Equal(Paused(1026), SteamDownloads.Awake(Paused(1026))); Assert.Equal(Paused(4), SteamDownloads.Awake(Paused(4)));
+        Assert.Equal(Paused(6), SteamDownloads.Awake(Paused(4 | 2 | 512))); // an update of a game that is there
+    }
+    [Fact] public void An_old_line_in_the_log_is_no_sign_of_life()
+    {
+        Assert.False(SteamLog.Parse(Log, "620")!.AliveSince(new(2026, 12, 30, 10, 1, 0))); Assert.True(SteamLog.Parse(Log, "620")!.AliveSince(new(2026, 12, 30, 10, 0, 15)));
     }
     [Fact] public async Task Cancelling_removes_the_unfinished_game_but_never_a_finished_one()
     {

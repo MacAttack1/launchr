@@ -91,7 +91,13 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
 
 - The maker's logo and Windows spinner still show at power-on. Changing them on Home and Pro means altering the boot chain.
 - The first start after installing briefly shows Windows preparing the account, then restarts once.
-- The quick menu cannot draw over exclusive-fullscreen games.
+- The buttons and power modes of the Legion Go S follow what open drivers for it and No Late Fees use. They were tested with made-up reports, not
+  on the device. Lenovo's own program, if it is installed, reacts to the same buttons as well.
+- Y1 and Y2 arrive in games as keys, because Windows' controller interface has no place for more buttons. Programs that run as administrator do not get them.
+- A game notices the controller while a menu is open over it. Pause the game first.
+- Steam has no command to resume a download. LAUNCHR takes Steam's "paused" mark out of the game's own file while Steam is closed and starts it
+  again in the background. Valve does not document this. It never does so while a game runs.
+- The main and the quick menu cannot draw over exclusive-fullscreen games.
 - Navigation is for Xbox-compatible controllers. PlayStation and Switch pads need Steam Input or similar for now.
 - Games that are not installed are listed for Steam, Epic and GOG only. The other stores keep no list that can be read
   without their servers. The three lists come from undocumented files, which a store update can change. Steam's holds every

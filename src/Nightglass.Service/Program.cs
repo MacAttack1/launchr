@@ -9,8 +9,8 @@ using Nightglass.Core.Updates;
 ServiceBase.Run(new WatchdogService());
 
 /// <summary>
-/// Runs as LocalSystem with three jobs: give the user a desktop if LAUNCHR's own recovery has failed, fetch updates, and
-/// report frame times to the performance overlay, see <see cref="FrameServer"/>.
+/// Runs as LocalSystem with four jobs: give the user a desktop if LAUNCHR's own recovery has failed, fetch updates,
+/// report frame times to the performance overlay, see <see cref="FrameServer"/>, and switch the device's own power modes, see <see cref="PowerServer"/>.
 /// It decides the first two by itself. Other programs can only switch updates off or ask for an early check, see <see cref="UpdateFiles"/>.
 /// </summary>
 sealed class WatchdogService : ServiceBase
@@ -36,7 +36,7 @@ sealed class WatchdogService : ServiceBase
         }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { _log.Error("Name of the service", e); }
     }
-    protected override void OnStart(string[] args) { _log.Info("Watchdog started"); if (ServiceName == "NightglassWatchdog") _ = Task.Run(NameItself); _timer = new(_ => Check(), null, 5000, 3000); _updates = new(_ => Update(), null, 10000, 5000); _ = Task.Run(() => new FrameServer(_log).RunAsync(_stop.Token)); }
+    protected override void OnStart(string[] args) { _log.Info("Watchdog started"); if (ServiceName == "NightglassWatchdog") _ = Task.Run(NameItself); _timer = new(_ => Check(), null, 5000, 3000); _updates = new(_ => Update(), null, 10000, 5000); _ = Task.Run(() => new FrameServer(_log).RunAsync(_stop.Token)); _ = Task.Run(() => new PowerServer(_log).RunAsync(_stop.Token)); }
     protected override void OnStop() { _stop.Cancel(); _timer?.Dispose(); _updates?.Dispose(); _log.Info("Watchdog stopped"); }
 
     async void Update()

@@ -20,7 +20,7 @@ Use VirtualBox 7 or later, or Hyper-V. Take a snapshot after each part.
 **Hyper-V:** generation 2 machine, TPM on, 2 processors, 8 GB memory, 80 GB disk.
 
 A virtual machine has no controller, Wi-Fi, battery or brightness, so those controls are missing there. Use the keyboard:
-arrows, Enter, Esc, F2 for options, F3 for favourite, Page Up and Page Down for pages, F10 for the quick menu.
+arrows, Enter, Esc, F2 for options, F3 for favourite, Page Up and Page Down for pages, F10 for the main menu, Ctrl+Alt+Shift+Q for the quick menu.
 
 ## Steps
 

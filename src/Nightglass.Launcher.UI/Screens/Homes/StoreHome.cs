@@ -36,7 +36,7 @@ public sealed class StoreHome : HomePage
         Rebuild();
     }
 
-    public override IReadOnlyList<(string, string)> Hints => Current is null ? base.Hints : [("A", Current.Installed ? T("Rent") : T("Details")), ("X", T("Checkout counter")), ("Y", T("Staff pick")), ("Menu", T("Quick menu"))];
+    public override IReadOnlyList<(string, string)> Hints => Current is null ? base.Hints : [("A", Current.Installed ? T("Rent") : T("Details")), ("X", T("Checkout counter")), ("Y", T("Staff pick")), ("Menu", T("Main menu"))];
 
     /// <summary>The names of the aisles, in the order of the launcher's pages.</summary>
     public static string Aisle(int page) => page switch { Frame.Home => T("New releases"), Frame.Library => T("Everything A–Z"), Frame.Downloads => T("Rewind station"), Frame.News => T("Bulletin board"), Frame.Stores => T("Special orders"), _ => T("Membership") };
