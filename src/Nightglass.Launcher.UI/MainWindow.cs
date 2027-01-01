@@ -430,11 +430,14 @@ public sealed class Frame : Screen
     void OnNotice(string text) => Dispatcher.UIThread.Post(() => ShowNotice(text));
     void OnChanged() => Dispatcher.UIThread.Post(() =>
     {
-        _home.Rebuild(); _library.Rebuild(); _downloads.Rebuild(); UpdateHints(); UpdateStatus();
+        // Pages that are not shown are written again when they are opened.
+        _old = [_library, _downloads]; Renew(); if (_index == Home) _home.Rebuild(); UpdateHints(); UpdateStatus();
         // Rebuilding can remove the focused control. A controller user must never be left without focus.
         Dispatcher.UIThread.Post(() => { if (Host.Top == this && !SpatialFocus.Targets(this).Any(b => b.IsFocused)) (SpatialFocus.Targets(Current).FirstOrDefault(b => b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(Current).FirstOrDefault())?.Focus(NavigationMethod.Directional); }, DispatcherPriority.Background);
     });
 
+    HashSet<Screen> _old = [];
+    void Renew() { if (!_old.Remove(Current)) return; if (_index == Library) _library.Rebuild(); else _downloads.Rebuild(); }
     Screen Current => _index switch { Home => _home, Library => _library, Downloads => _downloads, News => _news, Stores => _stores, _ => _settings };
     public override void OnShown()
     {
@@ -479,7 +482,7 @@ public sealed class Frame : Screen
         Current.OnShown();
         for (var i = 0; i < _names.Length; i++) _pages[i].Classes.Set("current", i == _index);
         WriteHeading();
-        if (_index == Home) _home.Rebuild();
+        if (_index == Home) _home.Rebuild(); else Renew();
         Behind();
         UpdateHints();
         Dispatcher.UIThread.Post(() => { if (Host.Top == this) (SpatialFocus.Targets(Current).FirstOrDefault(b => b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(Current).FirstOrDefault() ?? _pages[_index]).Focus(NavigationMethod.Directional); }, DispatcherPriority.Loaded);

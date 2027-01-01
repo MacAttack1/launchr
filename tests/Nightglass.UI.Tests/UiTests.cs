@@ -578,6 +578,32 @@ public class UiTests
         _store.Owned = [Mine("steam", "91", "Copper Tide"), Mine("steam", "92", "Nightjar")]; await w.State.RefreshAsync(); Settle();
         w.State.Install(G2(w, "Copper Tide")); await Until(() => _steamGet.Report is not null);
     }
+    static long Memory()
+    {
+        foreach (var l in File.ReadLines("/proc/self/status")) if (l.StartsWith("VmRSS", StringComparison.Ordinal)) return long.Parse(l.Split(' ', StringSplitOptions.RemoveEmptyEntries)[^2], System.Globalization.CultureInfo.InvariantCulture) >> 10;
+        return 0;
+    }
+    /// <summary>A device with little memory shares it with Steam and a game: a large library with artwork must not fill it, however often the list changes.</summary>
+    [AvaloniaFact] public async Task A_large_library_needs_little_memory()
+    {
+        if (!OperatingSystem.IsLinux()) return; // the numbers come from Linux
+        var w = await OpenAsync(empty: true);
+        var art = Path.Combine(_dir, "art"); Directory.CreateDirectory(art); const int games = 500;
+        NightScene.Get("a", 600, 900).Save(Path.Combine(art, "c.png")); NightScene.Get("a", 1920, 620).Save(Path.Combine(art, "h.png"));
+        for (var i = 0; i < games; i++) { File.Copy(Path.Combine(art, "c.png"), Path.Combine(art, $"c{i}.png")); File.Copy(Path.Combine(art, "h.png"), Path.Combine(art, $"h{i}.png")); }
+        var before = Memory(); var seen = new List<string>();
+        void Note(string what) => seen.Add($"{what}: {Memory() - before} MB ({GC.GetTotalMemory(false) >> 20} by .NET)");
+        _store.Owned = [.. Enumerable.Range(0, games).Select(i => Mine("steam", (1000 + i).ToString(), "Game " + i) with { State = i < 30 ? InstallState.Installed : InstallState.NotInstalled, CoverPath = Path.Combine(art, $"c{i}.png"), BackgroundPath = Path.Combine(art, $"h{i}.png") })];
+        await w.State.RefreshAsync(); for (var i = 0; i < 40; i++) { await Task.Delay(50); Settle(); } Note("read");
+        var frame = (Frame)w.Host.Top!;
+        for (var i = 0; i < 20; i++) { w.State.Raise(); Settle(); await Task.Delay(100); } Note("20 changes on Home");
+        for (var i = 0; i < 25; i++) { Nav(w, Nightglass.Launcher.UI.Nav.Right); await Task.Delay(60); } Note("through Home");
+        frame.Show(Frame.Library); Settle(); for (var i = 0; i < 10; i++) { w.State.Raise(); Settle(); await Task.Delay(150); } Note("10 changes in the Library");
+        Nav(w, Nightglass.Launcher.UI.Nav.Right); for (var i = 0; i < 60; i++) { Nav(w, Nightglass.Launcher.UI.Nav.Down); await Task.Delay(30); } Shot(w, "library-large"); Note("through the Library"); 
+        for (var i = 0; i < 30; i++) { w.State.Raise(); Settle(); await Task.Delay(100); } Nav(w, Nightglass.Launcher.UI.Nav.Right); for (var i = 0; i < 60; i++) { Nav(w, Nightglass.Launcher.UI.Nav.Up); await Task.Delay(30); } Note("again");
+        var told = string.Join(", ", seen); if (Environment.GetEnvironmentVariable("NIGHTGLASS_SHOTS") is { } dir) File.WriteAllText(Path.Combine(dir, "memory.txt"), told);
+        Assert.True(Memory() - before < 800, told);
+    }
     /// <summary>Every arrangement: what is not installed stays in the Library, and Home leads there while nothing is.</summary>
     [AvaloniaTheory, MemberData(nameof(AllThemes))] public async Task Home_shows_installed_games_only(string id)
     {

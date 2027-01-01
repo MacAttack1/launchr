@@ -67,7 +67,7 @@ public sealed class LibraryScreen : Screen
         _grid.Children.Clear();
         foreach (var g in list)
         {
-            var b = HomeScreen.CoverButton(_state, g, CoverWidth, CoverWidth * 1.5, () => _state.PlayOrOpen(g, Host!));
+            var b = HomeScreen.CoverButton(_state, g, CoverWidth, CoverWidth * 1.5, () => _state.PlayOrOpen(g, Host!), lazy: true);
             b.Margin = new(0, 0, 19, 26); if (Shop.Here) b.VerticalAlignment = VerticalAlignment.Bottom;
             b.GotFocus += (_, _) => { _focused = g; Dispatcher.UIThread.Post(() => _scroll.To(b.Bounds.Y - 150), DispatcherPriority.Loaded); };
             _grid.Children.Add(b);

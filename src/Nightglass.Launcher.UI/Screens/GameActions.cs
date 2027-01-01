@@ -214,7 +214,7 @@ public sealed class LauncherState
         if (message is GameStarted or GameEnded or RequestFailed or ModeChanged) LaunchSettled?.Invoke();
         switch (message)
         {
-            case GameStarted g: Running = (g.GameKey, g.Title); _starting = null; if (!services.Settings.DownloadWhilePlaying) services.Downloads.Hold(true); break;
+            case GameStarted g: Running = (g.GameKey, g.Title); Art.Clear(); NightScene.Clear(); PictureMemory.Tidy(); _starting = null; if (!services.Settings.DownloadWhilePlaying) services.Downloads.Hold(true); break;
             case GameEnded g:
                 if (Running is { } r && g.Seconds == 0) Tell(_played is { Preferred.StoreLaunch: not null, Record.ThroughStore: false } p && p.Key == g.GameKey ? T("{0} did not start. In Manage you can start it through its store instead.", r.Title) : T("{0} did not start. Its store may need attention in Desktop Mode.", r.Title));
                 Running = null;

@@ -7,7 +7,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>0.8.2</Version>
+    <Version>0.8.3</Version>
     <Product>LAUNCHR</Product>
     <AssemblyTitle>LAUNCHR</AssemblyTitle>
     <ApplicationIcon>$(MSBuildThisFileDirectory)deploy/launchr.ico</ApplicationIcon>
