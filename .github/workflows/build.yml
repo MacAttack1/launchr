@@ -15,7 +15,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 10.0.x }
       - run: dotnet test tests/Nightglass.Tests --nologo
-      - run: dotnet test tests/Nightglass.UI.Tests --nologo
+      - run: dotnet test tests/Nightglass.UI.Tests --nologo --filter "FullyQualifiedName!~A_large_library_needs_little_memory"
+      # In a process of its own: the windows of the other tests stay in memory and would be counted too.
+      - run: dotnet test tests/Nightglass.UI.Tests --nologo --no-build --filter "FullyQualifiedName~A_large_library_needs_little_memory"
       - run: pwsh tests/Test-Deploy.ps1
       - if: startsWith(github.ref, 'refs/tags/v')
         run: deploy/package.sh "${GITHUB_REF_NAME#v}"
