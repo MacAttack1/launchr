@@ -25,6 +25,7 @@ try
         case "uninstall": return Uninstall();
         case "status": return Status();
         case "rollback": return Rollback();
+        case "firmware-updates": return FirmwareUpdates(args.ElementAtOrDefault(1));
         case "install-stores": return InstallStores(args[1..]);
         case StorePackages.SensorDriver: return SensorDriver(args.Contains("remove"));
         default:
@@ -36,6 +37,9 @@ try
                   uninstall   Undo every change and remove LAUNCHR
                   status      Show what is installed and which changes are active
                   rollback    Go back to the version before the last update, at the next restart
+                  firmware-updates hold | allow
+                              Whether Windows Update may install BIOS and firmware updates by itself.
+                              A device installed from the LAUNCHR ISO starts with hold.
                   install-stores steam epic ...
                               Install game stores with Windows' package manager
 
@@ -44,6 +48,7 @@ try
 
                 Options for plan and install
                   --auto-sign-in   Start without the sign-in screen. Only for an account that has no password.
+                  --hold-firmware  Keep Windows Update from installing BIOS and firmware updates by itself
                   --quiet          Do not ask for confirmation
 
                 To reach the desktop at any time, hold Shift while signing in or press Ctrl+Alt+Shift+D.
@@ -60,7 +65,7 @@ InstallOptions Options()
     var sid = ((SecurityIdentifier)new NTAccount(domain, name).Translate(typeof(SecurityIdentifier))).Value;
     var auto = args.Contains("--auto-sign-in");
     if (auto && !HasNoPassword(domain, name)) throw new InvalidOperationException($"{name} has a password. LAUNCHR does not store passwords, so automatic sign-in was not set up. Microsoft's free Autologon tool can do it with an encrypted password.");
-    return new(target, sid, auto ? name : null, auto ? domain : null);
+    return new(target, sid, auto ? name : null, auto ? domain : null, args.Contains("--hold-firmware"));
 }
 
 void ShowPlan(InstallOptions o)
@@ -96,12 +101,22 @@ int Install()
     CopyFiles(AppContext.BaseDirectory, target);
     AddService();
     Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "Gaming Mode.lnk"), Path.Combine(target, "Nightglass.Session.exe"), "--gaming");
-    foreach (var c in InstallPlan.Build(options)) { log.Info($@"Set {c.Key}\{c.Name}: {c.Reason}"); ledger.Apply(c); }
+    foreach (var c in InstallPlan.Build(options)) { log.Info($@"Set {c.Key}\{c.Name}: {c.Reason}"); ledger.Apply(c, ours: options.HoldFirmware && InstallPlan.Firmware.Contains(c)); }
     if (options.AutoSignInUser is { } account)
         try { KeepBlankPassword(account); }
         catch (Exception e) { log.Error("Password expiry", e); Console.WriteLine($"Password expiry could not be turned off for {account}. Windows may ask for a new password in about 42 days."); }
     log.Info("Installed");
     Console.WriteLine("\nNightglass is installed. Restart to begin in Gaming Mode.");
+    return 0;
+}
+
+int FirmwareUpdates(string? choice)
+{
+    if (choice is not ("hold" or "allow")) { Console.WriteLine("Say hold or allow."); return 1; }
+    if (choice == "hold") foreach (var c in InstallPlan.Firmware) ledger.Apply(c);
+    else foreach (var note in ledger.Revert(InstallPlan.Firmware)) Console.WriteLine(note);
+    log.Info($"Firmware updates: {choice}");
+    Console.WriteLine(choice == "hold" ? "Windows Update no longer installs BIOS and firmware updates by itself. Get them from the maker's support page." : "Windows Update may install BIOS and firmware updates again.");
     return 0;
 }
 

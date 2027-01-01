@@ -61,6 +61,7 @@ or make a release with that tag on GitHub's website. GitHub then tests, builds a
 | Start on the desktop once | Hold Shift while Windows signs in |
 | Launcher keeps failing | LAUNCHR opens the desktop by itself after repeated crashes or two failed starts |
 | Black screen | Wait 30 seconds for the recovery service. Or Ctrl+Alt+Del, Task Manager, Run new task, `explorer` |
+| Let Windows Update install BIOS updates | `"C:\Program Files\Nightglass\Nightglass.Setup.exe" firmware-updates allow` as administrator |
 | Remove LAUNCHR | `"C:\Program Files\Nightglass\Nightglass.Setup.exe" uninstall` as administrator |
 
 Logs: `%LOCALAPPDATA%\Nightglass\logs` and `C:\ProgramData\Nightglass\logs`.

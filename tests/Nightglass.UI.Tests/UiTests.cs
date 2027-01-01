@@ -580,7 +580,7 @@ public class UiTests
     }
     static long Memory()
     {
-        foreach (var l in File.ReadLines("/proc/self/status")) if (l.StartsWith("VmRSS", StringComparison.Ordinal)) return long.Parse(l.Split(' ', StringSplitOptions.RemoveEmptyEntries)[^2], System.Globalization.CultureInfo.InvariantCulture) >> 10;
+        foreach (var l in File.ReadLines("/proc/self/status")) if (l.StartsWith("VmRSS", StringComparison.Ordinal)) return long.Parse(l.Where(char.IsAsciiDigit).ToArray(), System.Globalization.CultureInfo.InvariantCulture) >> 10;
         return 0;
     }
     /// <summary>A device with little memory shares it with Steam and a game: a large library with artwork must not fill it, however often the list changes.</summary>

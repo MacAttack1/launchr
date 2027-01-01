@@ -2,6 +2,10 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.8.4
+- The ISO no longer lets Windows Update install BIOS and firmware updates by itself, which could happen in the middle of the installation. Graphics, Wi-Fi and all other drivers still come from Windows Update. BIOS updates are now yours to start, from the maker's support page.
+- To change it, in an administrator terminal: `"C:\Program Files\Nightglass\Nightglass.Setup.exe" firmware-updates allow` or `hold`. Devices that already have LAUNCHR keep their setting until you do. Uninstalling LAUNCHR allows them again.
+
 ## 0.8.3
 - Fixed: with a large library LAUNCHR used more and more memory, up to several gigabytes, until Windows had none left for Steam ("steamwebhelper.exe is not responding", "out of memory"). Every change of the list loaded the covers of all games again, and the old ones were cleared away far too late.
 - Covers in the Library are loaded when they come near the screen and let go when they leave it. Pages that are not shown no longer do any work.

@@ -124,4 +124,9 @@
 ## 2027-01-01, version 0.8.3
 - Reported from a Legion Go S: Steam's web helper ran out of memory with no game running. A test with 500 games with artwork showed
   LAUNCHR at 1 GB after the start and at 7 GB after thirty changes of the list. Pictures lie outside the memory .NET watches, so
-  it hardly ever cleared them away. The same test now stays under 500 MB, and does not grow when it goes on. It stays in the suite.
+  it hardly ever cleared them away. The same test now stays at about 500 MB, and does not grow when it goes on. It stays in the suite.
+
+## 2027-01-01, version 0.8.4
+- Reported from a Legion Go S: a BIOS update ran during the installation from the ISO, and for a while the 65 W charger did not charge. Nothing in
+  the ISO starts a BIOS update. Windows Update brings them as drivers of the class Firmware. The answer file now holds back that class before
+  Windows is online, and setup notes it in the ledger, so that it can be undone.

@@ -66,6 +66,11 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
 - **Packaged (Xbox, Game Pass) games may need Explorer.** LAUNCHR tries without it, then retries with Explorer hidden in the background.
 - **Vendor apps** started from Windows' startup list do not run in Gaming Mode unless chosen in Settings.
 
+- **Firmware updates wait on devices installed from the ISO.** Makers deliver BIOS updates through Windows Update as drivers, and Windows installs
+  them unasked, also during an installation. LAUNCHR's ISO holds back that class of driver only. The consequence: security fixes for the BIOS, and firmware for
+  parts such as the dock or the SSD that comes the same way, no longer arrive by themselves. Look on the maker's support page now and then, or run
+  `Nightglass.Setup.exe firmware-updates allow` as administrator. Allow them first, too, when a maker's BIOS package does not install. Not tried on a real device yet.
+
 ## Limits by design or by Windows
 
 - **Updates need a public source.** Devices read the public releases of this repository.

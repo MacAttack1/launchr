@@ -25,7 +25,7 @@ shutdown /r /t 3
 exit /b 0
 
 :auto
-"%setup%" install --quiet --auto-sign-in >"%~dp0install.log" 2>&1
+"%setup%" install --quiet --auto-sign-in --hold-firmware >"%~dp0install.log" 2>&1
 if errorlevel 1 (
   echo LAUNCHR setup ended with an error. >>"%~dp0install.log"
   >"%icon%" echo @"%~f0"
