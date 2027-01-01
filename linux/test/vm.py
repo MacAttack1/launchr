@@ -137,8 +137,9 @@ if not problems:
     if check("LAUNCHR starts from the disk", m.wait(running("Launcher"), 600)):
         time.sleep(25); m.shot("first-start")
         m.key("ctrl", "alt", "shift", "q", wait=5); m.shot("quick-menu"); m.key("esc", wait=3)
-        check("the update part answers", m.wait("test -s /var/lib/launchr/updates/status.json && echo yes", 5) or "ok" == m.run("systemctl start launchr-update.service && test -s /var/lib/launchr/updates/status.json && echo ok", 120))
-        print(m.run("cat /var/lib/launchr/updates/status.json"))
+        m.run("systemctl start --no-block launchr-update.service")
+        state = "jq -r .State /var/lib/launchr/updates/status.json"
+        check("the update part answers", m.wait(f"{state} | grep -qxE 'UpToDate|Downloading|Ready' && echo yes", 180)); print(m.run("cat /var/lib/launchr/updates/status.json"))
         user = "runuser -u player -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
         m.run("systemctl start launchr-session@desktop.service")
         check("Desktop Mode starts", m.wait("pgrep plasmashell >/dev/null && echo yes", 120)); time.sleep(25); m.shot("desktop")
@@ -147,6 +148,11 @@ if not problems:
         # From a service of the person, which is where gamescope's session runs LAUNCHR.
         power = m.run(f"{user} systemd-run --user --quiet --wait --pipe systemctl --no-ask-password start launchr-power@Balanced.service; echo $?; cat /run/launchr/power", 60) or "no answer"
         print(power); check("the person may choose a power profile", power.split() == ["0", "Balanced"])
+        # The published system is usually older than this one, which the update part refuses. It still shows that downloading works.
+        staged = "bootc status --json | jq -r '.status.staged.image.version // empty'"
+        m.wait("[ $(systemctl show -P ActiveState launchr-update.service) = activating ] || echo yes", 1200)
+        m.run(f"[ -n \"$({staged})\" ] || systemd-run --unit=try-upgrade bootc upgrade")
+        check("an update can be downloaded", m.wait(f"[ -n \"$({staged})\" ] && echo yes", 1500, 10)); print(m.run(staged), m.run("journalctl -u try-upgrade -u launchr-update --no-pager | tail -n 5"))
     else: m.shot("nothing")
     m.report(); m.stop()
 print("Problems: " + (", ".join(problems) or "none"))

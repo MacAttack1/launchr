@@ -21,9 +21,14 @@ failed() {
 
 status Checking "" ""
 out=$(bootc upgrade --check 2>&1) || failed "$out"
+# A new ISO can be ahead of what is published for updates. Going back to an older version is never an update.
+found=$(bootc status --json 2>/dev/null | jq -r '.status.booted.cachedUpdate.version // empty'); mine=$(version booted)
+if grep -qi 'update available' <<<"$out" && [[ -n $found && -n $mine && $found != "$mine" && $(printf '%s\n' "$found" "$mine" | sort -V | head -n 1) == "$found" ]]; then
+    echo "$found is older than $mine"; out=
+fi
 if ! grep -qi 'update available' <<<"$out" && [[ -z "$(version staged)" ]]; then status UpToDate "$(version booted)" ""; exit 0; fi
 if grep -qi 'update available' <<<"$out"; then
-    status Downloading "$(sed -n 's/^ *Version: *//p' <<<"$out" | head -n 1)" ""
+    status Downloading "$found" ""
     out=$(bootc upgrade 2>&1) || failed "$out"
 fi
 status Ready "$(version staged)" ""
