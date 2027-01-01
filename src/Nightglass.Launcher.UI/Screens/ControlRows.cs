@@ -122,10 +122,10 @@ public static class ControlRows
     }
 
     /// <summary>One row for a radio: shows whether it is on, and opens the page with its switch and what is in reach.</summary>
-    public static ValueRow Network(LauncherState st, RadioKind kind, Action open)
+    public static ValueRow Network(LauncherState st, RadioKind kind, Action open, bool onlyIfThere = false)
     {
         var row = new ValueRow(kind == RadioKind.WiFi ? T("Wi-Fi") : T("Bluetooth"), "", icon: kind == RadioKind.WiFi ? "wifi" : "bluetooth");
-        async void Load() { var on = await st.S.System.GetRadioAsync(kind); Dispatcher.UIThread.Post(() => row.Value = on switch { true => T("On"), false => T("Off"), _ => T("Not found") }); }
+        async void Load() { var on = await st.S.System.GetRadioAsync(kind); Dispatcher.UIThread.Post(() => { row.Value = on switch { true => T("On"), false => T("Off"), _ => T("Not found") }; row.IsVisible = on is not null || !onlyIfThere; }); }
         row.Click += (_, _) => open();
         row.AttachedToVisualTree += (_, _) => Load();
         return row;

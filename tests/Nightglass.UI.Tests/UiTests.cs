@@ -780,7 +780,7 @@ public class UiTests
     {
         _system.Handheld = false;
         var w = await OpenAsync(3840, 2160); Shot(w, "home-4k");
-        w.Quick.Toggle(); Settle();
+        w.Quick.Toggle(); Settle(); Shot(w.Quick, "quick-pc");
         var text = w.Quick.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
         Assert.DoesNotContain("Brightness", text); Assert.DoesNotContain("Bluetooth", text); Assert.Contains("Volume", text);
     }

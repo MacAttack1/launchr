@@ -131,10 +131,14 @@ public sealed class QuickMenuWindow : Window
         {
             var volume = ControlRows.Volume(st);
             var capture = ControlRows.Capture(st, () => { w._busy = true; w.Hide(); }, () => { w._busy = false; w.HideOnly(); if (w._before != 0) st.S.Windows.Activate(w._before); });
+            var wifi = ControlRows.Network(st, RadioKind.WiFi, () => Host.Push(new Narrow(new WifiScreen(st))), true);
+            var bluetooth = ControlRows.Network(st, RadioKind.Bluetooth, () => Host.Push(new Narrow(new BluetoothScreen(st))), true);
+            var network = Group(wifi, bluetooth);
+            foreach (var row in new[] { wifi, bluetooth }) row.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) network.IsVisible = wifi.IsVisible || bluetooth.IsVisible; };
             var rows = Ui.Stack(12,
                 Group(volume, ControlRows.Brightness(st)),
                 ControlRows.PowerModes(st, Host),
-                Group(ControlRows.Network(st, RadioKind.WiFi, () => Host.Push(new Narrow(new WifiScreen(st)))), ControlRows.Network(st, RadioKind.Bluetooth, () => Host.Push(new Narrow(new BluetoothScreen(st))))),
+                network,
                 Group(ControlRows.Overlay(st, Host, 424), ControlRows.Display(st, Host), capture));
             // The device's own volume buttons work while the menu is open.
             var look = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
