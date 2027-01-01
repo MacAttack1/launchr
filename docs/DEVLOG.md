@@ -124,4 +124,4 @@
 ## 2027-01-01, version 0.8.3
 - Reported from a Legion Go S: Steam's web helper ran out of memory with no game running. A test with 500 games with artwork showed
   LAUNCHR at 1 GB after the start and at 7 GB after thirty changes of the list. Pictures lie outside the memory .NET watches, so
-  it hardly ever cleared them away. The same test now stays under 500 MB, and does not grow when it goes on. It stays in the suite.
+  it hardly ever cleared them away. The same test now stays at about 500 MB, and does not grow when it goes on. It stays in the suite.
