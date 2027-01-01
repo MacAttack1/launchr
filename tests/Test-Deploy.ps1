@@ -96,7 +96,7 @@ try {
         Check 'disc without boot data is reported' { (& $realProblem (Iso 4.iso @())) -match 'no boot record' }
         Check 'wrong boot image is reported' { (& $realProblem "$temp/1.iso" "$temp/other.bin") -match 'differs' }
     }
-    Check 'OneDrive paths are recognised' { $env:OneDrive = "$temp/One"; (Test-InOneDrive "$temp/One/x.iso") -and -not (Test-InOneDrive "$temp/OneMore/x.iso") }
+    Check 'OneDrive paths are recognised' { $env:OneDrive = Join-Path $temp One; (Test-InOneDrive (Join-Path $env:OneDrive x.iso)) -and -not (Test-InOneDrive (Join-Path $temp OneMore x.iso)) }
 }
 finally { Remove-Item $temp -Recurse -Force }
 if ($failed) { "$failed failed"; exit 1 } else { 'All deployment checks passed' }
