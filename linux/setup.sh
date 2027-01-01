@@ -15,6 +15,12 @@ ls /usr/share/gamescope-session-plus/bootstrap_steam.tar.zst
 test -e /usr/share/wayland-sessions/plasma.desktop
 test -e /usr/lib/systemd/user/gamescope-session-plus@.service
 systemctl enable launchr-user.service launchr-boot.service launchr-update.timer launchr-update.path
+# No BIOS or controller firmware update without being asked. Bazzite leaves Valve's two services off, and fwupd only fetches its
+# lists by itself; this notices if that ever changes.
+systemctl disable jupiter-biosupdate.service jupiter-controller-update.service
+for s in jupiter-biosupdate.service jupiter-controller-update.service; do [[ $(systemctl is-enabled $s) == disabled ]]; done
+if grep -rhsE '^Exec.*fwupdmgr.* (update|upgrade|install)' /usr/lib/systemd/system /etc/systemd/system ||
+    grep -E 'systemctl (enable|unmask).*jupiter-(bios|controller-)update' /usr/libexec/bazzite-hardware-setup; then echo "Something updates firmware unasked"; exit 1; fi
 # LAUNCHR answers the power key; the news and the updater of Steam's screen have no place here.
 systemctl --global disable steamos-powerbuttond.service gamemode-news-hook.service || true
 # Steam starts when a game needs it, not with the desktop.

@@ -36,6 +36,8 @@ The user is called `player` and has no password. Set one in Desktop Mode if othe
 - Windows games run with Proton. Games with some anti-cheat programs do not start on Linux, the same as on SteamOS.
 - The controller always appears as an Xbox controller. Steam Input's own trackpad and gyro settings for the Steam Deck do not work.
 - Power profiles set the processor's own modes, and the power limit of the Steam Deck (never above its normal 15 W).
+- Firmware: LAUNCHR never updates the BIOS or the controllers by itself. In Desktop Mode, the app store may offer such updates,
+  and on a Steam Deck `ujust enable-deck-bios-firmware-updates` turns on Valve's.
 
 ## Updates
 
