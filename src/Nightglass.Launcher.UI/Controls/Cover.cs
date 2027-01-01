@@ -14,45 +14,108 @@ namespace Nightglass.Launcher.UI.Controls;
 public sealed class Cover : Border
 {
     readonly Panel _layers = new();
-    readonly Panel? _colours;
-    readonly Border? _risen;
+    readonly Game _game;
+    readonly ArtLoader _art;
     readonly bool _grey;
+    Panel? _colours;
+    Border? _risen;
+    double _share;
+    int _turn;
+    bool _filled;
 
-    public Cover(Game game, ArtLoader art, double width, double height, bool grey = false)
+    /// <param name="lazy">For long lists: the pictures exist only while the cover is on the screen or close to it. A cover of the Library takes about two megabytes.</param>
+    public Cover(Game game, ArtLoader art, double width, double height, bool grey = false, bool lazy = false)
     {
-        (Width, Height, _grey) = (width, height, grey);
+        (Width, Height, _game, _art, _grey) = (width, height, game, art, grey);
         CornerRadius = Sky.Round(12); ClipToBounds = true; Child = _layers;
-        var scene = NightScene.Get(game.Key, (int)(width * 1.5), (int)(height * 1.5));
+        if (!lazy) { Fill(); return; }
+        EffectiveViewportChanged += (_, e) => { if (e.EffectiveViewport.Intersects(new Rect(Bounds.Size).Inflate(height * 1.5))) Fill(); else Empty(); };
+        DetachedFromVisualTree += (_, _) => Empty();
+    }
+
+    void Empty() { if (!_filled) return; _filled = false; _turn++; _layers.Children.Clear(); (_colours, _risen) = (null, null); }
+    void Fill()
+    {
+        if (_filled) return;
+        _filled = true;
+        var (width, height) = (Width, Height);
+        var scene = NightScene.Get(_game.Key, (int)(width * 1.5), (int)(height * 1.5));
         Control[] Painted(Bitmap b) =>
         [
             new Image { Source = b, Stretch = Stretch.UniformToFill },
             new Border { Background = new LinearGradientBrush { StartPoint = new(0, 1, RelativeUnit.Relative), EndPoint = new(0, 0, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#D9000008"), 0), new(Color.Parse("#00000008"), .62) } } },
-            new TextBlock { Text = game.Title, FontWeight = FontWeight.ExtraBold, FontSize = width / 8.2, LineHeight = width / 7.6, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Brushes.White, Margin = new(width * .08), VerticalAlignment = VerticalAlignment.Bottom }
+            new TextBlock { Text = _game.Title, FontWeight = FontWeight.ExtraBold, FontSize = width / 8.2, LineHeight = width / 7.6, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Brushes.White, Margin = new(width * .08), VerticalAlignment = VerticalAlignment.Bottom }
         ];
-        _layers.Children.AddRange(Painted(grey ? Greyscale.Of(scene) : scene));
-        if (grey)
+        _layers.Children.AddRange(Painted(_grey ? Greyscale.Of(scene) : scene));
+        if (_grey)
         {
             _colours = new Panel { Width = width, Height = height, VerticalAlignment = VerticalAlignment.Bottom };
             _colours.Children.AddRange(Painted(scene));
             _risen = new Border { Height = 0, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Bottom, Child = _colours, BorderBrush = Ui.Brush("Signal") };
             _layers.Children.Add(_risen);
+            Risen = _share;
         }
-        _ = LoadAsync(game, art, (int)(width * 2));
+        _ = LoadAsync(++_turn, (int)(width * 2));
     }
 
     /// <summary>How much of a grey cover has its colours, from 0 to 1.</summary>
-    public double Risen { set { if (_risen is { } r) { r.Height = Math.Round(Height * Math.Clamp(value, 0, 1)); r.BorderThickness = new(0, value is > 0 and < 1 ? 2 : 0, 0, 0); } } }
+    public double Risen { set { _share = value; if (_risen is { } r) { r.Height = Math.Round(Height * Math.Clamp(value, 0, 1)); r.BorderThickness = new(0, value is > 0 and < 1 ? 2 : 0, 0, 0); } } }
 
-    async Task LoadAsync(Game game, ArtLoader art, int pixels)
+    async Task LoadAsync(int turn, int pixels)
     {
-        if (await art.CoverAsync(game, pixels) is not { } image) return;
+        if (await _art.CoverAsync(_game, pixels) is not { } image || turn != _turn) return;
         var under = _grey ? await Task.Run(() => Greyscale.Of(image)) : image;
         Dispatcher.UIThread.Post(() =>
         {
-            _layers.Children.Insert(_risen is null ? _layers.Children.Count : _layers.Children.IndexOf(_risen), new Image { Source = under, Stretch = Stretch.UniformToFill });
-            _colours?.Children.Add(new Image { Source = image, Stretch = Stretch.UniformToFill });
+            if (turn != _turn) return;
+            // The painted view has done its work, and would only take memory below the real cover.
+            while (_layers.Children.Count > 0 && _layers.Children[0] != _risen) _layers.Children.RemoveAt(0);
+            _layers.Children.Insert(0, new Image { Source = under, Stretch = Stretch.UniformToFill });
+            if (_colours is null) return;
+            _colours.Children.Clear(); _colours.Children.Add(new Image { Source = image, Stretch = Stretch.UniformToFill });
         });
     }
+}
+
+/// <summary>
+/// Pictures lie outside the memory that .NET watches, so it sees no reason to clear away the ones that nobody shows any more.
+/// This counts them and asks for it in time.
+/// </summary>
+public static class PictureMemory
+{
+    const long Step = 64L << 20;
+    static long _made;
+    public static long Size(Bitmap b) => (long)b.PixelSize.Width * b.PixelSize.Height * 4;
+    public static T Made<T>(T b) where T : Bitmap { if (Interlocked.Add(ref _made, Size(b)) > Step) Tidy(); return b; }
+    public static void Tidy() { Interlocked.Exchange(ref _made, 0); GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: false); }
+}
+
+/// <summary>Keeps the pictures that were used last, up to a number of bytes. What is on the screen lives on through its control.</summary>
+sealed class PictureCache<TKey>(long most) where TKey : notnull
+{
+    readonly Dictionary<TKey, LinkedListNode<(TKey Key, Bitmap Picture)>> _all = [];
+    readonly LinkedList<(TKey Key, Bitmap Picture)> _order = new();
+    long _size;
+
+    public Bitmap? Find(TKey key)
+    {
+        lock (_all)
+        {
+            if (!_all.TryGetValue(key, out var n)) return null;
+            _order.Remove(n); _order.AddLast(n);
+            return n.Value.Picture;
+        }
+    }
+    public void Add(TKey key, Bitmap picture)
+    {
+        lock (_all)
+        {
+            if (_all.ContainsKey(key)) return;
+            _all[key] = _order.AddLast((key, picture)); _size += PictureMemory.Size(picture);
+            while (_size > most && _order.First is { } old && old.Value.Picture != picture) { _order.RemoveFirst(); _all.Remove(old.Value.Key); _size -= PictureMemory.Size(old.Value.Picture); }
+        }
+    }
+    public void Clear() { lock (_all) { _all.Clear(); _order.Clear(); _size = 0; } }
 }
 
 /// <summary>Pictures without colour, a little darker. Each is made once and lives as long as its original.</summary>
@@ -71,17 +134,17 @@ public static class Greyscale
             var p = (byte*)pixels.Address + y * pixels.RowBytes;
             for (var x = 0; x < size.Width; x++, p += 4) p[0] = p[1] = p[2] = (byte)((p[0] * 29 + p[1] * 150 + p[2] * 77) * 3 >> 10); // three quarters of the brightness
         }
-        return to;
+        return PictureMemory.Made(to);
     }
 }
 
-/// <summary>Decodes art off the interface thread at the size it is shown, and keeps a bounded number in memory.</summary>
+/// <summary>Decodes art off the interface thread at the size it is shown, and keeps the last ones in memory.</summary>
 public sealed class ArtLoader(HttpClient http, string cacheFolder, Func<bool> downloadsAllowed, Action<string> log)
 {
-    const int Limit = 160;
     readonly SemaphoreSlim _slots = new(3);
-    readonly Dictionary<string, Bitmap> _cache = [];
-    readonly Queue<string> _order = new();
+    readonly PictureCache<string> _cache = new(96L << 20);
+    /// <summary>Gives the memory to a game that starts.</summary>
+    public void Clear() => _cache.Clear();
 
     public Task<Bitmap?> CoverAsync(Game g, int width) => EitherAsync(g.CoverPath, g.CoverUrl, width);
     public Task<Bitmap?> BackgroundAsync(Game g, int width) => EitherAsync(g.BackgroundPath, g.BackgroundUrl, width);
@@ -117,18 +180,15 @@ public sealed class ArtLoader(HttpClient http, string cacheFolder, Func<bool> do
     {
         if (path is null && url is null) return null;
         var key = $"{path ?? url}|{width}";
-        lock (_cache) if (_cache.TryGetValue(key, out var hit)) return hit;
+        if (_cache.Find(key) is { } hit) return hit;
         await _slots.WaitAsync();
         try
         {
+            if (_cache.Find(key) is { } meanwhile) return meanwhile;
             path ??= await DownloadAsync(url!);
             if (path is null) return null;
-            var image = await Task.Run(() => { using var s = File.OpenRead(path); return Bitmap.DecodeToWidth(s, width); });
-            lock (_cache)
-            {
-                if (_cache.TryAdd(key, image)) _order.Enqueue(key);
-                while (_order.Count > Limit) _cache.Remove(_order.Dequeue()); // still-visible images stay alive through their controls
-            }
+            var image = await Task.Run(() => { using var s = File.OpenRead(path); return PictureMemory.Made(Bitmap.DecodeToWidth(s, width)); });
+            _cache.Add(key, image);
             return image;
         }
         catch (Exception e) { log($"Art for {key}: {e.Message}"); return null; }

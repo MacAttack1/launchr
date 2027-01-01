@@ -2,6 +2,11 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.8.3
+- Fixed: with a large library LAUNCHR used more and more memory, up to several gigabytes, until Windows had none left for Steam ("steamwebhelper.exe is not responding", "out of memory"). Every change of the list loaded the covers of all games again, and the old ones were cleared away far too late.
+- Covers in the Library are loaded when they come near the screen and let go when they leave it. Pages that are not shown no longer do any work.
+- When a game starts, LAUNCHR gives it the memory of the pictures it kept.
+
 ## 0.8.2
 - Home shows only games that are installed, in every theme. Games you own but have not installed stay in the Library with their grey covers.
 - A game that is being downloaded is in Downloads, and its progress stands beside the clock. It comes to Home when it is ready to play.

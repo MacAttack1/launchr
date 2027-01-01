@@ -121,15 +121,15 @@ public sealed class HomeScreen : HomePage
         return false;
     }
 
-    public static Button CoverButton(LauncherState state, Game g, double w, double h, Action click)
+    public static Button CoverButton(LauncherState state, Game g, double w, double h, Action click, bool lazy = false)
     {
-        if (Shop.Here) return Tape.Make(state, g, w, h, click);
+        if (Shop.Here) return Tape.Make(state, g, w, h, click, lazy: lazy);
         var lamp = Sky.Current.Lamp;
         var radius = w > 180 ? 20 : 12;
         var halo = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = Sky.Round(radius + 5), Margin = new(-6), BoxShadow = new(new BoxShadow { Blur = 34, Spread = 2, Color = Color.FromArgb(0x80, lamp.R, lamp.G, lamp.B) }) };
         halo.Classes.Add("halo");
         var item = state.Download(g);
-        var cover = new Cover(g, state.Art, w, h, grey: !g.Installed) { CornerRadius = Sky.Round(radius) };
+        var cover = new Cover(g, state.Art, w, h, grey: !g.Installed, lazy: lazy) { CornerRadius = Sky.Round(radius) };
         var panel = new Panel { Width = w, Children = { halo, cover } };
         if (g.Record.Favorite) panel.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new(16), Background = new SolidColorBrush(Color.Parse("#B3000008")), Margin = new(10), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = new Icon("star", 17) { Foreground = Ui.Brush("Signal"), HorizontalAlignment = HorizontalAlignment.Center } });
         Border Label(Control inside) => OnPicture.Bright(new Border { Background = new SolidColorBrush(Color.Parse("#CC000008")), CornerRadius = Sky.Round(radius - 4), Margin = new(6), Padding = new(10, 7), VerticalAlignment = VerticalAlignment.Top, Child = inside, MaxWidth = w - 12 });

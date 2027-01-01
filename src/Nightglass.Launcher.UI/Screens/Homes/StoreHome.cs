@@ -125,14 +125,14 @@ public static class Tape
     static (string Short, string Colour) Label(string store) => Labels.GetValueOrDefault(store, (Shop.Loud(store), "#3A3F4A"));
 
     /// <summary>The case itself, without a button around it.</summary>
-    public static Panel Case(LauncherState state, Game g, double w, double h, bool fresh = false, bool stickers = true)
+    public static Panel Case(LauncherState state, Game g, double w, double h, bool fresh = false, bool stickers = true, bool lazy = false)
     {
         var p = Shop.Paint; var u = w / 128; var item = state.Download(g); var (word, colour) = Label(g.Preferred.StoreId); var grey = !g.Installed;
         var head = new Border { Height = 21 * u, Background = Shop.Brush(grey ? "#3C3F46" : colour), Child = new Border { Padding = new(0, 0, 6 * u, 0), Child = Shop.Caps(word == "PC" ? word : "PC · " + word, 8.6 * u, Brushes.White, .5 * u) } };
         ((TextBlock)((Border)head.Child).Child!).HorizontalAlignment = HorizontalAlignment.Right; ((TextBlock)((Border)head.Child).Child!).MaxWidth = 74 * u;
         DockPanel.SetDock(head, Dock.Top);
         var told = item is not null || !g.Installed || LauncherState.State(g).Length > 0; // a band at the foot must not hide the title
-        var cover = new Cover(g, state.Art, w - 10 * u, h - (told ? 51 : 31) * u, grey) { CornerRadius = new(0, 0, 2, 2) };
+        var cover = new Cover(g, state.Art, w - 10 * u, h - (told ? 51 : 31) * u, grey, lazy) { CornerRadius = new(0, 0, 2, 2) };
         DockPanel.SetDock(cover, Dock.Top);
         var inside = new Border { Margin = new(5 * u), ClipToBounds = true, CornerRadius = new(2 * u), Child = new Panel { Children = { new DockPanel { LastChildFill = false, Children = { head, cover } },
             new Border { IsHitTestVisible = false, Background = new LinearGradientBrush { StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(1, .72, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#4DFFFFFF"), 0), new(Color.Parse("#14FFFFFF"), .33), new(Color.Parse("#00FFFFFF"), .335), new(Color.Parse("#00FFFFFF"), .8), new(Color.Parse("#24FFFFFF"), 1) } } } } } };
@@ -172,12 +172,12 @@ public static class Tape
         return all;
     }
 
-    public static Button Make(LauncherState state, Game g, double w, double h, Action click, bool fresh = false)
+    public static Button Make(LauncherState state, Game g, double w, double h, Action click, bool fresh = false, bool lazy = false)
     {
         var lamp = Sky.Current.Lamp;
         var rim = new Border { BorderBrush = Ui.Brush("Signal"), BorderThickness = new(3), CornerRadius = new(8), Margin = new(-5), BoxShadow = new(new BoxShadow { Blur = 30, Spread = 3, Color = Color.FromArgb(0xB0, lamp.R, lamp.G, lamp.B) }) }; rim.Classes.Add("halo");
         var shade = new Border { Background = new SolidColorBrush(Color.Parse("#4A000008")), CornerRadius = new(5), IsHitTestVisible = false }; shade.Classes.Add("shade");
-        var b = Ui.Button(new Panel { Width = w, Height = h, ClipToBounds = false, Children = { rim, Case(state, g, w, h, fresh), shade } }, click, "cover", "tape");
+        var b = Ui.Button(new Panel { Width = w, Height = h, ClipToBounds = false, Children = { rim, Case(state, g, w, h, fresh, lazy: lazy), shade } }, click, "cover", "tape");
         b.Tag = g;
         Avalonia.Automation.AutomationProperties.SetName(b, g.Installed ? g.Title : $"{g.Title}, {(state.Download(g) is { } item ? state.Say(item) : T("Not installed"))}");
         return b;

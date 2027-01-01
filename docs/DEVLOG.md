@@ -120,3 +120,8 @@
 ## 2026-12-31, version 0.8.2
 - Asked for: only installed games on Home. All arrangements take their games from one place in HomePage now, so a new one cannot
   show others by mistake. A test checks every theme, also with a library in which nothing is installed.
+
+## 2027-01-01, version 0.8.3
+- Reported from a Legion Go S: Steam's web helper ran out of memory with no game running. A test with 500 games with artwork showed
+  LAUNCHR at 1 GB after the start and at 7 GB after thirty changes of the list. Pictures lie outside the memory .NET watches, so
+  it hardly ever cleared them away. The same test now stays under 500 MB, and does not grow when it goes on. It stays in the suite.

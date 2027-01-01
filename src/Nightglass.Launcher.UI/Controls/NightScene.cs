@@ -22,17 +22,16 @@ public static class NightScene
     static uint Hash(string seed) { uint h = 2166136261; foreach (var ch in seed) h = (h ^ ch) * 16777619; h ^= h >> 15; h *= 2246822519; return h ^ (h >> 13); }
     public static Palette For(string seed) => Palettes[Hash(seed) % (uint)Palettes.Length];
 
-    static readonly Dictionary<(string, int, int), RenderTargetBitmap> Cache = [];
-    static readonly Queue<(string, int, int)> Order = new();
+    static readonly PictureCache<(string, int, int)> Cache = new(48L << 20);
+    public static void Clear() => Cache.Clear();
 
     public static Bitmap Get(string seed, int width, int height)
     {
         var key = (seed, width, height);
-        if (Cache.TryGetValue(key, out var hit)) return hit;
+        if (Cache.Find(key) is { } hit) return hit;
         var bitmap = new RenderTargetBitmap(new PixelSize(width, height));
         using (var c = bitmap.CreateDrawingContext()) Paint(c, width, height, Hash(seed), For(seed));
-        Cache[key] = bitmap; Order.Enqueue(key);
-        if (Order.Count > 200) Cache.Remove(Order.Dequeue());
+        Cache.Add(key, PictureMemory.Made(bitmap));
         return bitmap;
     }
 
