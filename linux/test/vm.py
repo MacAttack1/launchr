@@ -123,11 +123,12 @@ if check("the installer starts", m.wait(running("Installer"), 420)):
     m.key("ret", wait=3); m.shot("warning")
     m.key("down"); m.key("ret", wait=5); m.shot("work")
     log = "cat /home/player/.local/share/Nightglass/logs/installer*"
-    for i in range(40):
+    # GitHub's machines differ: this took 11 minutes on one and more than 20 on another.
+    for i in range(100):
         if m.wait(f"{log} | grep -q 'It ended with' && echo yes", 30): break
         if i in (2, 8): m.shot("work")
     time.sleep(3); m.shot("end")
-    check("the installation ends well", "It ended with 0" in (m.run(log) or ""))
+    check("the installation ends well", "It ended with 0" in (m.run(log) or "")) or print("The last it said:", (m.run(f"{log} | tail -n 3; pgrep -a bootc") or "nothing"))
 else: m.shot("nothing")
 m.report(); m.stop()
 
