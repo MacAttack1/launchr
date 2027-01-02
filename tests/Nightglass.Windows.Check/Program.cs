@@ -42,7 +42,8 @@ if (args is ["taskbar"])
     Say("for a game", await explorer.StartHiddenAsync(default) && explorer.Hidden); await Task.Delay(4000); Console.WriteLine($"after 4 s: taskbar {explorer.TaskbarShows}");
     explorer.HideTaskbar(); await Task.Delay(500); Say("still hidden", !explorer.TaskbarShows);
     Say("desktop again", await explorer.StartAsync(default) && explorer is { TaskbarShows: true, Hidden: false });
-    using var other = System.Diagnostics.Process.Start("charmap.exe")!; await Task.Delay(3000); other.Refresh();
+    using var other = System.Diagnostics.Process.Start("charmap.exe")!; for (var i = 0; i < 40 && other.MainWindowHandle == 0; i++) { await Task.Delay(500); other.Refresh(); } // a busy machine takes its time
+    Console.WriteLine($"window {other.MainWindowHandle}"); await Task.Delay(1000);
     Say($"program \"{StoreWindows.GameIn(other.MainWindowHandle)}\"", StoreWindows.GameIn(other.MainWindowHandle) is not null);
     StoreWindows.Close(other.MainWindowHandle, false); Say("program closed", other.WaitForExit(5000));
     return ok ? 0 : 1;

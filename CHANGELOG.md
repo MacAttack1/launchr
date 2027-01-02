@@ -7,7 +7,7 @@ Each release on GitHub shows its part of this file, and Settings, Updates shows 
 - New main menu in the manner of handheld consoles: Home, Library, Store, Friends & Chat, Media, Storage, Downloads, Settings and Power in a column, with search, network, battery and time above. During a game, the game stands on top, with Resume game, Controller settings, View game details, Achievements, Guides and Exit game beside it. Power holds Desktop Mode, sleep, restart and shut down.
 - New quick menu with pages behind a rail of signs: notifications, friends, quick settings, performance, music, help and extras. It opens on performance: battery, overlay level, power profile, and with a graphics driver from AMD frame limit, VRR and tearing. HDR works with every driver, on a screen that can do it. A game can have its own power profile.
 - Friends & Chat opens Discord inside LAUNCHR, and offers to install it. Discord is optional.
-- Media shows Windows' Pictures folder with a viewer. Storage shows drives and folders, opens files, and copies, moves, renames and deletes them. It never replaces a file, and what you delete goes into the Recycle Bin.
+- Media shows Windows' Pictures folder with a viewer. Storage shows drives and folders, opens files, and copies, moves, renames and deletes them. It never replaces a file, and what you delete goes into the Recycle Bin. A drive without one, such as most USB sticks, deletes for good, and Storage says so first.
 - Fixed: after a change in the quick menu, the next press of a button could go to the page behind it.
 
 ## 0.8.7
