@@ -10,7 +10,8 @@ sealed class FakeShell : IShellPlatform
     public int LauncherStarts;
     public List<string> Notices = [];
     public bool IsDesktopShellRunning => Desktop;
-    public Task<bool> StartDesktopShellAsync(CancellationToken ct) { Desktop = !DesktopBroken; return Task.FromResult(Desktop); }
+    public bool Hidden; public bool NeedsDesktopShell { get; set; } public bool TaskbarShows => Desktop && !Hidden; public void HideTaskbar() => Hidden = true;
+    public Task<bool> StartDesktopShellAsync(CancellationToken ct) { Desktop = !DesktopBroken; Hidden = false; return Task.FromResult(Desktop); }
     public Task<bool> StopDesktopShellAsync(CancellationToken ct) { if (!StopFails) Desktop = false; return Task.FromResult(!StopFails); }
     public void EnsureLauncher() { LauncherStarts++; if (LauncherBroken) throw new InvalidOperationException("broken"); Launcher = true; }
     public void StopLauncher() => Launcher = false;
@@ -22,6 +23,18 @@ public class ModeTests
     readonly FakeShell _shell = new();
     readonly FakeTime _time = new();
     ModeManager Manager() => new(_shell, new CrashPolicy(_time), _ => { });
+
+    [Fact] public async Task Taskbar_never_stays_over_gaming_mode()
+    {
+        var m = Manager(); await m.StartAsync(OperatingMode.Desktop); await m.KeepTaskbarAwayAsync(); Assert.True(_shell.TaskbarShows); // it belongs to the desktop
+        _shell.StopFails = true; await m.SwitchAsync(OperatingMode.Gaming); Assert.False(_shell.TaskbarShows); // Explorer does not leave
+        await m.SwitchAsync(OperatingMode.Desktop); Assert.True(_shell.TaskbarShows); _shell.StopFails = false; await m.SwitchAsync(OperatingMode.Gaming); Assert.False(_shell.Desktop);
+        void Back() => (_shell.Desktop, _shell.Hidden) = (true, false);
+        Back(); await m.KeepTaskbarAwayAsync(); Assert.False(_shell.Desktop); // it came back by itself
+        _shell.NeedsDesktopShell = true; Back(); await m.KeepTaskbarAwayAsync(); Assert.True(_shell.Desktop && !_shell.TaskbarShows); _shell.NeedsDesktopShell = false; // a game needs it
+        for (var i = 0; i < 5; i++) { Back(); await m.KeepTaskbarAwayAsync(); Assert.False(_shell.TaskbarShows); }
+        Assert.True(_shell.Desktop); // not fought for ever
+    }
 
     [Fact] public async Task Switches_without_losing_the_launcher()
     {

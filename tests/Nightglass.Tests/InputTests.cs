@@ -12,7 +12,7 @@ public class InputTests
     void Up(string b) => _r.Release(b, _t);
     void Wait(int ms) { for (var i = 0; i < ms; i += 16) { _t += TimeSpan.FromMilliseconds(16); _r.Tick(_t); } }
 
-    [Fact] public void The_sign_button_opens_the_main_menu_and_the_other_one_the_quick_menu() { Down("pad:guide"); Wait(100); Up("pad:guide"); Down("pad:quick"); Up("pad:quick"); Down("pad:guide"); Down("pad:a"); Up("pad:a"); Up("pad:guide"); Assert.Equal([SystemAction.MainMenu, SystemAction.QuickMenu, SystemAction.QuickMenu], _seen); }
+    [Fact] public void The_right_button_opens_the_main_menu_and_the_left_one_the_quick_menu() { Down("pad:quick"); Wait(100); Up("pad:quick"); Down("pad:legion"); Up("pad:legion"); Down("pad:guide"); Down("pad:a"); Up("pad:a"); Up("pad:guide"); Assert.Equal([SystemAction.MainMenu, SystemAction.QuickMenu, SystemAction.QuickMenu], _seen); }
     [Fact] public void A_button_can_stand_for_a_key_for_as_long_as_it_is_held()
     {
         var keys = new List<(string, bool)>(); _r.KeyMoved += (k, d) => keys.Add((k, d));
@@ -22,7 +22,7 @@ public class InputTests
     [Fact] public void The_buttons_of_a_legion_go_s_are_read_while_its_sensors_stream()
     {
         static byte[] Report(byte front, byte back, byte motion) { var r = new byte[65]; (r[1], r[3], r[21]) = (front, back, motion); return r; }
-        Assert.Equal([], KnownPads.Read(Report(0, 0, 9))); Assert.Equal(["pad:guide"], KnownPads.Read(Report(1, 0, 8))); Assert.Equal(["pad:quick", "pad:y1", "pad:y2"], KnownPads.Read(Report(2, 3, 7)));
+        Assert.Equal([], KnownPads.Read(Report(0, 0, 9))); Assert.Equal(["pad:legion"], KnownPads.Read(Report(1, 0, 8))); Assert.Equal(["pad:quick", "pad:y1", "pad:y2"], KnownPads.Read(Report(2, 3, 7)));
         Assert.Equal([], KnownPads.Read(Report(0xFC, 0xFC, 7))); Assert.Null(KnownPads.Read(new byte[9])); // A, B, sticks and the like come from Windows itself
         Assert.Equal(["pad:y2"], KnownPads.Read(Report(0, 2, 0).AsSpan(1)));
         Assert.True(KnownPads.Reads(0x1A86, 0xE310, 0xFFA0, 1, @"\\?\HID#VID_1A86&PID_E310&MI_06#7&1")); Assert.False(KnownPads.Reads(0x1A86, 0xE310, 0xFFA0, 1, @"\\?\hid#vid_1a86&pid_e310&mi_03#7&1"));
@@ -32,8 +32,26 @@ public class InputTests
     {
         using var d = new TempDir(); var file = d.File("b.json"); d.Write("b.json", """{ "Bindings": [ { "Action": "QuickMenu", "Buttons": ["pad:guide"], "Press": "Tap" }, { "Action": "Home", "Buttons": ["pad:y1"], "Press": "Tap" }, { "Action": "QuickMenu", "Buttons": ["key:77"], "Press": "Tap" } ], "HoldMilliseconds": 700 }""");
         var set = BindingSet.Load(file); string Of(string b) => string.Join(",", set.Bindings.Where(x => x.Buttons is [var o] && o == b).Select(x => x.Action));
-        Assert.Equal(("MainMenu", "Home", "QuickMenu", "QuickMenu", "PressKey"), (Of("pad:guide"), Of("pad:y1"), Of("key:77"), Of("pad:quick"), Of("pad:y2")));
+        Assert.Equal(("MainMenu", "Home", "QuickMenu", "MainMenu,ToggleMode", "PressKey"), (Of("pad:guide"), Of("pad:y1"), Of("key:77"), Of("pad:quick"), Of("pad:y2")));
         set.Bindings.RemoveAll(b => b.Buttons is ["pad:quick"]); Nightglass.Core.Infrastructure.JsonStore.Save(file, set); Assert.DoesNotContain(BindingSet.Load(file).Bindings, b => b.Buttons is ["pad:quick"]);
+    }
+    [Fact] public void Menu_buttons_change_sides_in_a_set_from_0_8_6()
+    {
+        var old = new BindingSet([new(SystemAction.MainMenu, ["pad:guide"]), new(SystemAction.QuickMenu, ["pad:quick"]), new(SystemAction.ToggleMode, ["pad:guide"], PressKind.Hold), new(SystemAction.PowerMenu, ["pad:guide", "pad:start"])], Version: 2);
+        string Of(BindingSet s, params string[] b) => string.Join(",", s.Bindings.Where(x => x.Buttons.SequenceEqual(b)).Select(x => $"{x.Action} {x.Press}"));
+        var set = old.Renewed(); Assert.Equal(("MainMenu Tap,ToggleMode Hold", "QuickMenu Tap", "PowerMenu Tap", "MainMenu Tap,ToggleMode Hold"), (Of(set, "pad:quick"), Of(set, "pad:legion"), Of(set, "pad:legion", "pad:start"), Of(set, "pad:guide")));
+        Assert.Same(set, set.Renewed());
+        var own = new BindingSet([new(SystemAction.Home, ["pad:guide"]), new(SystemAction.Screenshot, ["pad:quick"])], Version: 2).Renewed(); Assert.Equal(("Screenshot Tap", "Home Tap"), (Of(own, "pad:quick"), Of(own, "pad:legion")));
+    }
+    [Fact] public void View_and_menu_belong_to_games_where_the_device_has_menu_buttons() { _r.OwnButtons = true; Down("pad:back"); Down("pad:start"); Wait(3000); Up("pad:back"); Up("pad:start"); Assert.Empty(_seen); Down("pad:legion"); Up("pad:legion"); Assert.Equal([SystemAction.QuickMenu], _seen); }
+    [Fact] public void A_sign_button_that_windows_reports_twice_counts_once()
+    {
+        var seen = new List<string>(); var f = new GuideFilter(b => seen.Add("+" + b), b => seen.Add("-" + b)) { Active = true };
+        f.Down("pad:guide", 1000); f.Own(1010); f.Tick(1100); f.Up("pad:guide", 1200); Assert.Empty(seen); // Windows first
+        f.Own(2000); f.Down("pad:guide", 2016); f.Own(2020); f.Up("pad:guide", 2050); Assert.Empty(seen); // the device first
+        f.Down("pad:guide", 9000); f.Tick(9016); Assert.Empty(seen); f.Tick(9070); f.Up("pad:guide", 9100); Assert.Equal(["+pad:guide", "-pad:guide"], seen); // another controller
+        f.Down("pad:guide", 9500); f.Up("pad:guide", 9520); Assert.Equal(4, seen.Count);
+        f.Active = false; f.Down("pad:guide", 1); f.Down("pad:a", 1); f.Up("pad:guide", 2); Assert.Equal(["+pad:guide", "+pad:a", "-pad:guide"], seen[4..]);
     }
     [Fact] public void Lenovo_modes_follow_the_profiles()
     {

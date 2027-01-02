@@ -49,7 +49,7 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
 
     public static string Describe(string button)
     {
-        if (button.StartsWith("pad:", StringComparison.Ordinal)) return button switch { KnownPads.Guide => "Guide", KnownPads.Quick => "Legion R", KnownPads.BackLeft => "Y1", KnownPads.BackRight => "Y2", _ => "Controller " + button[4..] };
+        if (button.StartsWith("pad:", StringComparison.Ordinal)) return button switch { KnownPads.Guide => "Guide", KnownPads.LegionL => "Legion L", KnownPads.LegionR => "Legion R", KnownPads.BackLeft => "Y1", KnownPads.BackRight => "Y2", _ => "Controller " + button[4..] };
         if (button.StartsWith("key:", StringComparison.Ordinal))
         {
             var scan = Native.MapVirtualKey(Convert.ToUInt32(button[4..], 16), 0);
@@ -65,11 +65,14 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
 
     void Poll()
     {
+        var pads = new GuideFilter(Down, Up); _guide = pads;
         while (!_stop.IsCancellationRequested)
         {
             try
             {
-                _pads.Poll(Down, Up, () => router.ReleaseAll("pad:"));
+                pads.Active = _own;
+                _pads.Poll(b => pads.Down(b, Environment.TickCount64), b => pads.Up(b, Environment.TickCount64), () => router.ReleaseAll("pad:"));
+                pads.Tick(Environment.TickCount64);
                 var learning = _learn is not null;
                 for (var i = 0; i < (learning ? 254 : _watchedKeys.Length); i++)
                 {
@@ -113,13 +116,13 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
             var window = Native.CreateWindowEx(0, "Message", null, 0, 0, 0, 0, 0, -3, 0, 0, 0);
             if (window == 0) { log("No window for vendor buttons"); return; }
             Native.SetTimer(window, 1, 5000, 0); // wakes the loop so newly attached devices are found
-            var devices = Register(window);
+            var devices = Find(window);
             var nextScan = Environment.TickCount64 + 5000;
             while (!_stop.IsCancellationRequested && Native.GetMessage(out var m, 0, 0, 0) > 0)
             {
                 if (m.message == Native.WM_INPUT) OnInput(m.l, devices);
                 Native.DispatchMessage(ref m);
-                if (Environment.TickCount64 > nextScan) { devices = Register(window); nextScan = Environment.TickCount64 + 5000; }
+                if (Environment.TickCount64 > nextScan) { devices = Find(window); nextScan = Environment.TickCount64 + 5000; }
             }
         }
         catch (Exception e) { log($"Vendor buttons unavailable: {e.Message}"); }
@@ -128,6 +131,8 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
     // Vendor pages, plus the consumer and system-control pages that some devices use for extra buttons.
     const string Known = "known";
     readonly HashSet<string> _extra = [];
+    volatile bool _own; volatile GuideFilter? _guide;
+    Dictionary<nint, string> Find(nint window) { var all = Register(window); router.OwnButtons = _own = all.ContainsValue(Known); return all; }
     static Dictionary<nint, string> Register(nint window)
     {
         uint count = 0, size = (uint)Marshal.SizeOf<Native.RAWINPUTDEVICELIST>();
@@ -170,6 +175,7 @@ public sealed class InputSources(InputRouter router, Action<string> log) : IDisp
             if (device == Known)
             {
                 if (KnownPads.Read(data.AsSpan((int)header + 8 + i * each, each)) is not { } now) continue;
+                if (now.Contains(KnownPads.LegionL) || now.Contains(KnownPads.LegionR)) _guide?.Own(Environment.TickCount64);
                 foreach (var b in _extra.Where(b => !now.Contains(b)).ToList()) { _extra.Remove(b); Up(b); }
                 foreach (var b in now) if (_extra.Add(b)) Down(b);
                 continue;

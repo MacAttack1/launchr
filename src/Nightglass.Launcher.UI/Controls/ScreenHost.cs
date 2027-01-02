@@ -15,6 +15,8 @@ public abstract class Screen : UserControl
 {
     public ScreenHost Host { get; internal set; } = null!;
     public virtual bool IsDialog => false;
+    /// <summary>The first control is taken first, and not the one that is chosen in a list.</summary>
+    public virtual bool FromTop => false;
     public virtual IReadOnlyList<(string Button, string Text)> Hints => [("A", T("Select")), ("B", T("Back"))];
     /// <summary>Return true when handled.</summary>
     public virtual bool OnNav(Nav nav) => false;
@@ -115,7 +117,7 @@ public sealed class ScreenHost : Decorator
 
     static void FocusFirst(Screen s) => Dispatcher.UIThread.Post(() =>
     {
-        if (s.IsAttachedToVisualTree() && !SpatialFocus.Targets(s).Any(b => b.IsFocused)) (SpatialFocus.Targets(s).FirstOrDefault(b => b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(s).FirstOrDefault(b => !b.Classes.Contains("tab")))?.Focus(NavigationMethod.Directional);
+        if (s.IsAttachedToVisualTree() && !SpatialFocus.Targets(s).Any(b => b.IsFocused)) (SpatialFocus.Targets(s).FirstOrDefault(b => !s.FromTop && b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(s).FirstOrDefault(b => !b.Classes.Contains("tab")))?.Focus(NavigationMethod.Directional);
     }, DispatcherPriority.Loaded);
 
     public void Navigate(Nav nav)

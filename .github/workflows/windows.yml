@@ -60,6 +60,9 @@ jobs:
           Get-Content "$env:LOCALAPPDATA\Nightglass\logs\launcher.log" | Select-Object -Last 30
           & artifacts\check\Nightglass.Windows.Check.exe report "$PWD\report"; if ($LASTEXITCODE) { $ok = $false }
           exit $(if ($ok) { 0 } else { 1 })
+      - name: Taskbar
+        shell: pwsh
+        run: artifacts\check\Nightglass.Windows.Check.exe taskbar
       - name: Sounds
         shell: pwsh
         run: |

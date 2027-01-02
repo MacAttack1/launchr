@@ -42,5 +42,5 @@ public sealed record DeviceModel(string Maker, string Model, string Family)
 
     /// <summary>Buttons that only this device has, with the names that are printed on it or stand in its manual.</summary>
     public IReadOnlyList<(string Button, string Name)> Buttons => LegionGoS
-        ? [(Input.KnownPads.Guide, "Legion L"), (Input.KnownPads.Quick, "Legion R"), (Input.KnownPads.BackLeft, "Y1"), (Input.KnownPads.BackRight, "Y2")] : [];
+        ? [(Input.KnownPads.LegionL, "Legion L"), (Input.KnownPads.LegionR, "Legion R"), (Input.KnownPads.BackLeft, "Y1"), (Input.KnownPads.BackRight, "Y2")] : [];
 }

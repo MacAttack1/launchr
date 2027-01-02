@@ -28,6 +28,9 @@ public interface IWindowPlatform
     int ForegroundProcess { get; }
     /// <summary>A program that is neither LAUNCHR nor a store covers the whole screen.</summary>
     bool ScreenTaken => false;
+    /// <summary>The name of the game in this window. Null when it is LAUNCHR, a store or the desktop.</summary>
+    string? GameIn(nint window) => null;
+    void Close(nint window, bool force) { }
     /// <summary>LAUNCHR steps back for a game: what runs in it gets the processor first, and memory it does not need is given back.</summary>
     void Rest(bool rest) { }
 }

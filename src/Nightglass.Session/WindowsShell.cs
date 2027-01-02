@@ -19,6 +19,9 @@ sealed class WindowsShell(ExplorerShell explorer, string launcherPath, Action<st
     public int? LauncherId { get { lock (_gate) return _launcher is { HasExited: false } p ? p.Id : null; } }
 
     public bool IsDesktopShellRunning => explorer.IsRunning;
+    public bool TaskbarShows => explorer.TaskbarShows;
+    public void HideTaskbar() => explorer.HideTaskbar();
+    public bool NeedsDesktopShell => explorer.Hidden;
     public Task<bool> StartDesktopShellAsync(CancellationToken ct) => explorer.StartAsync(ct);
     public Task<bool> StopDesktopShellAsync(CancellationToken ct) => explorer.StopAsync(ct);
     public Task<bool> StartHiddenExplorerAsync(CancellationToken ct) => explorer.StartHiddenAsync(ct);
