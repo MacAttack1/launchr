@@ -2,7 +2,8 @@ using System.Runtime.InteropServices;
 namespace Nightglass.Platform.Linux;
 
 /// <summary>Reads controllers and keys from the kernel. Nothing is taken away from games: every reader gets every press.</summary>
-public sealed unsafe class Evdev(bool keys, Action<string>? log = null)
+/// <param name="guide">The name for the guide button of the controller that is part of the device. One that is connected to it keeps its own.</param>
+public sealed unsafe class Evdev(bool keys, Action<string>? log = null, string guide = "pad:guide")
 {
     [DllImport("libc", SetLastError = true)] static extern int open([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags);
     [DllImport("libc")] static extern int close(int fd);
@@ -19,7 +20,7 @@ public sealed unsafe class Evdev(bool keys, Action<string>? log = null)
     {
         public required string Path;
         public int File;
-        public bool Pad, Sony;
+        public bool Pad, Sony, BuiltIn;
         public readonly Dictionary<int, Axis> Axes = [];
         public readonly HashSet<string> Down = [];
     }
@@ -52,10 +53,17 @@ public sealed unsafe class Evdev(bool keys, Action<string>? log = null)
         var pad = Has(bits, South) && !title.Contains("LAUNCHR", StringComparison.Ordinal);
         if (!pad && !(keys && (Has(bits, 116) || Has(bits, 115) || Has(bits, 30) || Has(bits, 0xB8)))) { close(f); return null; } // power, louder, A, F14
         if (!pad && title.Contains("LAUNCHR", StringComparison.Ordinal)) { close(f); return null; }
-        var d = new Device { Path = path, File = f, Pad = pad, Sony = id[1] == 0x054C || id[1] == 0x057E };
+        var d = new Device { Path = path, File = f, Pad = pad, Sony = id[1] == 0x054C || id[1] == 0x057E, BuiltIn = pad && MadeBySoftware(path) };
         if (pad) foreach (var a in new[] { 0, 1, 3, 4, 16, 17 }) { Axis info; if (ioctl(f, Request(0x40 + a, sizeof(Axis)), &info) >= 0) d.Axes[a] = info; }
         log?.Invoke($"{(pad ? "Controller" : "Keys")}: {title}");
         return d;
+    }
+
+    /// <summary>InputPlumber puts a controller made of software in the place of the one that a handheld has. Connected ones, by Bluetooth too, have another place.</summary>
+    static bool MadeBySoftware(string path)
+    {
+        try { return new DirectoryInfo("/sys/class/input/" + Path.GetFileName(path)).ResolveLinkTarget(true)?.FullName.StartsWith("/sys/devices/virtual/input/", StringComparison.Ordinal) == true; }
+        catch (IOException) { return false; }
     }
 
     /// <summary>The buttons on the back arrive as extra buttons of an Xbox Elite controller.</summary>
@@ -92,7 +100,7 @@ public sealed unsafe class Evdev(bool keys, Action<string>? log = null)
         if (e.Type == SynType && e.Code == Dropped) { d.Down.Clear(); disconnected(); return; } // too much at once: begin again
         if (e.Type == KeyType && e.Value != 2)
         {
-            if (d.Pad) { if (Buttons.TryGetValue(e.Code, out var b)) Set("pad:" + (d.Sony && b is "x" or "y" ? b == "x" ? "y" : "x" : b), e.Value == 1); }
+            if (d.Pad) { if (Buttons.TryGetValue(e.Code, out var b)) Set(d.BuiltIn && b == "guide" ? guide : "pad:" + (d.Sony && b is "x" or "y" ? b == "x" ? "y" : "x" : b), e.Value == 1); }
             else if (Keys.Windows.TryGetValue(e.Code, out var k)) Set($"key:{k:X2}", e.Value == 1);
         }
         if (e.Type != AxisType || !d.Axes.TryGetValue(e.Code, out var a)) return;

@@ -402,12 +402,15 @@ public sealed class ButtonsScreen : Screen
         Build();
     }
 
+    // Linux hears of some of these buttons only as a short press, however long they are held.
+    bool CanBeHeld(string button) => Machine.Linux ? button == KnownPads.Guide || button == KnownPads.LegionL && _state.S.System.ExtraButtons.Any(b => b.Button == KnownPads.LegionR) : button is KnownPads.LegionL or KnownPads.LegionR;
+
     void Build()
     {
         _rows.Children.Clear();
         // The device's own buttons first, by the names that are printed on them.
         foreach (var (button, name) in _state.S.System.ExtraButtons)
-            foreach (var press in button == KnownPads.Guide ? new[] { PressKind.Tap, PressKind.Hold } : [PressKind.Tap])
+            foreach (var press in CanBeHeld(button) ? new[] { PressKind.Tap, PressKind.Hold } : [PressKind.Tap])
             {
                 var now = _set.Bindings.FirstOrDefault(b => b.Press == press && b.Buttons is [var only] && only == button);
                 string Say(Binding? b) => b is null ? T("Nothing") : b.Action == SystemAction.PressKey ? T("Key {0}", KeyName(b.Key)) : Actions.FirstOrDefault(a => a.Action == b.Action).Name;
@@ -469,7 +472,7 @@ public sealed class ButtonsScreen : Screen
     {
         static string One(string id) => id switch
         {
-            "pad:guide" => "Guide", KnownPads.Quick => KnownPads.QuickName, "pad:start" => "Menu", "pad:back" => "View", "key:11" => "Ctrl", "key:12" => "Alt", "key:10" => "Shift",
+            "pad:guide" => "Guide", KnownPads.LegionL => KnownPads.QuickName, KnownPads.LegionR => "Legion R", "pad:start" => "Menu", "pad:back" => "View", "key:11" => "Ctrl", "key:12" => "Alt", "key:10" => "Shift",
             _ when id.StartsWith("pad:", StringComparison.Ordinal) => id[4..].ToUpperInvariant(), _ when id.StartsWith("hid:", StringComparison.Ordinal) => T("Device button"),
             _ => Convert.ToInt32(id[4..], 16) is var k && k is >= 0x30 and <= 0x5A ? ((char)k).ToString() : k is >= 0x70 and <= 0x87 ? $"F{k - 0x6F}" : $"Key {id[4..]}"
         };

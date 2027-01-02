@@ -193,11 +193,15 @@ public sealed class GameWindows : IDisposable
             var w = (nuint)Foreground;
             if (w == 0) return 0;
             lock (_gate) if (_ours.Contains(w)) return Environment.ProcessId;
-            if (PidOf(w) is > 0 and var pid) return pid;
-            var known = _x.Numbers(_x.Root, "GAMESCOPE_FOCUSABLE_WINDOWS");
-            for (var i = 0; i + 2 < known.Length; i += 3) if (known[i] == w) return (int)known[i + 2];
-            return 0;
+            return ProcessOf(w);
         }
+    }
+    int ProcessOf(nuint w)
+    {
+        if (PidOf(w) is > 0 and var pid) return pid;
+        var known = _x.Numbers(_x.Root, "GAMESCOPE_FOCUSABLE_WINDOWS");
+        for (var i = 0; i + 2 < known.Length; i += 3) if (known[i] == w) return (int)known[i + 2];
+        return 0;
     }
     public void Raise(nint window) { if (!_scope) _x.Raise((nuint)window); }
     /// <summary>Asks the windows of these programs to close, as their own close button does.</summary>
@@ -252,6 +256,24 @@ public sealed class GameWindows : IDisposable
             if (pid <= 0 || pid == Environment.ProcessId || Belongs(pid, LinuxStoreHost.SteamRoot) || Belongs(pid, SignIn)) return false;
             return _scope || _x.Look((nuint)Foreground) is { } w && _x.Look(_x.Root) is { } all && w.Bounds.Width >= all.Bounds.Width && w.Bounds.Height >= all.Bounds.Height;
         }
+    }
+
+    /// <summary>The name of the program that has this window, when it can be the game that is played.</summary>
+    public string? GameIn(nint window)
+    {
+        var w = (nuint)window;
+        if (w == 0) return null;
+        lock (_gate) if (_ours.Contains(w)) return null;
+        var pid = ProcessOf(w);
+        if (pid <= 0 || pid == Environment.ProcessId || Belongs(pid, LinuxStoreHost.SteamRoot) || Belongs(pid, SignIn)) return null;
+        return _x.Text(w, "_NET_WM_NAME") is { Length: > 0 } title ? title : _x.Text(w, "WM_NAME") is { Length: > 0 } old ? old : Tool.Read($"/proc/{pid}/comm");
+    }
+    /// <summary>Asks the program to close, or ends it.</summary>
+    public void Close(nint window, bool force)
+    {
+        if (GameIn(window) is not { } name) return;
+        _log($"Closing {name}{(force ? " by force" : "")}");
+        if (force) Processes.Signal(Processes.WithChildren([ProcessOf((nuint)window)]), force: true); else _x.Close((nuint)window);
     }
 
     public (int X, int Y) Pointer => _x.Pointer;

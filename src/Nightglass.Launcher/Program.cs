@@ -269,6 +269,8 @@ sealed class WindowPlatform : IWindowPlatform
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern nint FindWindowEx(nint parent, nint after, string cls, string? title);
     /// <summary>Windows frames a Store app with a window of its own. The app is the program inside.</summary>
     static int Inner(nint window, int pid) => FindWindowEx(window, 0, "Windows.UI.Core.CoreWindow", null) is var inside and not 0 && GetWindowThreadProcessId(inside, out var app) != 0 ? app : pid;
+    public string? GameIn(nint window) => Nightglass.Platform.Windows.StoreWindows.GameIn(window);
+    public void Close(nint window, bool force) => Nightglass.Platform.Windows.StoreWindows.Close(window, force);
     public bool ScreenTaken => Nightglass.Platform.Windows.StoreWindows.ScreenTaken();
     [DllImport("kernel32")] static extern bool SetProcessWorkingSetSize(nint process, nint least, nint most);
     public void Rest(bool rest)

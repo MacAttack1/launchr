@@ -102,6 +102,25 @@ public sealed class StoreWindows(Action<string> log)
         return PathOf(h) is { } path && !Own(path) && !Clients.Contains(Path.GetFileNameWithoutExtension(path));
     }
 
+    /// <summary>The name of the program that has this window, when it can be the game that is played: not LAUNCHR, a store or the desktop.</summary>
+    public static string? GameIn(nint h)
+    {
+        if (h == 0 || Desktop.Contains(Class(h)) || PathOf(h) is not { } path || Own(path)) return null;
+        var program = Path.GetFileNameWithoutExtension(path);
+        // Store apps have a frame of Windows around them.
+        if (Clients.Contains(program) && !program.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase)) return null;
+        var title = new StringBuilder(128); Native.GetWindowText(h, title, 128);
+        return title.Length > 0 ? title.ToString() : program;
+    }
+    /// <summary>Asks the program to close, or ends it.</summary>
+    public static void Close(nint h, bool force)
+    {
+        if (GameIn(h) is null) return;
+        var inside = Native.FindWindowEx(h, 0, "Windows.UI.Core.CoreWindow", null);
+        if (!force) { Native.PostMessage(h, Native.WM_CLOSE, 0, 0); return; }
+        if (Native.GetWindowThreadProcessId(inside != 0 ? inside : h, out var pid) != 0) GameProcesses.Stop([(int)pid], true);
+    }
+
     public bool AnyRunning(string folder)
     {
         var prefix = Prefix(folder);

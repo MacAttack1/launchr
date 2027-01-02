@@ -1,8 +1,9 @@
 {0}%, charging	{0} %, cargando	{0} %, en charge	{0} %, wird geladen	{0}%, carregando
 {0}%, {1} h {2} min left	{0} %, quedan {1} h {2} min	{0} %, reste {1} h {2} min	{0} %, noch {1} Std. {2} Min.	{0}%, restam {1} h {2} min
 Return to game	Volver al juego	Revenir au jeu	Zurück zum Spiel	Voltar ao jogo
-Close game	Cerrar el juego	Fermer le jeu	Spiel schließen	Fechar o jogo
-Close {0}?	¿Cerrar {0}?	Fermer {0} ?	{0} schließen?	Fechar {0}?
+Exit game	Salir del juego	Quitter le jeu	Spiel beenden	Sair do jogo
+Exit	Salir	Quitter	Beenden	Sair
+Exit {0}?	¿Salir de {0}?	Quitter {0} ?	{0} beenden?	Sair de {0}?
 Save your progress in the game first.	Guarda antes tu progreso en el juego.	Enregistrez d'abord votre progression dans le jeu.	Speichere vorher deinen Fortschritt im Spiel.	Salve antes seu progresso no jogo.
 Close	Cerrar	Fermer	Schließen	Fechar
 Force it to close	Forzar el cierre	Forcer la fermeture	Schließen erzwingen	Forçar o fechamento
@@ -683,3 +684,5 @@ Removing the apps. This takes a few minutes, and you can go on using LAUNCHR.	Qu
 The settings are back as they were.	Los ajustes están como antes.	Les réglages sont comme avant.	Die Einstellungen sind wieder wie vorher.	As configurações estão como antes.
 The extra apps are removed.	Las aplicaciones extra se han quitado.	Les applications en plus sont supprimées.	Die zusätzlichen Apps sind entfernt.	Os aplicativos extras foram removidos.
 Some apps could not be removed. The setup log says why.	No se pudieron quitar algunas aplicaciones. El registro de instalación dice por qué.	Certaines applications n'ont pas pu être supprimées. Le journal d'installation dit pourquoi.	Einige Apps konnten nicht entfernt werden. Das Setup-Protokoll nennt den Grund.	Não foi possível remover alguns aplicativos. O registro de instalação diz o motivo.
+Holding Legion R switches between Gaming and Desktop Mode.	Mantener pulsado Legion R cambia entre el modo juego y el modo escritorio.	Maintenir Legion R bascule entre le mode Jeu et le mode Bureau.	Legion R gedrückt halten wechselt zwischen Spielmodus und Desktopmodus.	Manter Legion R pressionado alterna entre o modo jogo e o modo desktop.
+Legion R, at the top right of the screen, opens the main menu. Legion L, at the top left, opens the quick menu, also to exit a game.	Legion R, arriba a la derecha de la pantalla, abre el menú principal. Legion L, arriba a la izquierda, abre el menú rápido, también para salir de un juego.	Legion R, en haut à droite de l'écran, ouvre le menu principal. Legion L, en haut à gauche, ouvre le menu rapide, aussi pour quitter un jeu.	Legion R, oben rechts am Bildschirm, öffnet das Hauptmenü. Legion L, oben links, öffnet das Schnellmenü, auch um ein Spiel zu beenden.	Legion R, no canto superior direito da tela, abre o menu principal. Legion L, no canto superior esquerdo, abre o menu rápido, também para sair de um jogo.

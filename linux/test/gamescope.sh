@@ -18,6 +18,8 @@ echo "\$*" >> /tmp/steam.log
 case "\$*" in *rungameid*|*applaunch*) QT_QPA_PLATFORM=xcb exec "$game/kiln" --title Kiln --msgbox "This stands for a game" --geometry 900x600 ;; esac
 S
 chmod 755 /tmp/steam; mount --bind /tmp/steam /usr/bin/steam
+# LAUNCHR takes this machine for a Legion Go S. Its upper left button is Guide, the upper right one Guide and A.
+for f in "sys_vendor LENOVO" "product_name 83L3" "product_version Legion Go S 8APU1"; do echo "${f#* }" > "/tmp/dmi-${f%% *}"; mount --bind "/tmp/dmi-${f%% *}" "/sys/class/dmi/id/${f%% *}"; done
 chown -R player $HOME; touch /tmp/steam.log; chmod 666 /tmp/steam.log
 chmod 666 /dev/udmabuf /dev/uinput; ls -la /dev/udmabuf /dev/uinput /dev/dri
 mkfifo /tmp/pad; chmod 666 /tmp/pad; python3 /test/pad.py <> /tmp/pad > /out/pad.txt 2>&1 &
@@ -39,14 +41,16 @@ pad() { echo "$1" > /tmp/pad; sleep "$2"; }
 for i in {1..40}; do pgrep -f Nightglass.Launcher.Linux > /dev/null && break; sleep 1; done
 sleep 14; shot 1-home
 pad a 12; shot 2-game; ps axo pid,args | grep kiln
-pad guide+a 4; xwininfo -root -tree > /out/tree.txt; shot 3-quick-menu-over-game
+pad guide 4; xwininfo -root -tree > /out/tree.txt; shot 3-quick-menu-over-game
 pad b 4; shot 4-game-again
 xprop -root > /out/xprop.txt 2>&1
 # A launcher that crashes during a game starts again behind it, and comes back when the game ends.
 pkill -KILL -f Nightglass.Launcher.Linux; sleep 14; shot 4b-game-after-crash
-pad guide+a 4; shot 4c-quick-menu-after-crash; pad b 3
-pkill -x kiln; sleep 8; shot 5-home-again
-pad guide 4; shot 6-main-menu
+pad guide 4; shot 4c-quick-menu-after-crash; pad b 3
+pad guide 3; pad down 1; pad a 2; shot 4d-exit-game; pad a 8
+pgrep -x kiln && { echo "The game did not close from the quick menu"; pkill -x kiln; sleep 8; } > /out/exit.txt
+shot 5-home-again
+pad guide+a 4; shot 6-main-menu
 pad b 3; for i in 1 2 3 4; do pad rb 1; done; sleep 2; shot 7-stores
 # The second store is Epic: its sign-in page is a program of its own.
 pad right 1; pad a 25; shot 8-sign-in; xwininfo -root -tree > /out/tree-sign-in.txt
@@ -54,6 +58,6 @@ pad b 4; shot 9-back
 ps axo pid,args > /out/ps.txt
 I
 chmod 755 /tmp/inside; chmod 777 /out
-runuser -u player -- env HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR dbus-run-session -- timeout 320 gamescope --backend headless -W 1280 -H 800 --xwayland-count 1 --steam -- /tmp/inside > /out/gamescope.txt 2>&1
+runuser -u player -- env HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR dbus-run-session -- timeout 340 gamescope --backend headless -W 1280 -H 800 --xwayland-count 1 --steam -- /tmp/inside > /out/gamescope.txt 2>&1
 cp $HOME/.local/share/Nightglass/logs/*.log /tmp/steam.log /out/ || true
 ls -la /out

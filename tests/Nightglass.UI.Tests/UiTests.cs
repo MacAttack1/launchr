@@ -63,7 +63,7 @@ sealed class FakeLink : ISessionLink
     public Task SendAsync(SessionMessage m) { Sent.Add(m); return Task.CompletedTask; }
     public void Push(SessionMessage m) { Received?.Invoke(m); Dispatcher.UIThread.RunJobs(); }
 }
-sealed class FakeWindows : IWindowPlatform { public void AllowNextForeground() { } public void Activate(nint w) { } public nint Foreground => 0; public void MakeClickThrough(nint w) { } public void Raise(nint w) { } public int Front; public int ForegroundProcess => Front; public bool ScreenTaken { get; set; } public bool? Resting; public void Rest(bool rest) => Resting = rest; }
+sealed class FakeWindows : IWindowPlatform { public void AllowNextForeground() { } public void Activate(nint w) { } public nint Window; public nint Foreground => Window; public string? Title; public string? GameIn(nint w) => w != 0 && w == Window ? Title : null; public List<(nint, bool)> Closed = []; public void Close(nint w, bool force) => Closed.Add((w, force)); public void MakeClickThrough(nint w) { } public void Raise(nint w) { } public int Front; public int ForegroundProcess => Front; public bool ScreenTaken { get; set; } public bool? Resting; public void Rest(bool rest) => Resting = rest; }
 sealed class FakeFeed : Nightglass.Core.Performance.IFrameFeed { public event Action<int, double[]>? Arrived; public event Action<Nightglass.Core.Performance.SensorReading>? Sensed; public Nightglass.Core.Performance.FeedState State { get; set; } = Nightglass.Core.Performance.FeedState.Ready; public void Sense(Nightglass.Core.Performance.SensorReading r) => Sensed?.Invoke(r); public int Watched; public bool Open; public void Watch(int pid) { Watched = pid; Open = true; } public void Stop() => Open = false; public void Send(int pid, params double[] times) => Arrived?.Invoke(pid, times); }
 sealed class FakeDesk : IStoreWindows
 {
@@ -738,14 +738,35 @@ public class UiTests
         _link.Push(new ActionTriggered(SystemAction.MainMenu)); Settle(); Assert.False(w.Quick.IsVisible);
     }
 
+    [AvaloniaFact] public async Task Quick_menu_leads_out_of_any_game()
+    {
+        _system.Legion = true; var w = await OpenAsync(); var win = (FakeWindows)w.State.S.Windows;
+        void Open() { _link.Push(new ActionTriggered(SystemAction.QuickMenu)); Settle(); }
+        _link.Push(new GameStarted("kiln", "Kiln")); Open(); Assert.Equal("Return to game", Focused(w.Quick)); Shot(w.Quick, "quick-game");
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Shot(w.Quick, "quick-exit"); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal(new StopGameRequest(false), _link.Sent.Last()); Assert.False(w.Quick.IsVisible);
+        _link.Push(new GameEnded("kiln", 1)); Open(); Assert.NotEqual("Return to game", Focused(w.Quick)); Open();
+        (win.Window, win.Title) = (77, "Started elsewhere"); Open(); Assert.Equal("Return to game", Focused(w.Quick)); // not from LAUNCHR
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Assert.Equal([((nint)77, true)], win.Closed);
+    }
+
+    [AvaloniaFact] public async Task A_slider_follows_the_finger_and_does_not_mute()
+    {
+        var w = await OpenAsync(); _link.Push(new ActionTriggered(SystemAction.QuickMenu)); Settle(); await Task.Delay(50); Settle();
+        var row = w.Quick.GetVisualDescendants().OfType<ValueRow>().First(r => r.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Volume"));
+        var slide = row.GetVisualDescendants().OfType<Panel>().First(p => p.Height == 24); Point At(double x) => slide.TranslatePoint(new(12 + (slide.Bounds.Width - 24) * x, 12), w.Quick)!.Value;
+        w.Quick.MouseDown(At(.2), Avalonia.Input.MouseButton.Left); Assert.Equal(20, _system.Volume); w.Quick.MouseMove(At(.8), Avalonia.Input.RawInputModifiers.LeftMouseButton); Assert.Equal(80, _system.Volume);
+        w.Quick.MouseUp(At(.8), Avalonia.Input.MouseButton.Left); Settle(); Assert.Equal((80, false), (_system.Volume, _system.Muted)); Shot(w.Quick, "quick-slider");
+        w.Quick.MouseMove(At(.1)); Assert.Equal(80, _system.Volume);
+    }
+
     [AvaloniaFact] public async Task The_buttons_of_the_device_can_be_given_a_task()
     {
         _system.Legion = true; var w = await OpenAsync(); w.Host.Push(new ButtonsScreen(w.State)); Settle(); Shot(w, "buttons");
-        string[] Rows() => [.. w.Host.Top!.GetVisualDescendants().OfType<ValueRow>().Take(5).Select(r => string.Join(": ", r.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)))];
-        Assert.Equal(["Legion L: Open main menu", "Legion L, hold: Switch between Gaming and Desktop Mode", "Legion R: Open quick menu", "Y1: Key F13", "Y2: Key F14"], Rows());
-        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Settle(); Shot(w, "buttons-y1");
+        string[] Rows() => [.. w.Host.Top!.GetVisualDescendants().OfType<ValueRow>().Take(6).Select(r => string.Join(": ", r.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)))];
+        Assert.Equal(["Legion L: Open quick menu", "Legion L, hold: Nothing", "Legion R: Open main menu", "Legion R, hold: Switch between Gaming and Desktop Mode", "Y1: Key F13", "Y2: Key F14"], Rows());
+        Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Settle(); Shot(w, "buttons-y1");
         w.Host.Top!.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Take a screenshot")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
-        Assert.Equal("Y1: Take a screenshot", Rows()[3]); Assert.Contains(Nightglass.Core.Input.BindingSet.Load(w.State.S.Paths.Bindings).Bindings, b => b is { Action: SystemAction.Screenshot, Buttons: ["pad:y1"] }); Assert.IsType<ReloadBindingsRequest>(_link.Sent.Last());
+        Assert.Equal("Y1: Take a screenshot", Rows()[4]); Assert.Contains(Nightglass.Core.Input.BindingSet.Load(w.State.S.Paths.Bindings).Bindings, b => b is { Action: SystemAction.Screenshot, Buttons: ["pad:y1"] }); Assert.IsType<ReloadBindingsRequest>(_link.Sent.Last());
     }
 
     [AvaloniaFact] public async Task Main_menu_leads_to_pages_switches_mode_and_closes_games()
@@ -783,7 +804,7 @@ public class UiTests
     [AvaloniaFact] public async Task Starting_again_behind_a_game_shows_nothing()
     {
         var played = new List<Nightglass.Core.Music.Cue>(); Sounds.Output = played.Add;
-        var w = await OpenAsync(behind: true); _desk.Other = true;
+        var w = await OpenAsync(behind: true); w.KeepsWatch = false; _desk.Other = true;
         _link.Push(new GameStarted("steam:1", "Kiln")); _link.Push(new ModeChanged(OperatingMode.Gaming)); Settle();
         for (var i = 0; i < 5; i++) { w.StepBack(); Settle(); }
         Assert.False(w.IsVisible); Assert.Empty(played); Assert.False(w.Greeting);
@@ -794,7 +815,7 @@ public class UiTests
     }
     [AvaloniaFact] public async Task Launcher_steps_back_for_a_game_and_returns_without_a_greeting()
     {
-        var w = await OpenAsync(greet: true); await Task.Delay(1500); await Until(() => !w.Greeting); var played = new List<Nightglass.Core.Music.Cue>(); Sounds.Output = played.Add;
+        var w = await OpenAsync(greet: true); w.KeepsWatch = false; await Task.Delay(1500); await Until(() => !w.Greeting); var played = new List<Nightglass.Core.Music.Cue>(); Sounds.Output = played.Add;
         _desk.Other = true; for (var i = 0; i < 4; i++) w.StepBack(); Assert.True(w.IsVisible); // a store's window is no reason
         _link.Push(new GameStarted("steam:1", "Kiln")); Settle(); w.StepBack(); Assert.True(w.IsVisible); w.StepBack(); Assert.False(w.IsVisible); Assert.Equal(true, _windows.Resting);
         // The first program of the game ends and the real one is on the screen: LAUNCHR keeps away.

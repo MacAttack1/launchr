@@ -91,6 +91,20 @@ public sealed class QuickMenuWindow : Window
         dock.Children.AddRange([top, new ScrollViewer { Content = rows }]);
         return dock;
     }
+    /// <summary>The game that is played, also one that was not started from LAUNCHR, and the way out of it. Null without a game.</summary>
+    Control? Game(ScreenHost host)
+    {
+        var (st, window) = (_state, _before);
+        var title = st.Running?.Title; Action<bool> stop = force => st.Send(new StopGameRequest(force));
+        if (title is null)
+        {
+            if (st.Mode != OperatingMode.Gaming || (title = st.S.Windows.GameIn(window)) is null) return null;
+            stop = force => st.S.Windows.Close(window, force);
+        }
+        var name = Ui.Text(title, "group"); name.Margin = new(20, 8, 20, 4); name.TextTrimming = TextTrimming.CharacterEllipsis;
+        return Group(name, Ui.Button(Ui.IconText("play", T("Return to game")), () => { CloseMenu(); st.S.Windows.ShowGame(); }),
+            Ui.Button(Ui.IconText("x", T("Exit game")), () => host.Push(new ConfirmDialog(T("Exit {0}?", title), T("Save your progress in the game first."), (T("Exit"), () => { CloseMenu(); stop(false); }, false), (T("Force it to close"), () => { CloseMenu(); stop(true); }, true), (T("Cancel"), null, false)))));
+    }
     static Control Clock(LauncherState st) => Ui.Split(Ui.Text(DateTime.Now.ToString("t"), "heading"), Ui.Line(10, Ui.Text(BatterySign.Say(st.S.System.Battery), "quiet"), new BatterySign(st.S.System.Battery, 26)));
 
     sealed class MainScreen : Screen
@@ -100,12 +114,7 @@ public sealed class QuickMenuWindow : Window
         {
             var gaming = st.Mode == OperatingMode.Gaming;
             var rows = Ui.Stack(12);
-            if (st.Running is { } g)
-            {
-                var name = Ui.Text(g.Title, "group"); name.Margin = new(20, 8, 20, 4);
-                rows.Children.Add(Group(name, Ui.Button(Ui.IconText("play", T("Return to game")), () => { w.CloseMenu(); st.S.Windows.ShowGame(); }),
-                    Ui.Button(Ui.IconText("x", T("Close game")), () => Host.Push(new ConfirmDialog(T("Close {0}?", g.Title), T("Save your progress in the game first."), (T("Close"), () => { w.CloseMenu(); st.Send(new StopGameRequest(false)); }, false), (T("Force it to close"), () => { w.CloseMenu(); st.Send(new StopGameRequest(true)); }, true), (T("Cancel"), null, false))))));
-            }
+            if (w.Game(Host) is { } game) rows.Children.Add(game);
             Button Page(string icon, string text, int page) => Ui.Button(Ui.IconText(icon, text), () => { w.HideOnly(); w.PageWanted?.Invoke(page); });
             if (st.S.Settings.SetupDone)
             {
@@ -132,6 +141,7 @@ public sealed class QuickMenuWindow : Window
 
     sealed class QuickScreen : Screen
     {
+        public override bool FromTop => true; // otherwise the chosen power mode
         public QuickScreen(LauncherState st, QuickMenuWindow w) => Loaded += (_, _) => { if (Content is null) Build(st, w); };
         void Build(LauncherState st, QuickMenuWindow w)
         {
@@ -146,6 +156,7 @@ public sealed class QuickMenuWindow : Window
                 ControlRows.PowerModes(st, Host),
                 network,
                 Group(ControlRows.Overlay(st, Host, 424), ControlRows.Display(st, Host), capture));
+            if (w.Game(Host) is { } game) rows.Children.Insert(0, game);
             // The device's own volume buttons work while the menu is open.
             var look = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             look.Tick += (_, _) => volume?.Refresh?.Invoke();

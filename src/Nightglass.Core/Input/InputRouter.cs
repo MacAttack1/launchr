@@ -15,6 +15,8 @@ public sealed class InputRouter
     bool _consumed;
 
     public InputRouter(BindingSet set) => _set = set;
+    /// <summary>The device has menu buttons of its own, so View and Menu are left to the games.</summary>
+    public bool OwnButtons { get; set; }
     public event Action<SystemAction>? Triggered;
     /// <summary>A button that stands for a key went down or up. The key stays down for as long as the button does.</summary>
     public event Action<string, bool>? KeyMoved;
@@ -64,7 +66,7 @@ public sealed class InputRouter
         lock (_gate)
         {
             if (_consumed || _down.Count == 0 || (now - _lastPress).TotalMilliseconds < _set.HoldMilliseconds) return;
-            if (_set.Bindings.FirstOrDefault(b => b.Press == PressKind.Hold && IsExactly(b)) is { } hold && _fired.Add(hold))
+            if (_set.Bindings.FirstOrDefault(b => b.Press == PressKind.Hold && IsExactly(b) && !(OwnButtons && b.Buttons.Length > 1 && b.Buttons.All(BindingSet.ViewAndMenu.Contains))) is { } hold && _fired.Add(hold))
             {
                 _consumed = true;
                 action = hold.Action;

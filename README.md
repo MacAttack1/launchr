@@ -68,11 +68,12 @@ or make a release with that tag on GitHub's website. GitHub then tests, builds a
 
 | Situation | Do this |
 |---|---|
-| Go to the desktop | Main menu (guide button), Switch to Desktop Mode. Or hold the guide button. Or Ctrl+Alt+Shift+D |
+| Go to the desktop | Main menu (guide button; on a Legion Go S Legion R, the upper button to the right of the screen), Switch to Desktop Mode. Or hold that button. Or Ctrl+Alt+Shift+D |
 | Start on the desktop once | Hold Shift while Windows signs in |
 | Launcher keeps failing | LAUNCHR opens the desktop by itself after repeated crashes or two failed starts |
 | Black screen | Wait 30 seconds for the recovery service. Or Ctrl+Alt+Del, Task Manager, Run new task, `explorer` |
 | Let Windows Update install BIOS updates | `"C:\Program Files\Nightglass\Nightglass.Setup.exe" firmware-updates allow` as administrator |
+| Leave a game | Quick menu (Legion L, the upper left button on a Legion Go S; guide and A on other controllers), Exit game |
 | A game or LAUNCHR crashed | Settings, System, System information, Save a report. The file is in Downloads |
 | Remove LAUNCHR | `"C:\Program Files\Nightglass\Nightglass.Setup.exe" uninstall` as administrator |
 

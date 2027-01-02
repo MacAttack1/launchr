@@ -108,3 +108,5 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
 - Removing Windows' extra apps: data that is only in such an app is lost. Edge says "managed by your organisation" while its background work is
   off. A large Windows update can bring an app back; run it again then. Windows Home and Pro ignore some of the settings against advertising.
 - "While a game runs" means a game that LAUNCHR started, or any program that fills the screen at the moment when LAUNCHR has to start again.
+- Exit game asks the game to close, as Alt+F4 does. Some games ignore that or ask first; "Force it to close" ends them and loses what is not saved. A game
+  that runs as administrator can refuse both.

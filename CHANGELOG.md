@@ -2,6 +2,12 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.8.7
+- Legion Go S: the upper right button beside the screen (Legion R) opens the main menu, held it switches between Gaming and Desktop Mode. The upper left one (Legion L) opens the quick menu. View and Menu below them belong to the games alone. Buttons that you gave another task keep it.
+- The quick menu leads out of a game: Return to game and Exit game are at its top. Also for a game that was not started from LAUNCHR.
+- Sliders have a dot, and can be moved with a finger or the mouse. Touching the volume slider no longer mutes the sound.
+- Fixed: the taskbar could stay over Gaming Mode after Desktop Mode, when Explorer was slow to leave or came back by itself. It is hidden at once now, on every screen, and watched for as long as Gaming Mode lasts.
+
 ## 0.8.6
 - Fixed: the start animation no longer plays over a game. It came whenever LAUNCHR started again or came back from the desktop. It now plays once, when the device starts. If LAUNCHR has to start again during a game, it does so out of sight, without sound, and leaves the screen to the game.
 - Fixed: after such a restart LAUNCHR could stay on slow drawing by the processor, which made every animation choppy.

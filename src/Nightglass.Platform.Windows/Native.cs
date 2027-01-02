@@ -7,6 +7,8 @@ static class Native
     public const uint WM_CLOSE = 0x10, WM_INPUT = 0xFF, WM_QUIT = 0x12, WM_EXPLORER_EXIT = 0x5B4;
 
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern nint FindWindow(string? cls, string? title);
+    [DllImport("user32", CharSet = CharSet.Unicode)] public static extern nint FindWindowEx(nint parent, nint after, string? cls, string? title);
+    [DllImport("user32", CharSet = CharSet.Unicode)] public static extern int GetWindowText(nint h, System.Text.StringBuilder s, int most);
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern bool PostMessage(nint h, uint msg, nint w, nint l);
     [DllImport("user32")] public static extern uint GetWindowThreadProcessId(nint h, out uint pid);
     [DllImport("user32")] public static extern bool ShowWindow(nint h, int cmd);

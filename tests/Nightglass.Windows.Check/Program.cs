@@ -30,6 +30,23 @@ if (args is ["report", var folder])
     foreach (var e in zip.Entries) { using var s = new StreamReader(e.Open()); var text = s.ReadToEnd(); all.Add(text); Console.WriteLine($"== {e.FullName}, {text.Length}"); if (!e.FullName.Contains('/')) Console.WriteLine(text[..Math.Min(text.Length, 900)]); }
     return zip.Entries.Count >= 3 && !all.Any(t => t.Contains(Environment.MachineName, StringComparison.OrdinalIgnoreCase)) ? 0 : 1;
 }
+if (args is ["taskbar"])
+{
+    // Explorer leaves, comes back by itself as it may in Gaming Mode, and its taskbar goes again. Then a window of another program is found and closed.
+    var explorer = new ExplorerShell(Console.WriteLine); var ok = true;
+    void Say(string what, bool good) { Console.WriteLine($"{(good ? "ok   " : "WRONG")} {what}: runs {explorer.IsRunning}, taskbar {explorer.TaskbarShows}"); ok &= good; }
+    Say("desktop", await explorer.StartAsync(default) && explorer.TaskbarShows);
+    explorer.HideTaskbar(); await Task.Delay(500); Say("hidden", explorer is { IsRunning: true, TaskbarShows: false });
+    Say("shown again", await explorer.StartAsync(default) && explorer.TaskbarShows);
+    Say("closed", await explorer.StopAsync(default) && !explorer.TaskbarShows); await Task.Delay(3000); Console.WriteLine($"after 3 s: runs {explorer.IsRunning}");
+    Say("for a game", await explorer.StartHiddenAsync(default) && explorer.Hidden); await Task.Delay(4000); Console.WriteLine($"after 4 s: taskbar {explorer.TaskbarShows}");
+    explorer.HideTaskbar(); await Task.Delay(500); Say("still hidden", !explorer.TaskbarShows);
+    Say("desktop again", await explorer.StartAsync(default) && explorer is { TaskbarShows: true, Hidden: false });
+    using var other = System.Diagnostics.Process.Start("charmap.exe")!; await Task.Delay(3000); other.Refresh();
+    Say($"program \"{StoreWindows.GameIn(other.MainWindowHandle)}\"", StoreWindows.GameIn(other.MainWindowHandle) is not null);
+    StoreWindows.Close(other.MainWindowHandle, false); Say("program closed", other.WaitForExit(5000));
+    return ok ? 0 : 1;
+}
 if (args is ["buttons"])
 {
     // This machine has no power modes of Lenovo, so the service has to say exactly that, and to nothing else has it an answer.

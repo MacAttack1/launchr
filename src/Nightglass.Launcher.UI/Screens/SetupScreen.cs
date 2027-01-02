@@ -158,9 +158,10 @@ public sealed class SetupScreen : Screen
     Control Stores() => Page(T("Add your game libraries"), null, new ScrollViewer { Content = new StoresPanel(_state, 316, compact: true), MaxHeight = 530 });
 
     TextBlock? _learned;
+    bool Own => _state.S.System.ExtraButtons.Any(b => b.Button == KnownPads.LegionR);
     Control QuickButton()
     {
-        _learned = Ui.Paragraph(T("Holding the guide button always works as well."), 640);
+        _learned = Ui.Paragraph(Machine.Linux ? "" : Own ? T("Holding Legion R switches between Gaming and Desktop Mode.") : T("Holding the guide button always works as well."), 640);
         var set = BindingSet.Load(_state.S.Paths.Bindings);
         var own = set.Bindings.Where(b => b.Action == SystemAction.QuickMenu).Select(ButtonsScreen.Describe).ToList();
         if (own.Count > 0) _learned.Text = T("Now: {0}", string.Join(" / ", own.Take(3)));
@@ -201,6 +202,6 @@ public sealed class SetupScreen : Screen
         var games = _state.S.Library.Games.Count;
         Control Line(string icon, string text) { var t = Ui.Paragraph(text, 560); t.Foreground = Ui.Brush("Canvas"); return Ui.Line(16, new Icon(icon, 26) { Foreground = Ui.Brush("Signal") }, t); }
         return Page(T("Everything is ready"), games == 0 ? T("Install a game in one of your stores and it appears on Home by itself.") : games == 1 ? T("1 game is waiting for you.") : T("{0} games are waiting for you.", games),
-            Ui.Stack(16, Line("sliders-horizontal", T("The guide button opens the main menu, also in a game. Guide and A together, or View and Menu held, open the quick menu.")), Line("monitor", T("Desktop Mode is in the main menu, or press Ctrl+Alt+Shift+D.")), Line("refresh-cw", T("When an update is ready, the next restart installs it."))));
+            Ui.Stack(16, Line("sliders-horizontal", Own ? T("Legion R, at the top right of the screen, opens the main menu. Legion L, at the top left, opens the quick menu, also to exit a game.") : T("The guide button opens the main menu, also in a game. Guide and A together, or View and Menu held, open the quick menu.")), Line("monitor", T("Desktop Mode is in the main menu, or press Ctrl+Alt+Shift+D.")), Line("refresh-cw", T("When an update is ready, the next restart installs it."))));
     }
 }

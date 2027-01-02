@@ -10,6 +10,18 @@ public sealed class ExplorerShell(Action<string> log)
 
     static nint Taskbar => Native.FindWindow("Shell_TrayWnd", null);
     public bool IsRunning => Taskbar != 0;
+    /// <summary>The taskbar of every screen.</summary>
+    static List<nint> Bars()
+    {
+        var all = new List<nint>();
+        if (Taskbar is not 0 and var first) all.Add(first);
+        for (nint h = 0; (h = Native.FindWindowEx(0, h, "Shell_SecondaryTrayWnd", null)) != 0;) all.Add(h);
+        return all;
+    }
+    public bool TaskbarShows => Bars().Any(Native.IsWindowVisible);
+    public void HideTaskbar() { foreach (var b in Bars()) Native.ShowWindowAsync(b, 0); }
+    /// <summary>Explorer runs without its taskbar, because a game needs it.</summary>
+    public bool Hidden { get; private set; }
 
     public static string? UserShell
     {
@@ -23,7 +35,13 @@ public sealed class ExplorerShell(Action<string> log)
 
     public async Task<bool> StartAsync(CancellationToken ct)
     {
-        if (IsRunning) { Native.ShowWindow(Taskbar, 5); return true; }
+        Hidden = false;
+        return await BeginAsync(ct);
+    }
+
+    async Task<bool> BeginAsync(CancellationToken ct)
+    {
+        if (IsRunning) { if (!Hidden) foreach (var b in Bars()) Native.ShowWindow(b, 5); return true; }
         // Explorer only becomes the desktop when it is the configured shell; otherwise it opens a folder window.
         // The value is put back straight after. If power fails in between, the next start shows the desktop, which is safe.
         var configured = UserShell;
@@ -39,6 +57,7 @@ public sealed class ExplorerShell(Action<string> log)
 
     public async Task<bool> StopAsync(CancellationToken ct)
     {
+        Hidden = false;
         var bar = Taskbar;
         if (bar == 0) return true;
         Native.GetWindowThreadProcessId(bar, out var pid);
@@ -54,8 +73,9 @@ public sealed class ExplorerShell(Action<string> log)
     /// <summary>For packaged games that refuse to start without Explorer: run it, but keep the taskbar hidden.</summary>
     public async Task<bool> StartHiddenAsync(CancellationToken ct)
     {
-        if (!await StartAsync(ct)) return false;
-        Native.ShowWindow(Taskbar, 0);
+        Hidden = true; // first, so that the taskbar goes as soon as it appears
+        if (!await BeginAsync(ct)) { Hidden = false; return false; }
+        HideTaskbar();
         return true;
     }
 

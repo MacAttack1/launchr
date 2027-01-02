@@ -44,6 +44,7 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
         _router.Triggered += a => Run(() => OnActionAsync(a));
         _router.KeyMoved += _keys.Hold;
         _router.Load(LoadBindings());
+        _router.OwnButtons = SystemControls.Device.Buttons.Count > 0;
         if (SystemControls.Device.Buttons.Count > 0) _keys.PrepareKeys(); // the window system needs a moment to notice a new keyboard
         new Thread(ReadButtons) { IsBackground = true, Name = "Buttons" }.Start();
         _ = AcceptAsync();
@@ -105,11 +106,11 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
 
     void ReadButtons()
     {
-        var input = new Evdev(keys: true, log.Info);
+        var input = new Evdev(keys: true, log.Info, SystemControls.Device.LegionGoS ? KnownPads.LegionL : KnownPads.Guide);
         var power = 0L;
         void Down(string b)
         {
-            if (_learn is { } learn) { if (b != KnownPads.Guide) learn(b); return; } // the guide button may be the first half of the second one
+            if (_learn is { } learn) { if (b is not (KnownPads.Guide or KnownPads.LegionL) || b == KnownPads.LegionL && !SystemControls.Device.LegionGoS) learn(b); return; } // the guide button may be the first half of the second one
             switch (b)
             {
                 case "key:5F": power = Environment.TickCount64; return;
@@ -121,7 +122,7 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
         }
         void Up(string b)
         {
-            if (b == KnownPads.Guide && _learn is { } learn) { learn(b); return; }
+            if (b is KnownPads.Guide or KnownPads.LegionL && _learn is { } learn) { learn(b); return; }
             if (b != "key:5F") { _router.Release(b, DateTimeOffset.UtcNow); return; }
             if (power == 0) return;
             var held = Environment.TickCount64 - power; power = 0;

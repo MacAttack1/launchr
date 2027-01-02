@@ -58,6 +58,7 @@ sealed class SessionHost
         _input.Watch(LoadBindings());
         _input.Start();
         _ = AcceptAsync();
+        Run(KeepTaskbarAwayAsync);
 
         if (reason is not null) { _log.Info($"Starting on the desktop because {reason}"); await _modes.StartAsync(OperatingMode.Desktop); }
         else if (!_guard.TryBegin())
@@ -73,6 +74,15 @@ sealed class SessionHost
             StartChosenApps();
         }
         await Task.Delay(Timeout.Infinite, _stop.Token);
+    }
+
+    async Task KeepTaskbarAwayAsync()
+    {
+        while (true)
+        {
+            await Task.Delay(700, _stop.Token);
+            try { await _modes.KeepTaskbarAwayAsync(_stop.Token); } catch (Exception e) when (e is not OperationCanceledException) { _log.Error("Taskbar", e); }
+        }
     }
 
     void ResetReady() => _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);

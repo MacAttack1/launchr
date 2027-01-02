@@ -9,6 +9,11 @@ public interface IShellPlatform
     /// <summary>Closes Explorer. Other running applications are left alone.</summary>
     Task<bool> StopDesktopShellAsync(CancellationToken ct);
     bool IsDesktopShellRunning { get; }
+    bool TaskbarShows => false;
+    /// <summary>At once, while Explorer itself may take seconds to leave. Starting the desktop shows it again.</summary>
+    void HideTaskbar() { }
+    /// <summary>Explorer has to run for a game, but without its taskbar.</summary>
+    bool NeedsDesktopShell => false;
     /// <summary>Starts the launcher when it is not running.</summary>
     void EnsureLauncher();
     void StopLauncher();
@@ -70,9 +75,31 @@ public sealed class ModeManager(IShellPlatform platform, CrashPolicy crashes, Ac
             await FallBackAsync("The launcher could not start, so LAUNCHR opened the desktop.", ct);
             return;
         }
+        _cleared = 0;
+        platform.HideTaskbar();
         if (platform.IsDesktopShellRunning && !await platform.StopDesktopShellAsync(ct))
-            log("Explorer did not close; Gaming Mode covers it instead");
+            log("Explorer did not close; its taskbar is hidden instead");
         SetMode(OperatingMode.Gaming);
+    }
+
+    int _cleared;
+    /// <summary>
+    /// Call about once a second. Explorer can come back by itself after it was closed, or refuse to leave, and then its taskbar lies over Gaming Mode.
+    /// </summary>
+    public async Task KeepTaskbarAwayAsync(CancellationToken ct = default)
+    {
+        if (Mode != OperatingMode.Gaming || !platform.TaskbarShows || !_gate.Wait(0, ct)) return; // a change of mode is under way
+        try
+        {
+            if (Mode != OperatingMode.Gaming) return;
+            platform.HideTaskbar();
+            // A program that starts Explorer again and again wins, but its taskbar stays hidden.
+            if (platform.NeedsDesktopShell || _cleared >= 3) return;
+            _cleared++;
+            log("The taskbar came back in Gaming Mode; closing Explorer");
+            await platform.StopDesktopShellAsync(ct);
+        }
+        finally { _gate.Release(); }
     }
 
     /// <summary>Call when the launcher process ends without being asked to.</summary>
@@ -103,7 +130,7 @@ public sealed class ModeManager(IShellPlatform platform, CrashPolicy crashes, Ac
         log("Falling back to the desktop");
         _launcherExpected = false;
         platform.StopLauncher();
-        if (!platform.IsDesktopShellRunning) await platform.StartDesktopShellAsync(ct);
+        await platform.StartDesktopShellAsync(ct); // also when Explorer runs, because its taskbar may be hidden
         SetMode(OperatingMode.Desktop);
         log(platform.IsDesktopShellRunning ? "The desktop is running" : "The desktop did not appear in time");
         if (!platform.IsDesktopShellRunning) { NothingWorks?.Invoke(); return; }

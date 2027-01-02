@@ -52,7 +52,7 @@ public static class Ui
 public sealed class ValueRow : Button
 {
     readonly TextBlock _value = new() { TextAlignment = TextAlignment.Right };
-    readonly Border? _fill;
+    readonly Border? _fill, _knob;
     protected override Type StyleKeyOverride => typeof(Button);
     public Action<int>? Adjust { get; init; }
     /// <summary>Shows the value that the device has now, where something else can change it.</summary>
@@ -65,17 +65,24 @@ public sealed class ValueRow : Button
         if (!bar) { Content = row; Value = value; return; }
         _fill = new Border { Height = 8, CornerRadius = new(4), HorizontalAlignment = HorizontalAlignment.Left };
         _fill.Bind(Border.BackgroundProperty, this.GetObservable(ForegroundProperty));
-        var track = new Border { Height = 8, CornerRadius = new(4), Background = new SolidColorBrush(Color.Parse("#40808080")), Child = _fill, HorizontalAlignment = HorizontalAlignment.Stretch };
+        // The dot shows where the value is and is what a finger takes hold of.
+        _knob = new Border { Width = Knob, Height = Knob, CornerRadius = new(Knob / 2), HorizontalAlignment = HorizontalAlignment.Left, BoxShadow = BoxShadows.Parse("0 1 5 0 #80000000"), IsHitTestVisible = false };
+        _knob.Bind(Border.BackgroundProperty, this.GetObservable(ForegroundProperty));
+        var track = new Border { Margin = new(Knob / 2, 0), Height = 8, CornerRadius = new(4), Background = new SolidColorBrush(Color.Parse("#40808080")), Child = _fill, HorizontalAlignment = HorizontalAlignment.Stretch };
         track.SizeChanged += (_, e) => { _width = e.NewSize.Width; Fill(); };
-        Content = Ui.Stack(8, row, track);
+        var slide = new Panel { Height = Knob, Background = Brushes.Transparent, Children = { track, _knob } };
+        Content = Ui.Stack(6, row, slide);
         Value = value;
-        PointerPressed += (_, e) => PointerAdjust(e.GetPosition(track).X);
-        PointerMoved += (_, e) => { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) PointerAdjust(e.GetPosition(track).X); };
+        // Taken before the button sees it, so that sliding does not also press the row, which would mute the sound.
+        slide.PointerPressed += (_, e) => { if (!e.GetCurrentPoint(slide).Properties.IsLeftButtonPressed) return; e.Handled = true; Focus(); e.Pointer.Capture(slide); PointerAdjust(e.GetPosition(track).X); };
+        slide.PointerMoved += (_, e) => { if (e.Pointer.Captured == slide) { e.Handled = true; PointerAdjust(e.GetPosition(track).X); } };
+        slide.PointerReleased += (_, e) => { if (e.Pointer.Captured == slide) { e.Handled = true; e.Pointer.Capture(null); } };
     }
+    const double Knob = 24;
     double _width, _percent;
     public string Value { set => _value.Text = value; }
     public double Percent { get => _percent; set { _percent = Math.Clamp(value, 0, 100); Fill(); } }
-    void Fill() { if (_fill is not null) _fill.Width = _width * _percent / 100; }
+    void Fill() { if (_fill is null || _knob is null) return; var x = _width * _percent / 100; _fill.Width = x; _knob.Margin = new(x, 0, 0, 0); }
     void PointerAdjust(double x) { if (_width > 0) Adjust?.Invoke((int)Math.Round(x / _width * 100 - _percent)); }
 }
 
