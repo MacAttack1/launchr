@@ -289,10 +289,9 @@ public sealed class MainWindow : Window
     {
         Door(); // already behind the logo, so that Home is not seen in between
         var curtain = _curtain = Curtain.For(Sky.Current.Theme);
-        var calm = new TaskCompletionSource(); _state.Calm = calm.Task; // drawing the pages again would hold up the picture
+        _state.Calm = curtain.Still; // drawing the pages again would hold up the picture
         ((Panel)Content!).Children.Add(curtain);
         await curtain.PlayAsync();
-        calm.SetResult();
         if (curtain.Skipped) { Sounds.Hush?.Invoke(); MenuMusic.Wait(TimeSpan.Zero); Hear(); } // whoever goes on at once has no use for the rest of the start sound
         ((Panel)Content!).Children.Remove(curtain);
         _curtain = null;
