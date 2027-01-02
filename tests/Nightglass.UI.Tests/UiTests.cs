@@ -823,6 +823,15 @@ public class UiTests
         Nav(w, NBack); await Until(() => Shows(w, "Users")); await Until(() => Focused(w) == "Games"); Nav(w, NBack); await Until(() => Shows(w, "USB stick")); Nav(w, NBack); Assert.IsType<Frame>(w.Host.Top);
     }
 
+    [AvaloniaFact] public async Task Storage_opens_straight_from_media()
+    {
+        var root = Path.Combine(_dir, "pictures"); Directory.CreateDirectory(root); MediaScreen.Root = root; StorageScreen.Places = () => [new("USB stick", root, "hard-drive", 20L << 30, 32L << 30)];
+        for (var i = 0; i < 13; i++) NightScene.Get("p" + i, 48 + i * 30, 48).Save(Path.Combine(root, $"Picture {i}.png"));
+        var w = await OpenAsync(); w.Quick.Toggle(main: true); Settle(); Click(w.Quick, "Media"); var m = Assert.IsType<MediaScreen>(w.Host.Top); await Until(() => m.GetVisualDescendants().OfType<Image>().Count() >= 5);
+        w.Quick.Toggle(main: true); Settle(); Click(w.Quick, "Storage"); Assert.IsType<StorageScreen>(w.Host.Top); await Until(() => Shows(w, "USB stick")); Shot(w, "storage-from-media"); Assert.Equal("USB stick", Focused(w));
+        w.Quick.Toggle(main: true); Settle(); Click(w.Quick, "Home"); Assert.IsType<Frame>(w.Host.Top); Shot(w, "home-from-storage");
+    }
+
     [AvaloniaFact] public async Task Discord_opens_inside_the_launcher_when_it_is_there()
     {
         var w = await OpenAsync(); ((NoHost)w.State.S.StoreHost).LocalAppData = _dir; var folder = Path.Combine(_dir, "Discord"); Directory.CreateDirectory(folder); File.WriteAllText(Path.Combine(folder, "Update.exe"), "");
