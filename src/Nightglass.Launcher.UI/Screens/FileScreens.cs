@@ -147,7 +147,7 @@ public sealed class ViewerScreen : Screen
         var dock = new DockPanel { Margin = new(24, 20, 24, 0) }; DockPanel.SetDock(_name, Dock.Bottom);
         dock.Children.AddRange([_name, _place]);
         Content = dock;
-        DetachedFromVisualTree += (_, _) => { _place.Content = null; _held?.Dispose(); _held = null; };
+        DetachedFromVisualTree += (_, _) => Dispatcher.UIThread.Post(() => { _place.Content = null; _held?.Dispose(); _held = null; }); // later, as above
         Show();
     }
     async void Show()
