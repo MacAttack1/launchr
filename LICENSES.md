@@ -14,6 +14,7 @@
 | LibreHardwareMonitorLib 0.9.6 (unchanged) | MPL 2.0, source: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor |
 | BlackSharp.Core, DiskInfoToolkit, RAMSPDToolkit-NDD (used by it, unchanged) | MPL 2.0, source: https://github.com/Blacktempel |
 | HidSharp, Mono.Posix, System.IO.Ports (used by it) | Apache 2.0, MIT, MIT |
+| AMD Device Library eXtra (ADLX): LAUNCHR calls the library that AMD's driver installs, by the order of functions in its public headers, https://github.com/GPUOpen-LibrariesAndSDKs/ADLX. Nothing of it is included | MIT, Copyright (c) Advanced Micro Devices, Inc. |
 | Lucide icons | ISC, text in `src/Nightglass.Launcher.UI/Assets/licenses` |
 
 Two open source command line programs are not part of LAUNCHR. It downloads them from their own projects the first time

@@ -23,8 +23,8 @@ To try it first, use a virtual machine with UEFI, 8 GB of memory and a disk of 4
 
 | | Steam Deck | Legion Go S |
 |---|---|---|
-| Main menu: pages, downloads, desktop, power | Steam button | Legion R, top right of the screen |
-| Quick menu: exit the game, volume, brightness, power mode, Wi-Fi, Bluetooth | the button with three dots | Legion L, top left of the screen |
+| Main menu: pages, friends, media, storage, power, and the running game | Steam button | Legion L, top left of the screen |
+| Quick menu: performance, volume, brightness, Wi-Fi, Bluetooth, music | the button with three dots | Legion R, top right of the screen |
 | On the back | L4, R4, L5, R5 | Y1, Y2 |
 | Sleep, power menu | power button short, long | power button short, long |
 | Keyboard | Ctrl+Alt+Shift+Q for the quick menu, Ctrl+Alt+Shift+D for the desktop | the same |

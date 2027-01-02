@@ -55,9 +55,14 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software, bool behind) : 
         List<IGameDownloader> downloaders = [epic, gog];
         if (stores.OfType<SteamStore>().FirstOrDefault() is { } steam) downloaders.Add(new SteamDownloads(steam, host, programs, () => window?.State.Busy == true) { Patience = (TimeSpan.FromSeconds(12), TimeSpan.FromMinutes(5)) }); // Steam for Linux also brings its own libraries up to date when it starts
         var controls = new SystemControls(paths, log.Info);
-        Nightglass.Core.Input.KnownPads.QuickName = controls.ExtraButtons.FirstOrDefault(b => b.Button == Nightglass.Core.Input.KnownPads.LegionL).Name ?? "Guide + A";
+        Nightglass.Core.Input.KnownPads.QuickName = controls.ExtraButtons.FirstOrDefault(b => b.Button == Nightglass.Core.Input.KnownPads.LegionR).Name ?? "Guide + A";
+        controls.Scope = windows.Graphics;
+        controls.RestoreGraphics();
+        StorageScreen.Places = Places;
+        FileWork.Opener = path => new(LaunchKind.Executable, "/usr/bin/xdg-open", "\"" + path.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"", Path.GetDirectoryName(path));
+        Friends.Elsewhere = (Discord.Installed, Discord.Start);
         var services = new LauncherServices(new GameLibrary(paths.Library), stores, host, controls, link, new WindowPlatform(windows), new StoreWindowPlatform(windows), paths, settings,
-            new UpdateFiles("/var/lib/launchr/requests", "/var/lib/launchr/updates"), new NoInstaller(), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info),
+            new UpdateFiles("/var/lib/launchr/requests", "/var/lib/launchr/updates"), new Installer(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info),
             new DownloadQueue(paths.Downloads, downloaders, log.Info) { Online = () => controls.Online }, [epic, gog], new Nightglass.Core.Themes.ThemeStore(paths.Themes, log.Info), log.Info) { Frames = new FrameFeed(log.Info) };
         Speaker.Connect(log);
         MenuMusic.Output = new MusicPlayer(log.Info).Play;
@@ -99,6 +104,10 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software, bool behind) : 
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return [(L.T("Downloads"), Path.Combine(home, "Downloads")), .. Drives.Games().Where(d => d.Removable).Select(d => (d.Label ?? d.Root, d.Root))];
     }
+
+    /// <summary>The user's folders, this device, and what is plugged in. All of them have a trash.</summary>
+    static IReadOnlyList<FilePlace> Places() =>
+        [.. FilePlace.Folders(), .. Drives.Games().Select(d => new FilePlace(d.Removable ? d.Label ?? d.Root : L.T("Device"), d.Root, "hard-drive", d.Free, d.Total))];
 
     static void StartController(MainWindow window)
     {
@@ -142,9 +151,27 @@ sealed class SessionLink(Log log) : ISessionLink
     }
 }
 
-/// <summary>Linux brings Steam along, and the other stores need no program of their own.</summary>
-sealed class NoInstaller : IStoreInstaller
+/// <summary>Discord comes from Flathub, into the user's own folder, so nobody is asked for a password.</summary>
+static class Discord
 {
+    public const string Id = "com.discordapp.Discord";
+    public static LaunchSpec Start { get; } = new(LaunchKind.Executable, "/usr/bin/flatpak", "run " + Id, ProcessRoot: "/app/discord");
+    public static bool Installed() => Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "flatpak", "app", Id)) || Directory.Exists("/var/lib/flatpak/app/" + Id);
+}
+
+/// <summary>Linux brings Steam along, and the other stores need no program of their own.</summary>
+sealed class Installer(Log log) : IStoreInstaller
+{
+    public async Task<StoreInstallResult> DiscordAsync()
+    {
+        foreach (var step in new string[][] { ["remote-add", "--user", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"], ["install", "--user", "--noninteractive", "-y", "flathub", Discord.Id] })
+        {
+            var a = await Tool.RunAsync("flatpak", step, 1800);
+            log.Info($"Discord: flatpak {step[0]} ended with {a.Code} {a.Errors.Trim()}");
+            if (!a.Ok) return StoreInstallResult.SomeFailed;
+        }
+        return Discord.Installed() ? StoreInstallResult.Done : StoreInstallResult.SomeFailed;
+    }
     public Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> storeIds) => Task.FromResult(StoreInstallResult.SomeFailed);
     public Task<StoreInstallResult> SensorDriverAsync(bool remove) => Task.FromResult(StoreInstallResult.SomeFailed);
 }

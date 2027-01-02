@@ -68,7 +68,37 @@ public sealed class LauncherState
     public void TakePacks() { if (Packs.TakeDefaults([Core.Infrastructure.AppPaths.DevicePacks, .. ShareFolders().Select(f => f.Path)], Core.Themes.BuiltInThemes.All, services.Log) > 0) services.SaveSettings(); }
 
     void TellFailed(string text) { if (!Busy) Sounds.Play(Core.Music.Cue.Fail); Tell(text); }
-    public void Tell(string text) => Notice?.Invoke(text);
+    public void Tell(string text) { lock (_notes) { _notes.Add((DateTime.Now, text)); if (_notes.Count > 40) _notes.RemoveAt(0); } Notice?.Invoke(text); }
+    readonly List<(DateTime When, string Text)> _notes = [];
+    /// <summary>What was told lately, oldest first.</summary>
+    public IReadOnlyList<(DateTime When, string Text)> Notes { get { lock (_notes) return [.. _notes]; } }
+    public void ClearNotes() { lock (_notes) _notes.Clear(); }
+    /// <summary>What the graphics driver said last. Null until it was asked.</summary>
+    public Core.Device.GraphicsState? Graphics { get; set; }
+
+    /// <summary>The running game's entry in the library.</summary>
+    public Game? RunningGame => Running is { } r ? services.Library.Games.FirstOrDefault(g => g.Key == r.Key) : null;
+    /// <summary>The running game has a power profile of its own.</summary>
+    public bool OwnProfile => RunningGame?.Record.PerformanceProfile is not null;
+    /// <summary>From now on the running game uses its own power profile, beginning with the one in use, or again the one for everything.</summary>
+    public void UseOwnProfile(bool on)
+    {
+        if (RunningGame is not { } g) return;
+        if (on)
+        {
+            _override ??= new(services.System.ActiveProfile);
+            var now = (services.System.ActiveProfile ?? PerformanceProfile.Balanced).ToString();
+            services.Library.Update(g.Key, r => r.PerformanceProfile = now);
+        }
+        else { services.Library.Update(g.Key, r => r.PerformanceProfile = null); EndOverride(); }
+    }
+    /// <summary>A profile was chosen while the running game has its own: it is then meant for that game alone.</summary>
+    public bool KeepForGame(PerformanceProfile? p)
+    {
+        if (!OwnProfile || RunningGame is not { } g) return false;
+        services.Library.Update(g.Key, r => r.PerformanceProfile = p?.ToString());
+        return true;
+    }
     public void Raise() => Changed?.Invoke();
 
     /// <summary>A download got further. The list itself is unchanged.</summary>

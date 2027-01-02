@@ -14,7 +14,7 @@ public static class KnownPads
     /// <summary>Two more on the back of a Steam Deck.</summary>
     public const string LowerLeft = "pad:l5", LowerRight = "pad:r5";
     /// <summary>What stands on the button of the quick menu. The Linux programs set it, where other devices have such a button too.</summary>
-    public static string QuickName { get; set; } = "Legion L";
+    public static string QuickName { get; set; } = "Legion R";
 
     // Legion Go S, in both of its controller modes. Byte 0 holds the two upper buttons beside the screen, byte 2 the two on the back,
     // as the open drivers for it read them (Handheld Daemon, Handheld Companion).

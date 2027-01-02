@@ -390,6 +390,16 @@ public sealed class ButtonsScreen : Screen
         (SystemAction.Home, T("Go to Home")), (SystemAction.Settings, T("Open settings")), (SystemAction.PerformanceOverlay, T("Performance overlay")), (SystemAction.SystemInfo, T("System information")), (SystemAction.PowerMenu, T("Power menu"))
     ];
 
+    /// <summary>What the buttons of this device do, one line for each button.</summary>
+    public static IReadOnlyList<(string Keys, string Does)> Overview(LauncherState state)
+    {
+        var all = BindingSet.Load(state.S.Paths.Bindings).Bindings;
+        var own = state.S.System.ExtraButtons.Select(b => b.Button).ToHashSet();
+        // The menu buttons of the device itself, or those of a controller where it has none. Keys only matter on the keyboard.
+        return [.. all.Where(b => b.Action != SystemAction.PressKey && !b.Buttons.Any(k => k.StartsWith("key:", StringComparison.Ordinal)) && (own.Count > 0 ? b.Buttons.Any(own.Contains) : !b.Buttons.Any(k => k is KnownPads.LegionL || k == KnownPads.LegionR && !Machine.Linux || k is KnownPads.BackLeft or KnownPads.BackRight)))
+            .GroupBy(Describe).Select(g => (g.Key, string.Join(", ", g.Select(b => Actions.FirstOrDefault(a => a.Action == b.Action).Name)))).Take(6)];
+    }
+
     public ButtonsScreen(LauncherState state)
     {
         _state = state;
@@ -403,7 +413,7 @@ public sealed class ButtonsScreen : Screen
     }
 
     // Linux hears of some of these buttons only as a short press, however long they are held.
-    bool CanBeHeld(string button) => Machine.Linux ? button == KnownPads.Guide || button == KnownPads.LegionL && _state.S.System.ExtraButtons.Any(b => b.Button == KnownPads.LegionR) : button is KnownPads.LegionL or KnownPads.LegionR;
+    bool CanBeHeld(string button) => Machine.Linux ? button is KnownPads.Guide or KnownPads.LegionL : button is KnownPads.LegionL or KnownPads.LegionR;
 
     void Build()
     {
@@ -472,7 +482,7 @@ public sealed class ButtonsScreen : Screen
     {
         static string One(string id) => id switch
         {
-            "pad:guide" => "Guide", KnownPads.LegionL => KnownPads.QuickName, KnownPads.LegionR => "Legion R", "pad:start" => "Menu", "pad:back" => "View", "key:11" => "Ctrl", "key:12" => "Alt", "key:10" => "Shift",
+            "pad:guide" => "Guide", KnownPads.LegionL => "Legion L", KnownPads.LegionR => KnownPads.QuickName, "pad:start" => "Menu", "pad:back" => "View", "key:11" => "Ctrl", "key:12" => "Alt", "key:10" => "Shift",
             _ when id.StartsWith("pad:", StringComparison.Ordinal) => id[4..].ToUpperInvariant(), _ when id.StartsWith("hid:", StringComparison.Ordinal) => T("Device button"),
             _ => Convert.ToInt32(id[4..], 16) is var k && k is >= 0x30 and <= 0x5A ? ((char)k).ToString() : k is >= 0x70 and <= 0x87 ? $"F{k - 0x6F}" : $"Key {id[4..]}"
         };

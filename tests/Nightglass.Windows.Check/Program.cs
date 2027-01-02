@@ -42,10 +42,24 @@ if (args is ["taskbar"])
     Say("for a game", await explorer.StartHiddenAsync(default) && explorer.Hidden); await Task.Delay(4000); Console.WriteLine($"after 4 s: taskbar {explorer.TaskbarShows}");
     explorer.HideTaskbar(); await Task.Delay(500); Say("still hidden", !explorer.TaskbarShows);
     Say("desktop again", await explorer.StartAsync(default) && explorer is { TaskbarShows: true, Hidden: false });
-    using var other = System.Diagnostics.Process.Start("charmap.exe")!; await Task.Delay(3000); other.Refresh();
+    using var other = System.Diagnostics.Process.Start("charmap.exe")!; for (var i = 0; i < 40 && other.MainWindowHandle == 0; i++) { await Task.Delay(500); other.Refresh(); } // a busy machine takes its time
+    Console.WriteLine($"window {other.MainWindowHandle}"); await Task.Delay(1000);
     Say($"program \"{StoreWindows.GameIn(other.MainWindowHandle)}\"", StoreWindows.GameIn(other.MainWindowHandle) is not null);
     StoreWindows.Close(other.MainWindowHandle, false); Say("program closed", other.WaitForExit(5000));
     return ok ? 0 : 1;
+}
+if (args is ["files", var place])
+{
+    // A file and a folder go into the Recycle Bin, what is not there is refused, and the question what plays is answered without an error.
+    var device = new SystemControls(new Nightglass.Core.Infrastructure.AppPaths(place), Console.WriteLine); Directory.CreateDirectory(Path.Combine(place, "folder"));
+    var bin = Path.Combine(Path.GetPathRoot(Path.GetFullPath(place))!, "$Recycle.Bin", System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value);
+    int Kept() => Directory.Exists(bin) ? Directory.GetFileSystemEntries(bin, "$I*").Length : 0;
+    var file = Path.Combine(place, "recycle me.txt"); File.WriteAllText(file, "x"); File.WriteAllText(Path.Combine(place, "folder", "inside.txt"), "x"); var before = Kept();
+    var (a, b, c) = (device.Recycle(file), device.Recycle(Path.Combine(place, "folder")), device.Recycle(Path.Combine(place, "nothing")));
+    var gone = !File.Exists(file) && !Directory.Exists(Path.Combine(place, "folder")); var errors = new List<string>();
+    var plays = await new SystemControls(new Nightglass.Core.Infrastructure.AppPaths(place), errors.Add).PlayingAsync();
+    Console.WriteLine($"file {a}, folder {b}, nothing {c}, gone {gone}, kept {Kept() - before}; plays {plays?.ToString() ?? "nothing"}; {string.Join("; ", errors)}");
+    return a && b && !c && gone && Kept() - before == 2 ? 0 : 1;
 }
 if (args is ["buttons"])
 {

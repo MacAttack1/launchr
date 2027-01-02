@@ -13,26 +13,31 @@ public sealed record Binding(SystemAction Action, string[] Buttons, PressKind Pr
 
 public sealed record BindingSet(List<Binding> Bindings, int HoldMilliseconds = 700, int Version = 1)
 {
-    const int Newest = 3;
+    const int Newest = 4;
     public static BindingSet Load(string path) => JsonStore.Load(path, Default).Renewed();
 
     /// <summary>
     /// A set that was saved before the main menu existed gets it on the guide button, which opened the quick menu until then.
-    /// One from before version 3 has Legion L as the guide button and Legion R for the quick menu. The two have changed places since.
+    /// Version 2 knew Legion L only as the guide button. Version 3 had the two menus the other way round.
     /// Buttons that the user chose for something else keep that.
     /// </summary>
     public BindingSet Renewed()
     {
         if (Version >= Newest) return this;
         var all = Bindings.ToList();
-        Binding? Of(string button, PressKind press) => all.FirstOrDefault(b => b.Press == press && b.Buttons is [var only] && only == button);
+        int At(string button, PressKind press) => all.FindIndex(b => b.Press == press && b.Buttons is [var only] && only == button);
+        if (Version == 3)
+        {
+            var (left, right) = (At(KnownPads.LegionL, PressKind.Tap), At(KnownPads.LegionR, PressKind.Tap));
+            if (left < 0 || right < 0 || (all[left].Action, all[right].Action) != (SystemAction.QuickMenu, SystemAction.MainMenu)) return this with { Version = Newest };
+            (all[left], all[right]) = (all[left] with { Action = SystemAction.MainMenu }, all[right] with { Action = SystemAction.QuickMenu });
+            // Held, the button of the main menu changes the mode.
+            if (At(KnownPads.LegionR, PressKind.Hold) is var held and >= 0 && all[held].Action == SystemAction.ToggleMode && At(KnownPads.LegionL, PressKind.Hold) < 0) all[held] = all[held] with { Buttons = [KnownPads.LegionL] };
+            return this with { Bindings = all, Version = Newest };
+        }
         if (Version == 2)
         {
-            if (Of(KnownPads.LegionR, PressKind.Tap) is { Action: SystemAction.QuickMenu } right) all[all.IndexOf(right)] = right with { Action = SystemAction.MainMenu };
-            if (Of(KnownPads.Guide, PressKind.Tap) is { } left) all.Add(left with { Action = left.Action == SystemAction.MainMenu ? SystemAction.QuickMenu : left.Action, Buttons = [KnownPads.LegionL] });
-            // Held, the button of the main menu changes the mode. Anything else stays on the button that had it.
-            if (Of(KnownPads.Guide, PressKind.Hold) is { } held) all.Add(held with { Buttons = [held.Action == SystemAction.ToggleMode ? KnownPads.LegionR : KnownPads.LegionL] });
-            foreach (var b in all.Where(b => b.Buttons is [KnownPads.Guide, "pad:start" or "pad:y"]).ToList()) all.Add(b with { Buttons = [KnownPads.LegionL, b.Buttons[1]] });
+            foreach (var b in all.Where(b => b.Buttons is [KnownPads.Guide] or [KnownPads.Guide, "pad:start" or "pad:y"]).ToList()) all.Add(b with { Buttons = [KnownPads.LegionL, .. b.Buttons.Skip(1)] });
             return this with { Bindings = all, Version = Newest };
         }
         var guide = all.FindIndex(b => b is { Action: SystemAction.QuickMenu, Press: PressKind.Tap, Buttons: [KnownPads.Guide] });
@@ -60,14 +65,14 @@ public sealed record BindingSet(List<Binding> Bindings, int HoldMilliseconds = 7
     static BindingSet Usual() => new(
     [
         new(SystemAction.MainMenu, [KnownPads.Guide]),
-        new(SystemAction.MainMenu, [KnownPads.LegionR]),
-        new(SystemAction.QuickMenu, [KnownPads.LegionL]),
+        new(SystemAction.MainMenu, [KnownPads.LegionL]),
+        new(SystemAction.QuickMenu, [KnownPads.LegionR]),
         new(SystemAction.QuickMenu, [KnownPads.Guide, "pad:a"]), // the same on controllers without a second button
         // No keyboard has these keys any more, so Windows, Steam and games can be told what they do and nothing happens until then.
         new(SystemAction.PressKey, [KnownPads.BackLeft], Key: "7C"), // F13
         new(SystemAction.PressKey, [KnownPads.BackRight], Key: "7D"), // F14
         new(SystemAction.ToggleMode, ["pad:guide"], PressKind.Hold),
-        new(SystemAction.ToggleMode, [KnownPads.LegionR], PressKind.Hold),
+        new(SystemAction.ToggleMode, [KnownPads.LegionL], PressKind.Hold),
         new(SystemAction.PowerMenu, ["pad:guide", "pad:start"]),
         new(SystemAction.PowerMenu, [KnownPads.LegionL, "pad:start"]),
         new(SystemAction.PerformanceOverlay, [KnownPads.LegionL, "pad:y"]),

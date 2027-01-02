@@ -110,7 +110,7 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
         var power = 0L;
         void Down(string b)
         {
-            if (_learn is { } learn) { if (b is not (KnownPads.Guide or KnownPads.LegionL) || b == KnownPads.LegionL && !SystemControls.Device.LegionGoS) learn(b); return; } // the guide button may be the first half of the second one
+            if (_learn is { } learn) { if (b is not (KnownPads.Guide or KnownPads.LegionL)) learn(b); return; } // the guide button may be the first half of the second one
             switch (b)
             {
                 case "key:5F": power = Environment.TickCount64; return;

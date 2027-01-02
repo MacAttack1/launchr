@@ -197,6 +197,40 @@ public sealed class SystemControls(AppPaths paths, Action<string> log) : ISystem
         return new(Model, Value(Tool.Read("/proc/cpuinfo") ?? "", "model name"), string.Join(", ", cards) is { Length: > 0 } g ? g : "?", $"{Math.Round(Sample().MemoryTotalGb)} GB",
             $"{system}, Linux {Environment.OSVersion.Version}", $"{home.AvailableFreeSpace >> 30} GB / {home.TotalSize >> 30} GB");
     }
+    // ---- The screen, other programs, files
+
+    /// <summary>What the window system answers about the screen.</summary>
+    public Func<GraphicsSetting?, int, GraphicsState?>? Scope { get; set; }
+    string Kept => Path.Combine(Path.GetDirectoryName(paths.Settings)!, "graphics.json");
+    readonly Lock _kept = new();
+    public Task<GraphicsState?> GraphicsAsync(GraphicsSetting? change = null, int value = 0) => Task.Run(() =>
+    {
+        try
+        {
+            var now = Scope?.Invoke(change, value);
+            // gamescope forgets its settings when the device restarts.
+            if (now is not null && change is { } c) lock (_kept) { var all = JsonStore.Load(Kept, () => new Dictionary<GraphicsSetting, int>()); all[c] = value; JsonStore.Save(Kept, all); }
+            return now;
+        }
+        catch (Exception e) { log("Graphics settings: " + e.Message); return null; }
+    });
+    /// <summary>Sets the screen as it was before the device was switched off.</summary>
+    public void RestoreGraphics()
+    {
+        try { lock (_kept) foreach (var (what, value) in JsonStore.Load(Kept, () => new Dictionary<GraphicsSetting, int>())) Scope?.Invoke(what, value); }
+        catch (Exception e) { log("Graphics settings: " + e.Message); }
+    }
+
+    public async Task<MediaNow?> PlayingAsync() => (await Players.NowAsync())?.Now;
+    public Task MediaAsync(MediaStep step) => Players.DoAsync(step);
+    /// <summary>The trash of the desktop. Memory cards have one of their own.</summary>
+    public bool Recycle(string path)
+    {
+        var a = Tool.RunAsync("gio", ["trash", "--", path], 60).GetAwaiter().GetResult();
+        if (!a.Ok) log($"Trash: {a.Errors.Trim()}");
+        return a.Ok && !File.Exists(path) && !Directory.Exists(path);
+    }
+
     public async Task<string> SaveReportAsync(string folder)
     {
         var d = await Task.Run(Describe);

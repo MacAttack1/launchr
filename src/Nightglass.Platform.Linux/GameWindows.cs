@@ -1,4 +1,5 @@
 using Nightglass.Contracts;
+using Nightglass.Core.Device;
 using Nightglass.Core.Windows;
 namespace Nightglass.Platform.Linux;
 
@@ -78,7 +79,12 @@ public sealed class GameWindows : IDisposable
 
     // ---- Looking
 
-    int PidOf(nuint w) => (int)(_x.Number(w, "_NET_WM_PID") ?? 0);
+    /// <summary>gamescope asks the X server, which knows better: a program in a sandbox, such as a Flatpak, only knows the number that it has in there.</summary>
+    int PidOf(nuint w)
+    {
+        if (_scope) { var known = _x.Numbers(_x.Root, "GAMESCOPE_FOCUSABLE_WINDOWS"); for (var i = 0; i + 2 < known.Length; i += 3) if (known[i] == w && (int)known[i + 2] is > 0 and var pid) return pid; }
+        return (int)(_x.Number(w, "_NET_WM_PID") ?? 0);
+    }
 
     List<SeenWindow> Look()
     {
@@ -274,6 +280,23 @@ public sealed class GameWindows : IDisposable
         if (GameIn(window) is not { } name) return;
         _log($"Closing {name}{(force ? " by force" : "")}");
         if (force) Processes.Signal(Processes.WithChildren([ProcessOf((nuint)window)]), force: true); else _x.Close((nuint)window);
+    }
+
+    // ---- The screen
+
+    static readonly (GraphicsSetting Setting, string Property)[] Screen = [(GraphicsSetting.FrameLimit, "GAMESCOPE_FPS_LIMIT"), (GraphicsSetting.Vrr, "GAMESCOPE_VRR_ENABLED"), (GraphicsSetting.Tearing, "GAMESCOPE_ALLOW_TEARING"), (GraphicsSetting.Hdr, "GAMESCOPE_DISPLAY_HDR_ENABLED")];
+    /// <summary>gamescope's own settings. Null where another window system runs.</summary>
+    public GraphicsState? Graphics(GraphicsSetting? change, int value)
+    {
+        if (!_scope) return null;
+        if (change is { } c) _x.Set(_x.Root, Screen.First(s => s.Setting == c).Property, c switch { GraphicsSetting.FrameLimit => (uint)Math.Clamp(value, 0, 500), GraphicsSetting.Tearing => value == (int)Tearing.Never ? 0u : 1u, _ => value == 0 ? 0u : 1u });
+        int Now(GraphicsSetting of) => (int)(_x.Number(_x.Root, Screen.First(s => s.Setting == of).Property) ?? 0);
+        bool? Where(string can, GraphicsSetting of) => _x.Number(_x.Root, can) is > 0 ? Now(of) != 0 : null;
+        return new()
+        {
+            Driver = true, FrameLimit = Now(GraphicsSetting.FrameLimit), LeastLimit = 15, MostLimit = (int)(_x.Number(_x.Root, "GAMESCOPE_DISPLAY_REFRESH_RATE_FEEDBACK") is >= 40 and <= 500 and var hz ? hz : 60),
+            Vrr = Where("GAMESCOPE_VRR_CAPABLE", GraphicsSetting.Vrr), Hdr = Where("GAMESCOPE_DISPLAY_SUPPORTS_HDR", GraphicsSetting.Hdr), Tearing = Now(GraphicsSetting.Tearing) != 0 ? Tearing.Allowed : Tearing.Never
+        };
     }
 
     public (int X, int Y) Pointer => _x.Pointer;

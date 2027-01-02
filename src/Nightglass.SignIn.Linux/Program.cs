@@ -35,9 +35,12 @@ static unsafe class Program
     [DllImport(Web)] static extern nint webkit_web_view_get_uri(nint view);
     [DllImport(Web)] static extern void webkit_web_view_evaluate_javascript(nint view, [MarshalAs(UnmanagedType.LPUTF8Str)] string script, nint length, string? world, string? source, nint cancel, nint ready, nint data);
     [DllImport(Web)] static extern nint webkit_web_view_evaluate_javascript_finish(nint view, nint result, nint error);
+    [DllImport(Web)] static extern nint webkit_navigation_action_get_request(nint action);
+    [DllImport(Web)] static extern nint webkit_uri_request_get_uri(nint request);
     [DllImport(Script)] static extern nint jsc_value_to_string(nint value);
 
-    static IStoreAccount s_account = null!;
+    /// <summary>Null for a page that is only read, such as the guides to a game.</summary>
+    static IStoreAccount? s_account;
     static Log s_log = null!;
     static nint s_window, s_view;
     static bool s_taken;
@@ -50,7 +53,9 @@ static unsafe class Program
         {
             var (programs, host) = (new Programs(s_log.Info), new LinuxStoreHost(s_log.Info));
             var tools = new ToolRunner(paths.Tools, new HttpClient(), programs.Tie, s_log.Info);
-            s_account = args.FirstOrDefault() switch
+            string? page = null;
+            if (args is ["page", var address]) page = Uri.TryCreate(address, UriKind.Absolute, out var to) && to.Scheme == Uri.UriSchemeHttps ? to.AbsoluteUri : throw new ArgumentException("Not a web page");
+            else s_account = args.FirstOrDefault() switch
             {
                 "epic" => new EpicAccount(host, tools, programs), "gog" => new GogAccount(host, tools, programs, new HttpClient(), () => "en-US"),
                 var other => throw new ArgumentException("Unknown store " + other)
@@ -62,9 +67,10 @@ static unsafe class Program
             s_view = webkit_web_view_new_with_context(webkit_web_context_new_ephemeral());
             g_signal_connect_data(s_view, "notify::uri", (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&Moved, 0, 0, 0);
             g_signal_connect_data(s_view, "load-changed", (nint)(delegate* unmanaged[Cdecl]<nint, int, nint, void>)&Loaded, 0, 0, 0);
+            if (page is not null) g_signal_connect_data(s_view, "create", (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint>)&Another, 0, 0, 0);
             gtk_container_add(s_window, s_view);
             gtk_widget_show_all(s_window);
-            webkit_web_view_load_uri(s_view, args.Skip(1).FirstOrDefault() ?? s_account.SignInPage);
+            webkit_web_view_load_uri(s_view, page ?? args.Skip(1).FirstOrDefault() ?? s_account!.SignInPage);
             gtk_main();
             return 0;
         }
@@ -72,11 +78,18 @@ static unsafe class Program
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])] static void Quit(nint w, nint data) { if (!s_taken) gtk_main_quit(); }
+    /// <summary>A link that wants a window of its own stays in this one.</summary>
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    static nint Another(nint view, nint action, nint data)
+    {
+        if (Marshal.PtrToStringUTF8(webkit_uri_request_get_uri(webkit_navigation_action_get_request(action))) is { } to && to.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) webkit_web_view_load_uri(view, to);
+        return 0;
+    }
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])] static void Moved(nint view, nint spec, nint data) => Look(null);
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     static void Loaded(nint view, int state, nint data)
     {
-        if (state != 3) return;
+        if (state != 3 || s_account is null) return;
         // Only Epic's answer page is read, and only at that address.
         if (Uri.TryCreate(Address(), UriKind.Absolute, out var at) && at is { Host: "www.epicgames.com", AbsolutePath: "/id/api/redirect" })
             webkit_web_view_evaluate_javascript(view, "document.body ? document.body.innerText : ''", -1, null, null, 0, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&Answered, 0);
@@ -97,12 +110,12 @@ static unsafe class Program
     {
         try
         {
-            if (s_taken || s_account.CodeFrom(Address(), text) is not { } code) return;
+            if (s_taken || s_account is not { } account || account.CodeFrom(Address(), text) is not { } code) return;
             s_taken = true;
             g_idle_add((nint)(delegate* unmanaged[Cdecl]<nint, int>)&Cover, 0);
             Task.Run(() =>
             {
-                try { s_account.SignInAsync(code).GetAwaiter().GetResult(); s_log.Info("Signed in"); } catch (Exception e) { s_log.Error("Sign-in", e); }
+                try { account.SignInAsync(code).GetAwaiter().GetResult(); s_log.Info("Signed in"); } catch (Exception e) { s_log.Error("Sign-in", e); }
                 g_idle_add((nint)(delegate* unmanaged[Cdecl]<nint, int>)&End, 0);
             });
         }

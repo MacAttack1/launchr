@@ -51,7 +51,7 @@ public sealed class StoreScreen : Screen
         DockPanel.SetDock(top, Dock.Top);
         dock.Children.AddRange([top, _space]);
         Content = dock;
-        Say(T("Opening {0}", store.DisplayName), visit is not null ? "" : T("The first start downloads an update and can take a few minutes."));
+        Say(T("Opening {0}", store.DisplayName), visit is not null || store is Guest { Id: not "discord" } ? "" : T("The first start downloads an update and can take a few minutes."));
         _timer.Tick += (_, _) => Look();
         AttachedToVisualTree += (_, _) => Begin();
         DetachedFromVisualTree += (_, _) => _timer.Stop();
@@ -103,6 +103,7 @@ public sealed class StoreScreen : Screen
         End(minimise: gaming);
         if (!gaming) { Close(); return; } // on the desktop the windows stay as they are
         _state.BringForward();
+        if (_store is Guest) { Close(); return; } // no games to look for
         Say(T("Reading your {0} library", _store.DisplayName), "");
         try { await _state.ReadLibraryAsync(_store, _launch.ProcessRoot == LauncherState.SignInProgram ? null : _launch.ProcessRoot); }
         catch (Exception e) { _state.S.Log($"Reading {_store.DisplayName}: {e}"); }

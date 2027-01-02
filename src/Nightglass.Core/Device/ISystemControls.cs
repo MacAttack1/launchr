@@ -62,6 +62,13 @@ public interface ISystemControls
     /// <summary>Buttons that only this device has: as a binding names them, and as they are printed on it.</summary>
     IReadOnlyList<(string Button, string Name)> ExtraButtons => [];
     bool ApplyProfile(PerformanceProfile profile);
+    /// <summary>What the graphics driver and the screen are set to. With a setting, that is changed first. Null when nothing could be read.</summary>
+    Task<GraphicsState?> GraphicsAsync(GraphicsSetting? change = null, int value = 0) => Task.FromResult<GraphicsState?>(null);
+    /// <summary>Music or a film in another program. Null when there is none.</summary>
+    Task<MediaNow?> PlayingAsync() => Task.FromResult<MediaNow?>(null);
+    Task MediaAsync(MediaStep step) => Task.CompletedTask;
+    /// <summary>Puts a file or folder into the Recycle Bin. On a drive without one it is deleted. False when Windows refused.</summary>
+    bool Recycle(string path) => false;
     /// <summary>Puts back the power settings that were in place before LAUNCHR changed them.</summary>
     bool RestoreOriginalPower();
     PerformanceSample Sample();

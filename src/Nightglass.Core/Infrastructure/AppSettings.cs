@@ -15,6 +15,8 @@ public sealed class AppSettings
     public HudPlace OverlayPlace { get; set; } = HudPlace.TopLeft;
     public double OverlayScale { get; set; } = 1;
     public double OverlayOpacity { get; set; } = 0.5;
+    /// <summary>The quick menu shows only the first part of its page on performance.</summary>
+    public bool PerformanceBasic { get; set; }
     public double InterfaceScale { get; set; } = 1.0;
     /// <summary>Startup programs to run in Gaming Mode. Explorer normally starts these, and it is not running there.</summary>
     public List<string> GamingStartupApps { get; set; } = [];
