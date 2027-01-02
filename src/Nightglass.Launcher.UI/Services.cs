@@ -72,6 +72,8 @@ public interface IStoreInstaller
     Task<Nightglass.Core.Setup.ExtrasFound> ExtrasAsync() => Task.FromResult(new Nightglass.Core.Setup.ExtrasFound([], [], false));
     /// <summary>Removes them, or puts back the settings that were changed with them. Windows asks the user first.</summary>
     Task<StoreInstallResult> ChangeExtrasAsync(bool restore) => Task.FromResult(StoreInstallResult.SomeFailed);
+    /// <summary>Installs Discord, for the friends menu. Only when the user asks for it.</summary>
+    Task<StoreInstallResult> DiscordAsync() => Task.FromResult(StoreInstallResult.SomeFailed);
 }
 public enum StoreInstallResult { Done, SomeFailed, NotReady, Declined }
 

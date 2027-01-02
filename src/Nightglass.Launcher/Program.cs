@@ -22,6 +22,7 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args is [GraphicsDriver.Argument, ..]) return GraphicsDriver.Run(args[1..]);
         var paths = AppPaths.ForCurrentUser();
         var log = new Log(paths.Logs, "launcher");
         AppDomain.CurrentDomain.UnhandledException += (_, e) => log.Error("Launcher crashed", e.ExceptionObject as Exception);
@@ -157,6 +158,16 @@ sealed class StoreInstaller(Log log) : IStoreInstaller
         var tuned = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\CloudContent", "DisableWindowsConsumerFeatures", 0) is 1;
         return new Nightglass.Core.Setup.ExtrasFound([.. Nightglass.Core.Setup.Bloatware.Apps.Where(a => names.Contains(a.Name))], [.. removed.Where(a => !names.Contains(a.Name))], tuned);
     });
+    /// <summary>Discord lives in the user's own folder, so it is installed as the user and not as administrator.</summary>
+    public async Task<StoreInstallResult> DiscordAsync()
+    {
+        var winget = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "winget.exe");
+        if (!File.Exists(winget)) return StoreInstallResult.NotReady;
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(winget, Nightglass.Core.Stores.StorePackages.Arguments(Nightglass.Core.Stores.StorePackages.Discord)) { UseShellExecute = false, CreateNoWindow = true })!;
+        await p.WaitForExitAsync();
+        log.Info($"Discord: winget ended with {p.ExitCode}");
+        return p.ExitCode == 0 ? StoreInstallResult.Done : StoreInstallResult.SomeFailed;
+    }
     async Task<StoreInstallResult> RunAsync(IReadOnlyList<string> arguments)
     {
         try

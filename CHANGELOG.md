@@ -2,6 +2,14 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.8.8
+- Legion Go S: the sides are swapped. The upper left button (Legion L) opens the main menu, held it switches between Gaming and Desktop Mode. The upper right one (Legion R) opens the quick menu. Buttons that you gave another task keep it.
+- New main menu in the manner of handheld consoles: Home, Library, Store, Friends & Chat, Media, Storage, Downloads, Settings and Power in a column, with search, network, battery and time above. During a game, the game stands on top, with Resume game, Controller settings, View game details, Achievements, Guides and Exit game beside it. Power holds Desktop Mode, sleep, restart and shut down.
+- New quick menu with pages behind a rail of signs: notifications, friends, quick settings, performance, music, help and extras. It opens on performance: battery, overlay level, power profile, and with a graphics driver from AMD frame limit, VRR and tearing. HDR works with every driver, on a screen that can do it. A game can have its own power profile.
+- Friends & Chat opens Discord inside LAUNCHR, and offers to install it. Discord is optional.
+- Media shows Windows' Pictures folder with a viewer. Storage shows drives and folders, opens files, and copies, moves, renames and deletes them. It never replaces a file, and what you delete goes into the Recycle Bin.
+- Fixed: after a change in the quick menu, the next press of a button could go to the page behind it.
+
 ## 0.8.7
 - Legion Go S: the upper right button beside the screen (Legion R) opens the main menu, held it switches between Gaming and Desktop Mode. The upper left one (Legion L) opens the quick menu. View and Menu below them belong to the games alone. Buttons that you gave another task keep it.
 - The quick menu leads out of a game: Return to game and Exit game are at its top. Also for a game that was not started from LAUNCHR.

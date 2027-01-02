@@ -60,6 +60,15 @@ jobs:
           Get-Content "$env:LOCALAPPDATA\Nightglass\logs\launcher.log" | Select-Object -Last 30
           & artifacts\check\Nightglass.Windows.Check.exe report "$PWD\report"; if ($LASTEXITCODE) { $ok = $false }
           exit $(if ($ok) { 0 } else { 1 })
+      - name: Graphics settings and files
+        shell: pwsh
+        run: |
+          # No graphics driver from AMD here, so the answer has to say so, in time and without an error.
+          $p = Start-Process artifacts\app\Nightglass.Launcher.exe '--graphics' -PassThru -Wait -RedirectStandardOutput graphics.json -RedirectStandardError graphics.txt
+          $answer = Get-Content graphics.json -Raw; "code $($p.ExitCode): $answer $(Get-Content graphics.txt -Raw)"
+          if ($p.ExitCode -or ($answer | ConvertFrom-Json).Driver) { exit 1 }
+          & artifacts\check\Nightglass.Windows.Check.exe files "$PWD\files"
+          exit $LASTEXITCODE
       - name: Taskbar
         shell: pwsh
         run: artifacts\check\Nightglass.Windows.Check.exe taskbar

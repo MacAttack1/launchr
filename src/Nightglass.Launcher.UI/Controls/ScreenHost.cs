@@ -17,6 +17,8 @@ public abstract class Screen : UserControl
     public virtual bool IsDialog => false;
     /// <summary>The first control is taken first, and not the one that is chosen in a list.</summary>
     public virtual bool FromTop => false;
+    /// <summary>What is taken first, where the screen knows better.</summary>
+    public virtual Button? Opening => null;
     public virtual IReadOnlyList<(string Button, string Text)> Hints => [("A", T("Select")), ("B", T("Back"))];
     /// <summary>Return true when handled.</summary>
     public virtual bool OnNav(Nav nav) => false;
@@ -117,7 +119,7 @@ public sealed class ScreenHost : Decorator
 
     static void FocusFirst(Screen s) => Dispatcher.UIThread.Post(() =>
     {
-        if (s.IsAttachedToVisualTree() && !SpatialFocus.Targets(s).Any(b => b.IsFocused)) (SpatialFocus.Targets(s).FirstOrDefault(b => !s.FromTop && b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(s).FirstOrDefault(b => !b.Classes.Contains("tab")))?.Focus(NavigationMethod.Directional);
+        if (s.IsAttachedToVisualTree() && !SpatialFocus.Targets(s).Any(b => b.IsFocused)) (s.Opening ?? SpatialFocus.Targets(s).FirstOrDefault(b => !s.FromTop && b.Classes.Contains("chosen")) ?? SpatialFocus.Targets(s).FirstOrDefault(b => !b.Classes.Contains("tab")))?.Focus(NavigationMethod.Directional);
     }, DispatcherPriority.Loaded);
 
     public void Navigate(Nav nav)
@@ -136,7 +138,7 @@ public sealed class ScreenHost : Decorator
         var focused = SpatialFocus.Targets(top).FirstOrDefault(b => b.IsFocused);
         switch (nav)
         {
-            case Nav.Left or Nav.Right when focused is ValueRow { Adjust: { } adjust }: adjust(nav == Nav.Left ? -5 : 5); break;
+            case Nav.Left or Nav.Right when focused is ValueRow { Adjust: { } adjust } row: adjust(nav == Nav.Left ? -row.Step : row.Step); break;
             case Nav.Up or Nav.Down or Nav.Left or Nav.Right: SpatialFocus.Move(top, nav); break;
             case Nav.Accept: focused?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); break;
             case Nav.Back: if (_stack.Count > 1) Pop(); else EmptyBack?.Invoke(); break;

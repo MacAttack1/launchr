@@ -1,6 +1,5 @@
 {0}%, charging	{0} %, cargando	{0} %, en charge	{0} %, wird geladen	{0}%, carregando
 {0}%, {1} h {2} min left	{0} %, quedan {1} h {2} min	{0} %, reste {1} h {2} min	{0} %, noch {1} Std. {2} Min.	{0}%, restam {1} h {2} min
-Return to game	Volver al juego	Revenir au jeu	Zurück zum Spiel	Voltar ao jogo
 Exit game	Salir del juego	Quitter le jeu	Spiel beenden	Sair do jogo
 Exit	Salir	Quitter	Beenden	Sair
 Exit {0}?	¿Salir de {0}?	Quitter {0} ?	{0} beenden?	Sair de {0}?
@@ -209,7 +208,6 @@ Install a game in one of your stores and it appears on Home by itself.	Instala u
 When an update is ready, the next restart installs it.	Cuando hay una actualización lista, el siguiente reinicio la instala.	Quand une mise à jour est prête, le prochain redémarrage l'installe.	Ist ein Update bereit, wird es beim nächsten Neustart installiert.	Quando uma atualização está pronta, a próxima reinicialização a instala.
 Remove favourite	Quitar favorito	Retirer des favoris	Favorit entfernen	Remover favorito
 Add favourite	Añadir favorito	Ajouter aux favoris	Als Favorit	Adicionar favorito
-Quick menu	Menú rápido	Menu rapide	Schnellmenü	Menu rápido
 Choose your stores	Elige tus tiendas	Choisir vos boutiques	Wähle deine Stores	Escolha suas lojas
 Connect to Wi-Fi	Conectar al Wi-Fi	Se connecter au Wi-Fi	Mit WLAN verbinden	Conectar ao Wi-Fi
 Your games will appear here	Tus juegos aparecerán aquí	Vos jeux apparaîtront ici	Hier erscheinen deine Spiele	Seus jogos vão aparecer aqui
@@ -655,5 +653,106 @@ Removing the apps. This takes a few minutes, and you can go on using LAUNCHR.	Qu
 The settings are back as they were.	Los ajustes están como antes.	Les réglages sont comme avant.	Die Einstellungen sind wieder wie vorher.	As configurações estão como antes.
 The extra apps are removed.	Las aplicaciones extra se han quitado.	Les applications en plus sont supprimées.	Die zusätzlichen Apps sind entfernt.	Os aplicativos extras foram removidos.
 Some apps could not be removed. The setup log says why.	No se pudieron quitar algunas aplicaciones. El registro de instalación dice por qué.	Certaines applications n'ont pas pu être supprimées. Le journal d'installation dit pourquoi.	Einige Apps konnten nicht entfernt werden. Das Setup-Protokoll nennt den Grund.	Não foi possível remover alguns aplicativos. O registro de instalação diz o motivo.
-Holding Legion R switches between Gaming and Desktop Mode.	Mantener pulsado Legion R cambia entre el modo juego y el modo escritorio.	Maintenir Legion R bascule entre le mode Jeu et le mode Bureau.	Legion R gedrückt halten wechselt zwischen Spielmodus und Desktopmodus.	Manter Legion R pressionado alterna entre o modo jogo e o modo desktop.
-Legion R, at the top right of the screen, opens the main menu. Legion L, at the top left, opens the quick menu, also to exit a game.	Legion R, arriba a la derecha de la pantalla, abre el menú principal. Legion L, arriba a la izquierda, abre el menú rápido, también para salir de un juego.	Legion R, en haut à droite de l'écran, ouvre le menu principal. Legion L, en haut à gauche, ouvre le menu rapide, aussi pour quitter un jeu.	Legion R, oben rechts am Bildschirm, öffnet das Hauptmenü. Legion L, oben links, öffnet das Schnellmenü, auch um ein Spiel zu beenden.	Legion R, no canto superior direito da tela, abre o menu principal. Legion L, no canto superior esquerdo, abre o menu rápido, também para sair de um jogo.
+Opening the page	Abriendo la página	Ouverture de la page	Die Seite wird geöffnet	A abrir a página
+The page could not be opened. It needs Microsoft Edge WebView2, which is normally part of Windows.	No se pudo abrir la página. Necesita Microsoft Edge WebView2, que normalmente forma parte de Windows.	La page n'a pas pu être ouverte. Elle a besoin de Microsoft Edge WebView2, qui fait normalement partie de Windows.	Die Seite konnte nicht geöffnet werden. Sie braucht Microsoft Edge WebView2, das normalerweise zu Windows gehört.	Não foi possível abrir a página. Precisa do Microsoft Edge WebView2, que normalmente faz parte do Windows.
+Notifications	Notificaciones	Notifications	Mitteilungen	Notificações
+Friends	Amigos	Amis	Freunde	Amigos
+Quick settings	Ajustes rápidos	Réglages rapides	Schnelleinstellungen	Definições rápidas
+Music	Música	Musique	Musik	Música
+Help	Ayuda	Aide	Hilfe	Ajuda
+Extras	Extras	Extras	Extras	Extras
+Advanced view	Vista avanzada	Vue avancée	Erweiterte Ansicht	Vista avançada
+Basic view	Vista básica	Vue simple	Einfache Ansicht	Vista básica
+Performance settings	Ajustes de rendimiento	Réglages de performances	Leistungseinstellungen	Definições de desempenho
+Using the profile of {0}	Se usa el perfil de {0}	Profil de {0} utilisé	Profil von {0} wird verwendet	A usar o perfil de {0}
+Using default profile	Se usa el perfil predeterminado	Profil par défaut utilisé	Standardprofil wird verwendet	A usar o perfil predefinido
+Own power profile for this game	Perfil de energía propio para este juego	Profil d'énergie propre à ce jeu	Eigenes Energieprofil für dieses Spiel	Perfil de energia próprio para este jogo
+Charging	Cargando	En charge	Wird geladen	A carregar
+{0} h {1} min	{0} h {1} min	{0} h {1} min	{0} Std. {1} Min.	{0} h {1} min
+remaining	restantes	restantes	verbleibend	restantes
+Performance overlay level	Nivel del panel de rendimiento	Niveau de l'affichage des performances	Stufe der Leistungsanzeige	Nível do painel de desempenho
+Asking the graphics driver	Consultando al controlador gráfico	Interrogation du pilote graphique	Der Grafiktreiber wird gefragt	A consultar o controlador gráfico
+Needs a graphics driver from AMD	Necesita un controlador gráfico de AMD	Nécessite un pilote graphique AMD	Braucht einen Grafiktreiber von AMD	Precisa de um controlador gráfico da AMD
+Your graphics driver does not offer this	Tu controlador gráfico no ofrece esto	Votre pilote graphique ne propose pas cela	Dein Grafiktreiber bietet das nicht an	O teu controlador gráfico não oferece isto
+The graphics driver did not answer	El controlador gráfico no respondió	Le pilote graphique n'a pas répondu	Der Grafiktreiber hat nicht geantwortet	O controlador gráfico não respondeu
+{0} FPS	{0} FPS	{0} FPS	{0} FPS	{0} FPS
+Frame limit	Límite de fotogramas	Limite d'images	Bildratenlimit	Limite de fotogramas
+Disable frame limit	Desactivar el límite de fotogramas	Désactiver la limite d'images	Bildratenlimit ausschalten	Desativar o limite de fotogramas
+Enable VRR	Activar VRR	Activer le VRR	VRR einschalten	Ativar VRR
+The screen cannot do this	La pantalla no puede hacerlo	L'écran n'en est pas capable	Der Bildschirm kann das nicht	O ecrã não consegue fazer isto
+Enable HDR	Activar HDR	Activer le HDR	HDR einschalten	Ativar HDR
+Allow tearing	Permitir desgarro	Autoriser le tearing	Tearing erlauben	Permitir tearing
+The game decides	Decide el juego	Le jeu décide	Spiel entscheidet	O jogo decide
+The graphics driver did not accept that.	El controlador gráfico no lo aceptó.	Le pilote graphique ne l'a pas accepté.	Der Grafiktreiber hat das nicht angenommen.	O controlador gráfico não aceitou isso.
+Nothing new. What LAUNCHR tells you is kept here until the device restarts.	Nada nuevo. Lo que LAUNCHR te dice se guarda aquí hasta que se reinicie el dispositivo.	Rien de nouveau. Ce que LAUNCHR vous dit est gardé ici jusqu'au redémarrage de l'appareil.	Nichts Neues. Was LAUNCHR dir mitteilt, bleibt hier bis zum Neustart des Geräts.	Nada de novo. O que o LAUNCHR te diz fica aqui até o dispositivo reiniciar.
+Clear all	Borrar todo	Tout effacer	Alle löschen	Limpar tudo
+Friends and chat open in Discord, inside LAUNCHR.	Los amigos y el chat se abren en Discord, dentro de LAUNCHR.	Les amis et le chat s'ouvrent dans Discord, à l'intérieur de LAUNCHR.	Freunde und Chat öffnen sich in Discord, innerhalb von LAUNCHR.	Os amigos e o chat abrem no Discord, dentro do LAUNCHR.
+Friends and chat use Discord. It is optional, and everything else works without it.	Los amigos y el chat usan Discord. Es opcional, y todo lo demás funciona sin él.	Les amis et le chat utilisent Discord. C'est facultatif, et tout le reste fonctionne sans.	Freunde und Chat nutzen Discord. Das ist freiwillig, und alles andere geht auch ohne.	Os amigos e o chat usam o Discord. É opcional, e tudo o resto funciona sem ele.
+Open Discord	Abrir Discord	Ouvrir Discord	Discord öffnen	Abrir o Discord
+Connect Discord	Conectar Discord	Connecter Discord	Discord verbinden	Ligar o Discord
+All settings	Todos los ajustes	Tous les réglages	Alle Einstellungen	Todas as definições
+Playing in Windows	Sonando en Windows	En lecture dans Windows	Wiedergabe in Windows	A tocar no Windows
+Nothing is playing	No suena nada	Rien en lecture	Es läuft nichts	Nada a tocar
+Previous	Anterior	Précédent	Zurück	Anterior
+Play or pause	Reproducir o pausar	Lecture ou pause	Wiedergabe oder Pause	Reproduzir ou pausar
+Next	Siguiente	Suivant	Weiter	Seguinte
+Start music in any program, also in the background. Its buttons then appear here.	Pon música en cualquier programa, también en segundo plano. Sus botones aparecerán aquí.	Lancez de la musique dans n'importe quel programme, même en arrière-plan. Ses boutons apparaîtront ici.	Starte Musik in einem beliebigen Programm, auch im Hintergrund. Die Tasten dafür erscheinen dann hier.	Põe música em qualquer programa, também em segundo plano. Os botões aparecem aqui.
+Change buttons	Cambiar botones	Modifier les boutons	Tasten ändern	Alterar botões
+If something does not work, System information can save a report for you.	Si algo no funciona, Información del sistema puede guardar un informe.	Si quelque chose ne marche pas, Informations système peut enregistrer un rapport.	Wenn etwas nicht geht, kann die Systeminformation einen Bericht speichern.	Se algo não funcionar, Informações do sistema pode guardar um relatório.
+Store	Tienda	Boutique	Store	Loja
+Friends & Chat	Amigos y chat	Amis et chat	Freunde & Chat	Amigos e chat
+Media	Multimedia	Médias	Medien	Multimédia
+Menu	Menú	Menu	Menü	Menu
+Connected to the internet	Conectado a internet	Connecté à Internet	Mit dem Internet verbunden	Ligado à internet
+Not connected to the internet	Sin conexión a internet	Non connecté à Internet	Nicht mit dem Internet verbunden	Sem ligação à internet
+Resume game	Reanudar juego	Reprendre le jeu	Spiel fortsetzen	Retomar jogo
+Controller settings	Ajustes del mando	Réglages de la manette	Controller-Einstellungen	Definições do comando
+View game details	Ver detalles del juego	Voir les détails du jeu	Spieldetails ansehen	Ver detalhes do jogo
+Guides	Guías	Guides	Anleitungen	Guias
+Reached	Conseguido	Obtenu	Erreicht	Alcançado
+Not reached yet	Aún no conseguido	Pas encore obtenu	Noch nicht erreicht	Ainda não alcançado
+Discord is being installed. LAUNCHR tells you when it is ready.	Discord se está instalando. LAUNCHR te avisará cuando esté listo.	Discord est en cours d'installation. LAUNCHR vous préviendra quand il sera prêt.	Discord wird installiert. LAUNCHR sagt dir, wenn es bereit ist.	O Discord está a ser instalado. O LAUNCHR avisa-te quando estiver pronto.
+Connect Discord?	¿Conectar Discord?	Connecter Discord ?	Discord verbinden?	Ligar o Discord?
+Friends and chat use Discord. It is optional, and everything else works without it. Install it now? You sign in on Discord's own page.	Los amigos y el chat usan Discord. Es opcional, y todo lo demás funciona sin él. ¿Instalarlo ahora? Inicias sesión en la propia página de Discord.	Les amis et le chat utilisent Discord. C'est facultatif, et tout le reste fonctionne sans. L'installer maintenant ? La connexion se fait sur la page de Discord.	Freunde und Chat nutzen Discord. Das ist freiwillig, und alles andere geht auch ohne. Jetzt installieren? Du meldest dich auf Discords eigener Seite an.	Os amigos e o chat usam o Discord. É opcional, e tudo o resto funciona sem ele. Instalar agora? Inicias sessão na própria página do Discord.
+Install Discord	Instalar Discord	Installer Discord	Discord installieren	Instalar o Discord
+Installing Discord	Instalando Discord	Installation de Discord	Discord wird installiert	A instalar o Discord
+Discord is ready. Open it with Friends & Chat.	Discord está listo. Ábrelo con Amigos y chat.	Discord est prêt. Ouvrez-le avec Amis et chat.	Discord ist bereit. Öffne es über Freunde & Chat.	O Discord está pronto. Abre-o com Amigos e chat.
+Discord could not be installed. Try again later.	No se pudo instalar Discord. Inténtalo más tarde.	Discord n'a pas pu être installé. Réessayez plus tard.	Discord konnte nicht installiert werden. Versuche es später noch einmal.	Não foi possível instalar o Discord. Tenta mais tarde.
+Holding Legion L switches between Gaming and Desktop Mode.	Mantener pulsado Legion L cambia entre el modo juego y el modo escritorio.	Maintenir Legion L bascule entre le mode Jeu et le mode Bureau.	Legion L gedrückt halten wechselt zwischen Spielmodus und Desktopmodus.	Manter Legion L premido alterna entre o modo jogo e o modo desktop.
+Legion L, at the top left of the screen, opens the main menu, also to exit a game. Legion R, at the top right, opens the quick menu.	Legion L, arriba a la izquierda de la pantalla, abre el menú principal, también para salir de un juego. Legion R, arriba a la derecha, abre el menú rápido.	Legion L, en haut à gauche de l'écran, ouvre le menu principal, aussi pour quitter un jeu. Legion R, en haut à droite, ouvre le menu rapide.	Legion L, oben links am Bildschirm, öffnet das Hauptmenü, auch zum Beenden eines Spiels. Legion R, oben rechts, öffnet das Schnellmenü.	Legion L, em cima à esquerda do ecrã, abre o menu principal, também para sair de um jogo. Legion R, em cima à direita, abre o menu rápido.
+Desktop	Escritorio	Bureau	Desktop	Ambiente de trabalho
+Documents	Documentos	Documents	Dokumente	Documentos
+Videos	Vídeos	Vidéos	Videos	Vídeos
+Windows does not allow that here.	Windows no lo permite aquí.	Windows ne le permet pas ici.	Windows erlaubt das hier nicht.	O Windows não permite isso aqui.
+It is not there any more.	Ya no está ahí.	L'élément n'est plus là.	Es ist nicht mehr da.	Já não está lá.
+That did not work. The drive may be full, or a program may be using the file.	No ha funcionado. Puede que la unidad esté llena o que un programa esté usando el archivo.	Cela n'a pas marché. Le lecteur est peut-être plein, ou un programme utilise le fichier.	Das hat nicht geklappt. Vielleicht ist das Laufwerk voll, oder ein Programm benutzt die Datei.	Não funcionou. A unidade pode estar cheia, ou um programa pode estar a usar o ficheiro.
+Open in Storage	Abrir en Almacenamiento	Ouvrir dans Stockage	Im Speicher öffnen	Abrir no Armazenamento
+The newest {0} of {1} are shown. Storage shows them all.	Se muestran los {0} más nuevos de {1}. Almacenamiento los muestra todos.	Les {0} plus récents sur {1} sont affichés. Stockage les montre tous.	Die neuesten {0} von {1} werden gezeigt. Der Speicher zeigt alle.	São mostrados os {0} mais recentes de {1}. O Armazenamento mostra todos.
+There are no pictures in Windows' Pictures folder yet. Screenshots that you take with LAUNCHR land here.	Aún no hay imágenes en la carpeta Imágenes de Windows. Las capturas que hagas con LAUNCHR aparecerán aquí.	Il n'y a pas encore d'images dans le dossier Images de Windows. Les captures prises avec LAUNCHR arrivent ici.	Im Bilder-Ordner von Windows sind noch keine Bilder. Bildschirmfotos, die du mit LAUNCHR machst, landen hier.	Ainda não há imagens na pasta Imagens do Windows. As capturas que fizeres com o LAUNCHR aparecem aqui.
+This picture cannot be shown.	No se puede mostrar esta imagen.	Cette image ne peut pas être affichée.	Dieses Bild kann nicht gezeigt werden.	Não é possível mostrar esta imagem.
+Open with Windows	Abrir con Windows	Ouvrir avec Windows	Mit Windows öffnen	Abrir com o Windows
+This folder	Esta carpeta	Ce dossier	Dieser Ordner	Esta pasta
+{0} is ready to be moved. Go to the place and press Y.	{0} está listo para moverse. Ve al lugar y pulsa Y.	{0} est prêt à être déplacé. Allez à l'endroit voulu et appuyez sur Y.	{0} kann verschoben werden. Gehe zum Ziel und drücke Y.	{0} está pronto para ser movido. Vai até ao local e prime Y.
+{0} is ready to be copied. Go to the place and press Y.	{0} está listo para copiarse. Ve al lugar y pulsa Y.	{0} est prêt à être copié. Allez à l'endroit voulu et appuyez sur Y.	{0} kann kopiert werden. Gehe zum Ziel und drücke Y.	{0} está pronto para ser copiado. Vai até ao local e prime Y.
+New folder or paste	Carpeta nueva o pegar	Nouveau dossier ou coller	Neuer Ordner oder einfügen	Nova pasta ou colar
+Your folders and drives	Tus carpetas y unidades	Vos dossiers et lecteurs	Deine Ordner und Laufwerke	As tuas pastas e unidades
+{0} free of {1}	{0} libres de {1}	{0} libres sur {1}	{0} frei von {1}	{0} livres de {1}
+Show {0} more	Mostrar {0} más	En afficher {0} de plus	{0} weitere zeigen	Mostrar mais {0}
+This folder is empty.	Esta carpeta está vacía.	Ce dossier est vide.	Dieser Ordner ist leer.	Esta pasta está vazia.
+{0} KB	{0} KB	{0} Ko	{0} KB	{0} KB
+Copy	Copiar	Copier	Kopieren	Copiar
+Rename	Cambiar nombre	Renommer	Umbenennen	Mudar o nome
+New name	Nombre nuevo	Nouveau nom	Neuer Name	Novo nome
+Paste {0}	Pegar {0}	Coller {0}	{0} einfügen	Colar {0}
+Stop copying	Detener la copia	Arrêter la copie	Kopieren anhalten	Parar a cópia
+New folder	Carpeta nueva	Nouveau dossier	Neuer Ordner	Nova pasta
+There is already something with that name.	Ya hay algo con ese nombre.	Il y a déjà quelque chose qui porte ce nom.	Es gibt schon etwas mit diesem Namen.	Já existe algo com esse nome.
+Forget what was copied	Olvidar lo copiado	Oublier ce qui a été copié	Kopiertes vergessen	Esquecer o que foi copiado
+Windows does not allow that name.	Windows no permite ese nombre.	Windows n'autorise pas ce nom.	Windows erlaubt diesen Namen nicht.	O Windows não permite esse nome.
+Windows did not delete {0}. A program may be using it, or it belongs to Windows.	Windows no eliminó {0}. Puede que un programa lo esté usando o que pertenezca a Windows.	Windows n'a pas supprimé {0}. Un programme l'utilise peut-être, ou il appartient à Windows.	Windows hat {0} nicht gelöscht. Vielleicht benutzt es ein Programm, oder es gehört zu Windows.	O Windows não eliminou {0}. Um programa pode estar a usá-lo, ou pertence ao Windows.
+It goes into the Recycle Bin, from where you can take it back in Desktop Mode.	Va a la Papelera de reciclaje, de donde puedes recuperarlo en el modo escritorio.	L'élément va dans la Corbeille, d'où vous pouvez le récupérer en mode Bureau.	Es kommt in den Papierkorb. Von dort kannst du es im Desktopmodus zurückholen.	Vai para a Reciclagem, de onde o podes recuperar no modo desktop.
+This drive has no Recycle Bin. It cannot be brought back.	Esta unidad no tiene Papelera de reciclaje. No se podrá recuperar.	Ce lecteur n'a pas de Corbeille. La suppression est définitive.	Dieses Laufwerk hat keinen Papierkorb. Es kann nicht zurückgeholt werden.	Esta unidade não tem Reciclagem. Não poderá ser recuperado.
+Copying {0}	Copiando {0}	Copie de {0}	{0} wird kopiert	A copiar {0}
+{0} was moved	{0} se ha movido	{0} a été déplacé	{0} wurde verschoben	{0} foi movido
+{0} was copied	{0} se ha copiado	{0} a été copié	{0} wurde kopiert	{0} foi copiado
+Copying was stopped. Nothing was left behind.	La copia se detuvo. No quedó nada a medias.	La copie a été arrêtée. Rien n'est resté en place.	Das Kopieren wurde angehalten. Es ist nichts übrig geblieben.	A cópia foi parada. Não ficou nada para trás.

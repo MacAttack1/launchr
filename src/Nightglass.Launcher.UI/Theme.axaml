@@ -108,5 +108,16 @@
   <Style Selector="Button.cover Border.halo"><Setter Property="Opacity" Value="0"/></Style>
   <Style Selector="Button.cover:focus Border.halo"><Setter Property="Opacity" Value="1"/></Style>
 
+  <!-- The main menu is dark in every theme, like the menus of consoles that it follows. -->
+  <Style Selector="Button.deck"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#DCE3EA"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="5,0,0,0"/><Setter Property="CornerRadius" Value="0"/><Setter Property="Padding" Value="27,0,18,0"/><Setter Property="MinHeight" Value="58"/><Setter Property="FontSize" Value="21"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+  <Style Selector="Button.deck:pointerover"><Setter Property="Background" Value="#1B2530"/></Style>
+  <Style Selector="Button.deck.chosen"><Setter Property="Background" Value="#1B2530"/></Style>
+  <Style Selector="Button.deck:focus"><Setter Property="Background" Value="#303A47"/><Setter Property="Foreground" Value="#FFFFFF"/><Setter Property="BorderBrush" Value="#1A9FFF"/></Style>
+  <Style Selector="Button.deck TextBlock.quiet"><Setter Property="Foreground" Value="#93A1B0"/></Style>
+  <Style Selector="Button.deck:focus TextBlock.quiet"><Setter Property="Foreground" Value="#D3DCE5"/></Style>
+  <Style Selector="Button.rail"><Setter Property="CornerRadius" Value="0"/><Setter Property="Padding" Value="0"/><Setter Property="MinHeight" Value="66"/><Setter Property="HorizontalContentAlignment" Value="Center"/></Style>
+  <Style Selector="Button.rail.chosen"><Setter Property="Background" Value="#6FD3EC"/><Setter Property="Foreground" Value="#0E1A2A"/></Style>
+  <Style Selector="Button.rail.chosen:focus"><Setter Property="Background" Value="#A9ECFB"/><Setter Property="Foreground" Value="#0E1A2A"/></Style>
+
   <Style Selector="ScrollViewer"><Setter Property="VerticalScrollBarVisibility" Value="Hidden"/><Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/></Style>
 </Styles>

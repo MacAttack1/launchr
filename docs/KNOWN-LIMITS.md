@@ -98,6 +98,12 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
 - Steam has no command to resume a download. LAUNCHR takes Steam's "paused" mark out of the game's own file while Steam is closed and starts it
   again in the background. Valve does not document this. It never does so while a game runs.
 - The main and the quick menu cannot draw over exclusive-fullscreen games.
+- Frame limit, VRR and tearing in the quick menu need a graphics driver from AMD. With another one, or where the driver does not offer them, they are
+  grey and say why. They apply to every game. They and HDR were not tried on a real Legion Go S yet.
+- The list of friends stays in Discord. LAUNCHR opens Discord's own program and does not read anything from it.
+- Achievements are those that Steam last stored on the device. For other stores, LAUNCHR opens a web page.
+- Files that belong to Windows or to another user cannot be changed in Storage, because LAUNCHR does not run as administrator.
+- A drive without a Recycle Bin, such as most USB sticks, deletes for good. Storage says so first.
 - Navigation is for Xbox-compatible controllers. PlayStation and Switch pads need Steam Input or similar for now.
 - Games that are not installed are listed for Steam, Epic and GOG only. The other stores keep no list that can be read
   without their servers. The three lists come from undocumented files, which a store update can change. Steam's holds every

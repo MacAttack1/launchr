@@ -41,7 +41,7 @@ public sealed class MainWindow : Window
         _state.BackdropWanted += (g, v) => _backdrop.Show(g, _state.Art, v);
         _host = new(services.Settings.InterfaceScale);
         _frame = NewFrame();
-        _quick = new(_state); _quick.PageWanted += GoTo;
+        _quick = new(_state); _quick.Wanted += GoTo;
         _host.Push(_frame);
         if (!services.Settings.SetupDone) _host.Push(new SetupScreen(_state, services.Settings.SetupStep));
         // Pages opened from Home, such as Wi-Fi, need a calm background.
@@ -81,6 +81,7 @@ public sealed class MainWindow : Window
         _rest.Tick += (_, _) => StepBack(); _rest.Start();
         var shop = Shop.Here;
         Sky.Changed += () => { if (Shop.Here && !shop) _doorWaits = _greets; shop = Shop.Here; };
+        _host.Changed += ReturnToGame;
         _host.Changed += () => Dispatcher.UIThread.Post(() => { if (_curtain is null) Door(); });
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         services.Session.Received += m => Dispatcher.UIThread.Post(() => OnMessage(m));
@@ -156,7 +157,7 @@ public sealed class MainWindow : Window
         switch (message)
         {
             case ModeChanged m:
-                if (m.Mode == OperatingMode.Desktop) { StopWatch(); (_host.Top as StoreScreen)?.Finish(); Hide(); } else { if (before == OperatingMode.Desktop || IsVisible && _state.Running is null) BringForward(); if (_then is { } page) { _then = null; GoTo(page); } }
+                if (m.Mode == OperatingMode.Desktop) { StopWatch(); (_host.Top as StoreScreen)?.Finish(); Hide(); } else { if (before == OperatingMode.Desktop || IsVisible && _state.Running is null) BringForward(); if (_then is { } go) { _then = null; go(); } }
                 break;
             case RequestFailed: StopWatch(); (_host.Top as StoreScreen)?.Fail(); break;
             case GameEnded when _host.Top is StoreScreen: StopWatch(); break; // the store stays in front
@@ -172,7 +173,7 @@ public sealed class MainWindow : Window
             case SystemAction.QuickMenu: _quick.Toggle(); break;
             case SystemAction.MainMenu: _quick.Toggle(main: true); break;
             case SystemAction.Screenshot: Capture(); break;
-            case SystemAction.PowerMenu: _quick.Open(s => new PowerDialog(s), main: true); break;
+            case SystemAction.PowerMenu: _quick.Open(main: true, power: true); break;
             case SystemAction.PerformanceOverlay: _state.S.Settings.ShowPerformanceOverlay ^= true; _state.S.SaveSettings(); UpdateOverlay(); break;
             case SystemAction.Home or SystemAction.Settings or SystemAction.SystemInfo when _state.Mode == OperatingMode.Gaming && _state.S.Settings.SetupDone:
                 GoTo(action == SystemAction.Home ? Frame.Home : Frame.Settings);
@@ -182,16 +183,37 @@ public sealed class MainWindow : Window
     }
 
     /// <summary>Shows a page, from wherever the user is. A game keeps running behind it.</summary>
-    void GoTo(int page)
+    void GoTo(int page) => GoTo(page, null, 0);
+    /// <param name="page">Null for the page that is open.</param>
+    /// <param name="more">Opens something on top of that page.</param>
+    /// <param name="game">The window of a game, to which the user returns from what was opened.</param>
+    void GoTo(int? page, Action<ScreenHost>? more, nint game)
     {
         if (!_state.S.Settings.SetupDone) return;
-        if (_state.Mode == OperatingMode.Desktop) { _then = page; _state.Send(new SwitchModeRequest(OperatingMode.Gaming)); return; }
-        if (_host.Top is StoreScreen open) { open.Finish(); return; }
+        if (_state.Mode == OperatingMode.Desktop) { _then = () => GoTo(page, more, 0); _state.Send(new SwitchModeRequest(OperatingMode.Gaming)); return; }
+        _return = 0;
+        if (_host.Top is StoreScreen open)
+        {
+            // That page closes first, which can take a moment.
+            void Later() { if (_host.Top == open) return; _host.Changed -= Later; Dispatcher.UIThread.Post(() => GoTo(page, more, game)); }
+            _host.Changed += Later; open.Finish(); return;
+        }
         while (_host.Depth > 1) _host.Pop();
-        _frame.Show(page);
+        if (page is { } p) _frame.Show(p);
         BringForward();
+        if (more is null) return;
+        more(_host);
+        if (_host.Depth > 1) _return = game;
     }
-    int? _then;
+    Action? _then;
+    nint _return;
+    /// <summary>Whoever looked something up during a game is back in the game afterwards.</summary>
+    void ReturnToGame()
+    {
+        if (_return == 0 || _host.Top is not Frame) return;
+        var game = _return; _return = 0;
+        if (_state.S.Windows.GameIn(game) is not null) _state.S.Windows.Activate(game);
+    }
 
     async void Capture()
     {
@@ -342,6 +364,7 @@ public sealed class Frame : Screen
     CancellationTokenSource? _noticeTimer;
     int _index;
     public int Page => _index;
+    public void Search() => _library.Search();
 
     public Frame(LauncherState state, int page)
     {

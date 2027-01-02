@@ -12,7 +12,7 @@ public class InputTests
     void Up(string b) => _r.Release(b, _t);
     void Wait(int ms) { for (var i = 0; i < ms; i += 16) { _t += TimeSpan.FromMilliseconds(16); _r.Tick(_t); } }
 
-    [Fact] public void The_right_button_opens_the_main_menu_and_the_left_one_the_quick_menu() { Down("pad:quick"); Wait(100); Up("pad:quick"); Down("pad:legion"); Up("pad:legion"); Down("pad:guide"); Down("pad:a"); Up("pad:a"); Up("pad:guide"); Assert.Equal([SystemAction.MainMenu, SystemAction.QuickMenu, SystemAction.QuickMenu], _seen); }
+    [Fact] public void The_left_button_opens_the_main_menu_and_the_right_one_the_quick_menu() { Down("pad:quick"); Wait(100); Up("pad:quick"); Down("pad:legion"); Up("pad:legion"); Down("pad:guide"); Down("pad:a"); Up("pad:a"); Up("pad:guide"); Assert.Equal([SystemAction.QuickMenu, SystemAction.MainMenu, SystemAction.QuickMenu], _seen); }
     [Fact] public void A_button_can_stand_for_a_key_for_as_long_as_it_is_held()
     {
         var keys = new List<(string, bool)>(); _r.KeyMoved += (k, d) => keys.Add((k, d));
@@ -32,18 +32,20 @@ public class InputTests
     {
         using var d = new TempDir(); var file = d.File("b.json"); d.Write("b.json", """{ "Bindings": [ { "Action": "QuickMenu", "Buttons": ["pad:guide"], "Press": "Tap" }, { "Action": "Home", "Buttons": ["pad:y1"], "Press": "Tap" }, { "Action": "QuickMenu", "Buttons": ["key:77"], "Press": "Tap" } ], "HoldMilliseconds": 700 }""");
         var set = BindingSet.Load(file); string Of(string b) => string.Join(",", set.Bindings.Where(x => x.Buttons is [var o] && o == b).Select(x => x.Action));
-        Assert.Equal(("MainMenu", "Home", "QuickMenu", "MainMenu,ToggleMode", "PressKey"), (Of("pad:guide"), Of("pad:y1"), Of("key:77"), Of("pad:quick"), Of("pad:y2")));
+        Assert.Equal(("MainMenu", "Home", "QuickMenu", "MainMenu,ToggleMode", "QuickMenu", "PressKey"), (Of("pad:guide"), Of("pad:y1"), Of("key:77"), Of("pad:legion"), Of("pad:quick"), Of("pad:y2")));
         set.Bindings.RemoveAll(b => b.Buttons is ["pad:quick"]); Nightglass.Core.Infrastructure.JsonStore.Save(file, set); Assert.DoesNotContain(BindingSet.Load(file).Bindings, b => b.Buttons is ["pad:quick"]);
     }
-    [Fact] public void Menu_buttons_change_sides_in_a_set_from_0_8_6()
+    [Fact] public void Menu_buttons_change_sides_in_sets_from_0_8_6_and_0_8_7()
     {
         var old = new BindingSet([new(SystemAction.MainMenu, ["pad:guide"]), new(SystemAction.QuickMenu, ["pad:quick"]), new(SystemAction.ToggleMode, ["pad:guide"], PressKind.Hold), new(SystemAction.PowerMenu, ["pad:guide", "pad:start"])], Version: 2);
         string Of(BindingSet s, params string[] b) => string.Join(",", s.Bindings.Where(x => x.Buttons.SequenceEqual(b)).Select(x => $"{x.Action} {x.Press}"));
-        var set = old.Renewed(); Assert.Equal(("MainMenu Tap,ToggleMode Hold", "QuickMenu Tap", "PowerMenu Tap", "MainMenu Tap,ToggleMode Hold"), (Of(set, "pad:quick"), Of(set, "pad:legion"), Of(set, "pad:legion", "pad:start"), Of(set, "pad:guide")));
+        var set = old.Renewed(); Assert.Equal(("QuickMenu Tap", "MainMenu Tap,ToggleMode Hold", "PowerMenu Tap", "MainMenu Tap,ToggleMode Hold"), (Of(set, "pad:quick"), Of(set, "pad:legion"), Of(set, "pad:legion", "pad:start"), Of(set, "pad:guide")));
         Assert.Same(set, set.Renewed());
         var own = new BindingSet([new(SystemAction.Home, ["pad:guide"]), new(SystemAction.Screenshot, ["pad:quick"])], Version: 2).Renewed(); Assert.Equal(("Screenshot Tap", "Home Tap"), (Of(own, "pad:quick"), Of(own, "pad:legion")));
+        var last = new BindingSet([new(SystemAction.MainMenu, ["pad:quick"]), new(SystemAction.QuickMenu, ["pad:legion"]), new(SystemAction.ToggleMode, ["pad:quick"], PressKind.Hold)], Version: 3).Renewed(); Assert.Equal(("QuickMenu Tap", "MainMenu Tap,ToggleMode Hold"), (Of(last, "pad:quick"), Of(last, "pad:legion")));
+        var chosen = new BindingSet([new(SystemAction.Home, ["pad:quick"]), new(SystemAction.QuickMenu, ["pad:legion"])], Version: 3).Renewed(); Assert.Equal(("Home Tap", "QuickMenu Tap"), (Of(chosen, "pad:quick"), Of(chosen, "pad:legion")));
     }
-    [Fact] public void View_and_menu_belong_to_games_where_the_device_has_menu_buttons() { _r.OwnButtons = true; Down("pad:back"); Down("pad:start"); Wait(3000); Up("pad:back"); Up("pad:start"); Assert.Empty(_seen); Down("pad:legion"); Up("pad:legion"); Assert.Equal([SystemAction.QuickMenu], _seen); }
+    [Fact] public void View_and_menu_belong_to_games_where_the_device_has_menu_buttons() { _r.OwnButtons = true; Down("pad:back"); Down("pad:start"); Wait(3000); Up("pad:back"); Up("pad:start"); Assert.Empty(_seen); Down("pad:legion"); Up("pad:legion"); Assert.Equal([SystemAction.MainMenu], _seen); }
     [Fact] public void A_sign_button_that_windows_reports_twice_counts_once()
     {
         var seen = new List<string>(); var f = new GuideFilter(b => seen.Add("+" + b), b => seen.Add("-" + b)) { Active = true };

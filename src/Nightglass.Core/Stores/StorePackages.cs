@@ -17,6 +17,7 @@ public static class StorePackages
     /// installed when the user asks for it. Setup knows it by this name.
     /// </summary>
     public const string SensorDriver = "sensor-driver", SensorDriverPackage = "namazso.PawnIO";
+    public const string Discord = "Discord.Discord";
     public static string RemoveArguments(string package) => $"uninstall --id {package} --exact --silent --disable-interactivity --accept-source-agreements";
 
     public static string Arguments(string package) =>

@@ -70,18 +70,18 @@ public static class ControlRows
         try { ok = await Task.Run(() => p is { } wanted ? st.S.System.ApplyProfile(wanted) : st.S.System.RestoreOriginalPower()); }
         catch (Exception e) { st.S.Log("Power profile: " + e); ok = false; }
         if (!ok) st.Tell(st.S.System.HasDeviceModes ? T("The device did not accept this power profile.") : T("Windows did not accept every setting in this profile."));
-        st.S.Settings.Profile = p; st.S.SaveSettings();
+        if (!st.KeepForGame(p)) { st.S.Settings.Profile = p; st.S.SaveSettings(); }
         show();
     }
 
     /// <summary>The profiles side by side, one press each.</summary>
-    public static Control PowerModes(LauncherState st, ScreenHost host)
+    public static Control PowerModes(LauncherState st, ScreenHost host, bool flat = false)
     {
         var sys = st.S.System;
         var place = new ContentControl { HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
         void Build()
         {
-            if (!sys.HasDeviceModes) { place.Content = Ui.Glass(Profile(st, host), 6); return; }
+            if (!sys.HasDeviceModes) { var row = Profile(st, host); if (flat) { row.Padding = new(22, 12); row.CornerRadius = default; } place.Content = flat ? row : Ui.Glass(row, 6); return; }
             var all = DevicePower.Profiles;
             var g = new Grid { ColumnDefinitions = new(string.Join(',', all.Select(_ => "*"))), ColumnSpacing = 4 };
             var marks = new List<Action>();
@@ -98,8 +98,8 @@ public static class ControlRows
                 marks.Add(Mark); Mark();
                 Grid.SetColumn(b, i); g.Children.Add(b);
             }
-            var title = Ui.IconText("gauge", T("Power profile")); title.Margin = new(20, 8, 20, 4);
-            place.Content = Ui.Glass(Ui.Stack(2, title, g), 6);
+            var title = Ui.IconText("gauge", T("Power profile")); title.Margin = new(flat ? 22 : 20, 8, 20, 4); if (flat) g.Margin = new(16, 0);
+            var both = Ui.Stack(2, title, g); place.Content = flat ? both : Ui.Glass(both, 6);
         }
         Build();
         async void Look()

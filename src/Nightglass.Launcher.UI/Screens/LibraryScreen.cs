@@ -115,7 +115,7 @@ public sealed class LibraryScreen : Screen
         Host.Push(new GameScreen(_state, from[Random.Shared.Next(from.Count)]));
     }
 
-    void Search() => Host.Push(new TextDialog(T("Search your library"), _search, t => { _search = t.Trim(); Rebuild(); }, doneLabel: T("Search")));
+    public void Search() => Host.Push(new TextDialog(T("Search your library"), _search, t => { _search = t.Trim(); Rebuild(); }, doneLabel: T("Search")));
 
     public override bool OnNav(Nav nav)
     {

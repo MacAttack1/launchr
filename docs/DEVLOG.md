@@ -1,5 +1,13 @@
 # Development log
 
+## 0.8.8: menus like a handheld console's, pictures and files
+- The main menu is a full-size window, the quick menu a panel of 500. Both are drawn here, with LAUNCHR's own name, signs and font.
+- Frame limit, VRR and tearing go through AMD's ADLX (amdadlx64.dll, part of the driver), HDR through Windows' DisplayConfig. A separate short run of
+  LAUNCHR's own program ("--graphics") asks them, so that a driver that hangs or crashes cannot take the launcher with it. Not tried on a real AMD device yet.
+- Steam's achievements are read from userdata/<id>/config/librarycache. Other stores, and games without that file, get the web page.
+- All windows of the launcher share one keyboard focus. The Home page is drawn anew when a setting changes and took the focus from the open quick menu.
+- Left out on purpose: half rate shading and a fixed GPU clock. Windows has no supported way to set them for every game.
+
 ## 0.8.6: games keep the screen
 - Reported on a Legion Go S: the start animation plays during a game, the game crashes, animations are choppy. Found by reading the code:
   the session restarts a crashed launcher, and the new one greeted, took the foreground and judged the screen. A game that was loading (black)

@@ -255,6 +255,14 @@ public sealed class SystemControls : ISystemControls
 
     // ---- Capture and information ----
     public Task<string> SaveReportAsync(string folder) => Task.Run(() => Report.Save(folder, _paths, Describe()));
+    public Task<GraphicsState?> GraphicsAsync(GraphicsSetting? change = null, int value = 0) => Task.Run(async () =>
+    {
+        try { return await GraphicsQuestion.AskAsync(change, value, _log); } catch (Exception e) { _log($"Graphics settings: {e.Message}"); return null; }
+    });
+    public async Task<MediaNow?> PlayingAsync() { try { return await OtherMedia.NowAsync(); } catch (Exception e) { _log($"Media: {e.Message}"); return null; } }
+    public async Task MediaAsync(MediaStep step) { try { await OtherMedia.DoAsync(step); } catch (Exception e) { _log($"Media: {e.Message}"); } }
+    public bool Recycle(string path) => Try("Recycle Bin", () => RecycleBin.Put(path));
+
     public Task<string> CaptureScreenAsync() => Task.Run(() =>
     {
         Directory.CreateDirectory(_paths.Captures);

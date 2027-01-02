@@ -44,6 +44,8 @@ public sealed class StoreTests : IDisposable
         _d.Write("steam/userdata/1/config/librarycache/achievement_progress.json", """{"nVersion":2,"mapCache":[[620,{"appid":620,"unlocked":12,"total":51,"percentage":23.5}],[1,{"unlocked":0,"total":0}]]}""");
         var games = Find(new SteamStore());
         Assert.Equal(new AchievementCount(12, 51), games.Single(g => g.GameId == "620").Achievements);
+        _d.Write("steam/userdata/1/config/librarycache/620.json", """[["descriptions",{"version":1,"data":"x"}],["achievements",{"version":2,"data":{"nTotal":4,"nAchieved":1,"vecHighlight":[{"strID":"A","strName":"Wake Up Call","strDescription":"Survive","bAchieved":true,"rtUnlocked":1700000000,"strImage":"https://a.example/1.jpg"}],"vecUnachieved":[{"strID":"B","strName":"Later","strDescription":"","bAchieved":false,"rtUnlocked":0,"bHidden":false},{"strID":"C","strName":"Secret","bHidden":true}]}}]]""");
+        Assert.Equal([("Wake Up Call", true), ("Later", false)], SteamAchievements.Read(_h, "620").Select(a => (a.Name, a.Reached))); Assert.Empty(SteamAchievements.Read(_h, "621")); Assert.Empty(SteamAchievements.Read(_h, "../620"));
         Assert.Equal(["Half \"Quoted\" Game", "Portal 2"], games.Select(g => g.Title).Order());
         var portal = games.Single(g => g.GameId == "620");
         Assert.Equal((InstallState.Downloading, 0.25), (portal.State, portal.DownloadProgress));

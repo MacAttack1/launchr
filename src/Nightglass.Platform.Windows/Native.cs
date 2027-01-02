@@ -102,6 +102,7 @@ static class Native
         const ushort unassigned = 0xE8;
         INPUT[] keys = [new() { type = 1, ki = new() { vk = unassigned } }, new() { type = 1, ki = new() { vk = unassigned, flags = 2 } }];
         SendInput(2, keys, Marshal.SizeOf<INPUT>());
+        if (IsIconic(window)) ShowWindow(window, 9); // a game that minimised itself when a menu opened
         SetForegroundWindow(window);
     }
 }
