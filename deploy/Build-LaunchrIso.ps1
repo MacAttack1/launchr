@@ -9,6 +9,10 @@
   .\Build-LaunchrIso.ps1 -WindowsIso D:\Win11.iso -OutputIso D:\LAUNCHR.iso
 .EXAMPLE
   .\Build-LaunchrIso.ps1 -WindowsIso D:\Win11.iso -OutputIso D:\LAUNCHR.iso -DriverFolder D:\Drivers
+  .\Build-LaunchrIso.ps1 -WindowsIso D:\Win11.iso -OutputIso D:\LAUNCHR.iso -RemoveBloatware
+  Devices installed from this ISO also lose the apps that Windows brings along and a gaming device does not need, such as
+  Copilot, Teams, News and Widgets. "Nightglass.Setup.exe bloatware list" shows all of them.
+.EXAMPLE
   .\Build-LaunchrIso.ps1 -CheckIso D:\LAUNCHR.iso
   Checks that an ISO has a working UEFI boot entry. Changes nothing and needs no administrator rights.
 .NOTES
@@ -24,6 +28,7 @@ param(
     [string]$DriverFolder,
     [string]$PackFolder,
     [string]$CheckIso,
+    [switch]$RemoveBloatware,
     [string]$UserName = 'Player',
     [string]$Region,
     [string]$Keyboard,
@@ -51,11 +56,13 @@ function New-LaunchrUnattend {
 }
 
 function Add-LaunchrToMedia {
-    param([string]$Media, [string]$AppFolder, [string]$Unattend, [string]$DriverFolder, [string]$PackFolder)
+    param([string]$Media, [string]$AppFolder, [string]$Unattend, [string]$DriverFolder, [string]$PackFolder, [bool]$RemoveBloatware)
     $payload = [IO.Path]::Combine($Media, 'sources', '$OEM$', '$1', 'LaunchrSetup')
     New-Item -ItemType Directory -Force -Path $payload | Out-Null
     Copy-Item -Path (Join-Path $AppFolder '*') -Destination $payload -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.cmd') -Destination $payload
+    # install.cmd looks for this file. The apps are removed from the installed Windows, never from the Windows files on the disc.
+    if ($RemoveBloatware) { Set-Content -LiteralPath (Join-Path $payload 'remove-bloatware.txt') -Value 'The first start removes the extra apps of Windows.' -Encoding Ascii }
     if ($PackFolder) {
         $packs = @(Get-ChildItem -LiteralPath $PackFolder -File | Where-Object { $_.Extension -in '.launchrsounds', '.ngsounds' })
         if (-not $packs) { throw "No sound packs in $PackFolder." }
@@ -252,7 +259,7 @@ function Invoke-LaunchrIsoBuild {
         Write-Host 'Adding LAUNCHR'
         $unattend = New-LaunchrUnattend -Template (Join-Path $PSScriptRoot 'autounattend.template.xml') -UserName $UserName -Language $language `
             -Region $(if ($Region) { $Region } else { $language }) -Keyboard $(if ($Keyboard) { $Keyboard } else { $language }) -TimeZone $(if ($TimeZone) { $TimeZone } else { (Get-TimeZone).Id })
-        Add-LaunchrToMedia -Media $media -AppFolder $AppFolder -Unattend $unattend -DriverFolder $DriverFolder -PackFolder $PackFolder
+        Add-LaunchrToMedia -Media $media -AppFolder $AppFolder -Unattend $unattend -DriverFolder $DriverFolder -PackFolder $PackFolder -RemoveBloatware ([bool]$RemoveBloatware)
 
         Write-Host 'Writing the new ISO. This takes a few minutes'
         try {

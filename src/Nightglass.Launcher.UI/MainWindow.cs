@@ -26,7 +26,8 @@ public sealed class MainWindow : Window
 
     /// <param name="thrifty">True when drawing has no GPU.</param>
     /// <param name="greet">False to begin without the logo.</param>
-    public MainWindow(LauncherServices services, bool thrifty = false, bool greet = true)
+    /// <param name="behind">LAUNCHR starts again while a game runs. It is not shown, and it makes no sound, until the game has ended.</param>
+    public MainWindow(LauncherServices services, bool thrifty = false, bool greet = true, bool behind = false)
     {
         Motion.Thrifty = thrifty;
         _state = new(services);
@@ -46,7 +47,6 @@ public sealed class MainWindow : Window
         // Pages opened from Home, such as Wi-Fi, need a calm background.
         _host.Changed += () => { if (_host.Top is not StoreScreen && _keys is { IsVisible: true }) _keys.Shut(); };
         _host.Changed += () => { if (_host.Top is { IsDialog: false } and not (Frame or SetupScreen or GameScreen or LaunchScreen or ArticleScreen or StoreScreen)) _state.ShowBehind(null, View.Calm); };
-        Opened += (_, _) => SayUpdated();
         _keys = new(_state); _ring = new(_state);
         _state.StoreWanted += OpenStore;
         StoreKeyboard.StayInactive(this, () => _host.Top is StoreScreen { Ending: false });
@@ -55,23 +55,30 @@ public sealed class MainWindow : Window
         _quick.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) _state.MayRaise = !_quick.IsVisible; };
         _watch.Tick += (_, _) => Watch();
         _look.Tick += (_, _) => { if (IsActive && _state.Mode == OperatingMode.Gaming && _state.Running is null && _host.Top is Frame or GameScreen) _ = _state.RefreshQuietlyAsync(); };
-        Opened += (_, _) => _look.Start();
         Sounds.On = services.Settings.Sounds;
         _state.TakePacks();
         Sounds.Use(_state.Packs.FolderOf(Sky.Current.Theme)); Sky.Changed += () => Sounds.Use(_state.Packs.FolderOf(Sky.Current.Theme));
-        Opened += (_, _) => Sounds.Play(Core.Music.Cue.Start);
         // Music follows what is in front. A short wait, because one window goes before the next one comes.
         _hear.Tick += (_, _) => { _hear.Stop(); Hear(); };
         void Listen() { _hear.Stop(); _hear.Start(); }
-        Activated += (_, _) => { Listen(); _backdrop.Wake(); }; Deactivated += (_, _) => Listen(); Opened += (_, _) => Listen();
+        Activated += (_, _) => { Listen(); _backdrop.Wake(); }; Deactivated += (_, _) => Listen();
         PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) Listen(); };
         _quick.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty || e.Property == IsActiveProperty) Listen(); };
         _state.Changed += () => Dispatcher.UIThread.Post(Listen); _host.Changed += Listen; Sky.Changed += Listen;
         _state.Launching += g => { Sounds.Play(Cue.Open); _host.Push(new LaunchScreen(_state, g)); StartWatch(g); };
         _state.Relabelled += () => { var page = _frame.Page; _frame = NewFrame(page); _host.ReplaceBottom(_frame); };
-        _greets = _doorWaits = greet;
+        greet &= !behind; _greets = _doorWaits = greet;
         Content = new Panel { Children = { _backdrop, _host, new Television() } };
-        if (greet) Opened += (_, _) => Greet();
+        // Avalonia says "opened" every time a hidden window is shown again, such as after Desktop Mode. The start happens once.
+        void First(object? sender, EventArgs e)
+        {
+            Opened -= First;
+            SayUpdated(); _look.Start(); Listen();
+            if (!behind) Sounds.Play(Cue.Start);
+            if (greet) Greet();
+        }
+        Opened += First;
+        _rest.Tick += (_, _) => StepBack(); _rest.Start();
         var shop = Shop.Here;
         Sky.Changed += () => { if (Shop.Here && !shop) _doorWaits = _greets; shop = Shop.Here; };
         _host.Changed += () => Dispatcher.UIThread.Post(() => { if (_curtain is null) Door(); });
@@ -114,17 +121,44 @@ public sealed class MainWindow : Window
         else _host.Navigate(nav);
     }
 
+    readonly DispatcherTimer _rest = new() { Interval = TimeSpan.FromSeconds(2) };
+    int _taken, _empty;
+    /// <summary>
+    /// While a game is in front, the launcher behind it draws nothing and holds no memory of the graphics card. It comes back as
+    /// soon as nobody is in front, so that the screen is never left empty.
+    /// </summary>
+    public void StepBack()
+    {
+        if (_state.Mode != OperatingMode.Gaming) { _taken = _empty = 0; return; }
+        var other = _state.S.StoreWindows.OtherInFront(null);
+        if (IsVisible)
+        {
+            _empty = 0;
+            var game = _state.Running is not null && other && !_watch.IsEnabled && !_quick.IsVisible && _host.Top is not StoreScreen;
+            _taken = game ? _taken + 1 : 0;
+            if (_taken < 2) return;
+            _taken = 0;
+            Hide();
+            _state.S.Windows.Rest(true);
+            return;
+        }
+        _taken = 0;
+        _empty = other || _quick.IsVisible ? 0 : _empty + 1;
+        if (_empty >= 3) { _empty = 0; BringForward(); }
+    }
+
     void OnMessage(SessionMessage message)
     {
+        var before = _state.Mode;
         _state.OnMessage(message);
         switch (message)
         {
             case ModeChanged m:
-                if (m.Mode == OperatingMode.Desktop) { StopWatch(); (_host.Top as StoreScreen)?.Finish(); Hide(); } else { BringForward(); if (_then is { } page) { _then = null; GoTo(page); } }
+                if (m.Mode == OperatingMode.Desktop) { StopWatch(); (_host.Top as StoreScreen)?.Finish(); Hide(); } else { if (before == OperatingMode.Desktop || IsVisible && _state.Running is null) BringForward(); if (_then is { } page) { _then = null; GoTo(page); } }
                 break;
             case RequestFailed: StopWatch(); (_host.Top as StoreScreen)?.Fail(); break;
             case GameEnded when _host.Top is StoreScreen: StopWatch(); break; // the store stays in front
-            case GameEnded when _state.Mode == OperatingMode.Gaming: StopWatch(); BringForward(); break;
+            case GameEnded when _state.Mode == OperatingMode.Gaming: StopWatch(); if (!_state.S.Windows.ScreenTaken) BringForward(); break; // a game whose first program only starts the second one is still there
             case ActionTriggered a: OnAction(a.Action); break;
         }
     }
@@ -227,7 +261,7 @@ public sealed class MainWindow : Window
         if (x != 0 || y != 0 || _ring.IsVisible) _ring.Follow(_state.S.StoreWindows.Pointer);
     }
 
-    void BringForward() { Show(); WindowState = WindowState.FullScreen; if (TryGetPlatformHandle()?.Handle is { } h) _state.S.Windows.Activate(h); }
+    void BringForward() { _state.S.Windows.Rest(false); Show(); WindowState = WindowState.FullScreen; if (TryGetPlatformHandle()?.Handle is { } h) _state.S.Windows.Activate(h); }
 
     void UpdateOverlay()
     {
@@ -255,8 +289,10 @@ public sealed class MainWindow : Window
     {
         Door(); // already behind the logo, so that Home is not seen in between
         var curtain = _curtain = Curtain.For(Sky.Current.Theme);
+        var calm = new TaskCompletionSource(); _state.Calm = calm.Task; // drawing the pages again would hold up the picture
         ((Panel)Content!).Children.Add(curtain);
         await curtain.PlayAsync();
+        calm.SetResult();
         if (curtain.Skipped) { Sounds.Hush?.Invoke(); MenuMusic.Wait(TimeSpan.Zero); Hear(); } // whoever goes on at once has no use for the rest of the start sound
         ((Panel)Content!).Children.Remove(curtain);
         _curtain = null;
@@ -455,7 +491,7 @@ public sealed class Frame : Screen
     }
     void Behind() { if (_index == Home) _home.ShowBehind(); else _state.ShowBehind(null, _index == Settings && _layout == Core.Themes.Arrangement.Blocks ? View.Sky : View.Calm); }
 
-    DispatcherTimer? _coming;
+    Ticker? _coming;
     /// <summary>How a page comes in: each arrangement in its own way.</summary>
     void Come(int from)
     {

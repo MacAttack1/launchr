@@ -30,7 +30,7 @@ static class Program
             var adapters = Screen.Adapters();
             var software = args.Contains("--software") || BlankScreen.NeedsBasicDrawing(adapters);
             log.Info($"Display adapters: {string.Join(", ", adapters)}. Drawing {(software ? "without" : "with")} the GPU");
-            return AppBuilder.Configure(() => new LauncherApp(paths, log, software)).UseWin32().UseSkia()
+            return AppBuilder.Configure(() => new LauncherApp(paths, log, software, args.Contains("--behind"))).UseWin32().UseSkia()
                 .With(new Win32PlatformOptions { RenderingMode = software ? [Win32RenderingMode.Software] : [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software] })
                 .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
         }
@@ -38,7 +38,8 @@ static class Program
     }
 }
 
-sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
+/// <param name="behind">A game is running, so nothing is shown and the screen is not judged.</param>
+sealed class LauncherApp(AppPaths paths, Log log, bool software, bool behind) : NightglassApp
 {
     public override void OnFrameworkInitializationCompleted()
     {
@@ -59,11 +60,12 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         var services = new LauncherServices(new GameLibrary(paths.Library), stores, host, controls, link, new WindowPlatform(), new StoreWindowPlatform(windows), paths, settings, UpdateFiles.ForThisDevice(), new StoreInstaller(log), new GameInfoLoader(Path.Combine(paths.ArtCache, "info"), () => settings.DownloadArtwork, null, log.Info), new DownloadQueue(paths.Downloads, downloaders, log.Info) { Online = () => controls.Online }, [epic, gog], new Nightglass.Core.Themes.ThemeStore(paths.Themes, log.Info), log.Info) { Frames = new FrameFeed(log.Info) };
         Speaker.Connect(log);
         MenuMusic.Output = new MusicPlayer(log.Info).Play;
-        window = new MainWindow(services, thrifty: software);
-        window.Opened += async (_, _) =>
+        window = new MainWindow(services, thrifty: software, behind: behind);
+        Ticker.Stage = window;
+        async Task BeginAsync()
         {
             // The session host waits for this. Report ready only once something is really on the screen.
-            if (await StaysBlankAsync())
+            if (!behind && await StaysBlankAsync())
             {
                 log.Error("The screen is black although the launcher is running");
                 if (!software) { Environment.Exit(BlankScreen.ExitCode); return; }
@@ -73,8 +75,15 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
             await Task.Run(() => { if (settings.Profile is { } profile) controls.ApplyProfile(profile); else controls.LookAtPower(); });
             window.State.Raise();
             await begun;
-        };
-        ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).MainWindow = window;
+        }
+        if (behind) { log.Info("Started out of sight"); Dispatcher.UIThread.Post(() => _ = BeginAsync()); }
+        else
+        {
+            // Once: a window that is hidden and shown again "opens" again.
+            void First(object? sender, EventArgs e) { window.Opened -= First; _ = BeginAsync(); }
+            window.Opened += First;
+            ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).MainWindow = window;
+        }
         StartController(window);
         // One failing control must not take the whole shell down. Crash recovery is for what this cannot catch.
         Dispatcher.UIThread.UnhandledException += (_, e) => { log.Error("Interface error", e.Exception); e.Handled = true; window.State.Tell(L.T("Something went wrong. The details are in the log.")); };
@@ -139,6 +148,15 @@ sealed class StoreInstaller(Log log) : IStoreInstaller
 {
     public Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> storeIds) => RunAsync(["install-stores", .. storeIds]);
     public Task<StoreInstallResult> SensorDriverAsync(bool remove) => RunAsync(remove ? [Nightglass.Core.Stores.StorePackages.SensorDriver, "remove"] : [Nightglass.Core.Stores.StorePackages.SensorDriver]);
+    public Task<StoreInstallResult> ChangeExtrasAsync(bool restore) => RunAsync(["bloatware", restore ? "restore" : "remove", "--quiet"]);
+    public Task<Nightglass.Core.Setup.ExtrasFound> ExtrasAsync() => Task.Run(() =>
+    {
+        var removed = Nightglass.Core.Infrastructure.JsonStore.Load(Nightglass.Core.Setup.Bloatware.ListFile, () => new List<Nightglass.Core.Setup.WindowsExtra>());
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try { foreach (var p in new Windows.Management.Deployment.PackageManager().FindPackagesForUser("")) names.Add(p.Id.Name); } catch (Exception e) { log.Error("Apps of Windows", e); }
+        var tuned = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\CloudContent", "DisableWindowsConsumerFeatures", 0) is 1;
+        return new Nightglass.Core.Setup.ExtrasFound([.. Nightglass.Core.Setup.Bloatware.Apps.Where(a => names.Contains(a.Name))], [.. removed.Where(a => !names.Contains(a.Name))], tuned);
+    });
     async Task<StoreInstallResult> RunAsync(IReadOnlyList<string> arguments)
     {
         try
@@ -251,6 +269,16 @@ sealed class WindowPlatform : IWindowPlatform
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern nint FindWindowEx(nint parent, nint after, string cls, string? title);
     /// <summary>Windows frames a Store app with a window of its own. The app is the program inside.</summary>
     static int Inner(nint window, int pid) => FindWindowEx(window, 0, "Windows.UI.Core.CoreWindow", null) is var inside and not 0 && GetWindowThreadProcessId(inside, out var app) != 0 ? app : pid;
+    public bool ScreenTaken => Nightglass.Platform.Windows.StoreWindows.ScreenTaken();
+    [DllImport("kernel32")] static extern bool SetProcessWorkingSetSize(nint process, nint least, nint most);
+    public void Rest(bool rest)
+    {
+        using var me = System.Diagnostics.Process.GetCurrentProcess();
+        try { me.PriorityClass = rest ? System.Diagnostics.ProcessPriorityClass.BelowNormal : System.Diagnostics.ProcessPriorityClass.Normal; } catch (System.ComponentModel.Win32Exception) { }
+        if (!rest) return;
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+        SetProcessWorkingSetSize(me.Handle, -1, -1);
+    }
     public void Raise(nint window) => SetWindowPos(window, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10); // same size, same place, not activated
     // Transparent to the mouse, never activated, and absent from Alt+Tab.
     public void MakeClickThrough(nint window) => SetWindowLong(window, -20, GetWindowLong(window, -20) | 0x20 | 0x80000 | 0x08000000 | 0x80);

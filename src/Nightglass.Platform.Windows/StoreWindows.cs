@@ -92,6 +92,16 @@ public sealed class StoreWindows(Action<string> log)
         return h != 0 && !Desktop.Contains(Class(h)) && PathOf(h) is { } path && !Own(path) && !(except is not null && Under(path, Prefix(except)));
     }
 
+    static readonly HashSet<string> Clients = new(StringComparer.OrdinalIgnoreCase) { "steam", "steamwebhelper", "EpicGamesLauncher", "GalaxyClient", "upc", "UbisoftConnect", "EADesktop", "Battle.net", "XboxPcApp", "explorer", "ApplicationFrameHost" };
+    /// <summary>A program that is neither ours nor a store covers the whole screen, as a game does.</summary>
+    public static bool ScreenTaken()
+    {
+        var h = Native.GetForegroundWindow();
+        if (h == 0 || Desktop.Contains(Class(h)) || !Native.GetWindowRect(h, out var r)) return false;
+        if (r.left > 0 || r.top > 0 || r.right < Native.GetSystemMetrics(0) || r.bottom < Native.GetSystemMetrics(1)) return false;
+        return PathOf(h) is { } path && !Own(path) && !Clients.Contains(Path.GetFileNameWithoutExtension(path));
+    }
+
     public bool AnyRunning(string folder)
     {
         var prefix = Prefix(folder);

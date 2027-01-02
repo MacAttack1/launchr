@@ -12,7 +12,7 @@ namespace Nightglass.Launcher.UI.Controls;
 public sealed class LoadingBar : Border
 {
     readonly Border _fill;
-    readonly DispatcherTimer _run = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly Ticker _run = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
     double? _share = 0;
     double _shown, _at;
 

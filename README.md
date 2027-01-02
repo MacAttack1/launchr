@@ -39,6 +39,17 @@ Setup still asks for the edition and the disk. **Installing Windows on a disk er
 In an administrator terminal: `app\Nightglass.Setup.exe plan` lists every change, `install` makes them after you confirm,
 and `uninstall` puts the old values back.
 
+## Remove Windows' extra apps
+
+Windows 11 brings apps that a gaming device does not need, such as Copilot, Teams, News and Widgets. Three ways to remove them:
+
+- In LAUNCHR: Settings, System, Windows' extra apps.
+- On an installed Windows, in a terminal as administrator: `"C:\Program Files\Nightglass\Nightglass.Setup.exe" bloatware remove`.
+  `bloatware list` shows what goes, and `bloatware restore` puts the settings back and opens each app's page in the Microsoft Store.
+- For new installations: add `-RemoveBloatware` to the command that makes the ISO.
+
+The Microsoft Store, Xbox, Edge, OneDrive, Photos, security, drivers and the maker's programs always stay.
+
 ## Updates
 
 The background service looks for a new release every 12 hours, checks the download against its published checksum and
@@ -60,6 +71,7 @@ or make a release with that tag on GitHub's website. GitHub then tests, builds a
 | Launcher keeps failing | LAUNCHR opens the desktop by itself after repeated crashes or two failed starts |
 | Black screen | Wait 30 seconds for the recovery service. Or Ctrl+Alt+Del, Task Manager, Run new task, `explorer` |
 | Let Windows Update install BIOS updates | `"C:\Program Files\Nightglass\Nightglass.Setup.exe" firmware-updates allow` as administrator |
+| A game or LAUNCHR crashed | Settings, System, System information, Save a report. The file is in Downloads |
 | Remove LAUNCHR | `"C:\Program Files\Nightglass\Nightglass.Setup.exe" uninstall` as administrator |
 
 Logs: `%LOCALAPPDATA%\Nightglass\logs` and `C:\ProgramData\Nightglass\logs`.

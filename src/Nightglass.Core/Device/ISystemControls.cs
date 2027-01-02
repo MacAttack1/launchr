@@ -68,6 +68,8 @@ public interface ISystemControls
 
     /// <summary>Path of the saved image.</summary>
     Task<string> CaptureScreenAsync();
+    /// <summary>Writes the logs and what Windows noted about crashes into one file. Returns its path. Nothing is sent.</summary>
+    Task<string> SaveReportAsync(string folder) => throw new NotSupportedException();
     DeviceSummary Describe();
     IReadOnlyList<StartupApp> StartupApps { get; }
 }

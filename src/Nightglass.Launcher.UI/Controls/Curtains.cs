@@ -10,7 +10,7 @@ namespace Nightglass.Launcher.UI.Controls;
 /// <summary>What is seen while the launcher starts. It ends with the name of the product, or at the press of any button.</summary>
 public abstract class Curtain : Control
 {
-    readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Motion.Thrifty ? 40 : 15) };
+    readonly Ticker _timer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Motion.Thrifty ? 40 : 11) };
     readonly Stopwatch _clock = new();
     readonly TaskCompletionSource _done = new();
     RenderTargetBitmap? _small;

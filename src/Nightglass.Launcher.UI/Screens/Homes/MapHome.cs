@@ -23,7 +23,7 @@ public sealed class MapHome : HomePage
     readonly List<Button> _stops = [];
     double _at, _high = 420;
     int _index;
-    DispatcherTimer? _walk;
+    Ticker? _walk;
 
     public MapHome(LauncherState state, Action selected) : base(state, selected)
     {

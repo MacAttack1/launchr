@@ -1,5 +1,13 @@
 # Development log
 
+## 0.8.6: games keep the screen
+- Reported on a Legion Go S: the start animation plays during a game, the game crashes, animations are choppy. Found by reading the code:
+  the session restarts a crashed launcher, and the new one greeted, took the foreground and judged the screen. A game that was loading (black)
+  made it restart without the GPU, and that stuck. Also, Avalonia raises Opened at every Show after a Hide, so the whole start ran again then.
+  Why the launcher ended in the first place is not known yet. The session's log now has the code, the time and the free memory, and "Save a report"
+  collects it with Windows' own notes about crashed programs.
+- DispatcherTimer comes in steps of about 15 ms. Ticker uses RequestAnimationFrame of the main window and has a timer as a fallback.
+
 ## 0.8.5: buttons, menus, downloads that go on
 - Resume did nothing in Steam: with Steam open, LAUNCHR only watched the game's file and never told Steam anything. Steam keeps "Update Paused"
   (512 in StateFlags) in that file, also over a restart. Now the mark is lifted while Steam is closed.

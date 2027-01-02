@@ -20,9 +20,11 @@ public sealed class SteamStore : IStoreProvider
     internal const string NormalWindow = "-nobigpicture";
 
     public bool ListsOwnedGames => true;
+    /// <summary>Steam notes which game it runs, also one that was not started from LAUNCHR. Closing Steam would end that game.</summary>
+    internal static bool Playing(IStoreHost host) => host.RegistryValue(@"HKCU\Software\Valve\Steam", "RunningAppID") is { } id && id != "0";
     public (LaunchSpec Quit, LaunchSpec Restart)? WriteList(IStoreHost host)
     {
-        if (Root(host) is not { } root || !SignedIn(host, root) || Owned(host, root).Count > 0) return null;
+        if (Playing(host) || Root(host) is not { } root || !SignedIn(host, root) || Owned(host, root).Count > 0) return null;
         var exe = Path.Combine(root, "steam.exe");
         // Closing Steam would interrupt a download.
         if (FindInstalledGames(host).Any(g => g.State == InstallState.Downloading || g.DownloadProgress is not null)) return null;

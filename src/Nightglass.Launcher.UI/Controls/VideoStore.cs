@@ -176,7 +176,7 @@ public sealed class Television : Panel
     public static void Slip() => Slipped?.Invoke();
 
     readonly Bar _bar = new() { IsVisible = false };
-    DispatcherTimer? _run;
+    Ticker? _run;
     static readonly WriteableBitmap Lines = Make();
     static WriteableBitmap Make()
     {
@@ -221,7 +221,7 @@ public sealed class Storefront : Living
 {
     readonly TaskCompletionSource _in = new();
     readonly long _since = Environment.TickCount64;
-    DispatcherTimer? _leave;
+    Ticker? _leave;
     Bitmap? _first, _second; Size _made;
     /// <summary>For pictures of one moment.</summary>
     public double? At { get; init; }

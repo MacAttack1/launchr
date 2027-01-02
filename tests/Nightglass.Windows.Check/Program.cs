@@ -23,6 +23,13 @@ if (args is ["sounds"])
     player.Play(new(Nightglass.Core.Themes.Tune.Depths, null, .7)); Thread.Sleep(5000); player.Play(null); Thread.Sleep(1500);
     return bad == 0 ? 0 : 1;
 }
+if (args is ["report", var folder])
+{
+    var paths = new Nightglass.Core.Infrastructure.AppPaths(folder); var file = Report.Save(folder, paths, new SystemControls(paths, Console.WriteLine).Describe());
+    using var zip = System.IO.Compression.ZipFile.OpenRead(file); var all = new List<string>();
+    foreach (var e in zip.Entries) { using var s = new StreamReader(e.Open()); var text = s.ReadToEnd(); all.Add(text); Console.WriteLine($"== {e.FullName}, {text.Length}"); if (!e.FullName.Contains('/')) Console.WriteLine(text[..Math.Min(text.Length, 900)]); }
+    return zip.Entries.Count >= 3 && !all.Any(t => t.Contains(Environment.MachineName, StringComparison.OrdinalIgnoreCase)) ? 0 : 1;
+}
 if (args is ["buttons"])
 {
     // This machine has no power modes of Lenovo, so the service has to say exactly that, and to nothing else has it an answer.

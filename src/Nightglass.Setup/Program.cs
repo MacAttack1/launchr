@@ -26,6 +26,7 @@ try
         case "status": return Status();
         case "rollback": return Rollback();
         case "firmware-updates": return FirmwareUpdates(args.ElementAtOrDefault(1));
+        case "bloatware": return Extras(args.ElementAtOrDefault(1));
         case "install-stores": return InstallStores(args[1..]);
         case StorePackages.SensorDriver: return SensorDriver(args.Contains("remove"));
         default:
@@ -40,6 +41,10 @@ try
                   firmware-updates hold | allow
                               Whether Windows Update may install BIOS and firmware updates by itself.
                               A device installed from the LAUNCHR ISO starts with hold.
+                  bloatware list | remove | restore
+                              Remove apps that Windows 11 brings along and a gaming device does not need, such as
+                              Copilot, Teams, News and Widgets, and stop advertised apps from coming back.
+                              restore puts the settings back and opens the Store page of each removed app.
                   install-stores steam epic ...
                               Install game stores with Windows' package manager
 
@@ -49,6 +54,7 @@ try
                 Options for plan and install
                   --auto-sign-in   Start without the sign-in screen. Only for an account that has no password.
                   --hold-firmware  Keep Windows Update from installing BIOS and firmware updates by itself
+                  --remove-bloatware  Also remove the apps that "bloatware list" shows
                   --quiet          Do not ask for confirmation
 
                 To reach the desktop at any time, hold Shift while signing in or press Ctrl+Alt+Shift+D.
@@ -71,6 +77,7 @@ InstallOptions Options()
 void ShowPlan(InstallOptions o)
 {
     Console.WriteLine($"Files go to {target}\nA recovery service named {Service} is added\nA \"Gaming Mode\" shortcut is added to the desktop\n\nRegistry changes:");
+    if (args.Contains("--remove-bloatware")) foreach (var c in Bloatware.Settings(o.UserSid)) Console.WriteLine($"  {c.Reason}\n      {c.Key}\\{c.Name} = {c.Value?.Value}");
     foreach (var c in InstallPlan.Build(o)) Console.WriteLine($"  {c.Reason}\n      {c.Key}\\{c.Name} = {c.Value?.Value}");
     Console.WriteLine("\nThe old values are saved first, and uninstall puts them back.");
 }
@@ -105,6 +112,9 @@ int Install()
     if (options.AutoSignInUser is { } account)
         try { KeepBlankPassword(account); }
         catch (Exception e) { log.Error("Password expiry", e); Console.WriteLine($"Password expiry could not be turned off for {account}. Windows may ask for a new password in about 42 days."); }
+    if (args.Contains("--remove-bloatware"))
+        try { RemoveExtras(fresh: args.Contains("--hold-firmware")); }
+        catch (Exception e) { log.Error("Bloatware", e); Console.WriteLine("Windows' extra apps were not all removed. Settings, System can do it later."); }
     log.Info("Installed");
     Console.WriteLine("\nNightglass is installed. Restart to begin in Gaming Mode.");
     return 0;
@@ -118,6 +128,68 @@ int FirmwareUpdates(string? choice)
     log.Info($"Firmware updates: {choice}");
     Console.WriteLine(choice == "hold" ? "Windows Update no longer installs BIOS and firmware updates by itself. Get them from the maker's support page." : "Windows Update may install BIOS and firmware updates again.");
     return 0;
+}
+
+int Extras(string? choice)
+{
+    switch (choice)
+    {
+        case "list":
+            Console.WriteLine("These apps are removed when they are there:");
+            foreach (var a in Bloatware.Apps) Console.WriteLine($"  {a.Title}  ({a.Name})");
+            Console.WriteLine("\nThese settings are changed, and the old values are kept:");
+            foreach (var reason in Bloatware.Settings("user").Select(c => c.Reason).Distinct()) Console.WriteLine("  " + reason);
+            Console.WriteLine("\nNot touched: Microsoft Store, Xbox, Edge, OneDrive, Photos, Sticky Notes, security, drivers and your maker's programs.");
+            return 0;
+        case "remove":
+            if (!quiet)
+            {
+                Extras("list");
+                Console.Write("\nData that is only in these apps is lost, such as Outlook accounts set up on this device. Apps can come back from the Microsoft Store.\nType yes to continue: ");
+                if (Console.ReadLine()?.Trim().ToLowerInvariant() != "yes") { Console.WriteLine("Nothing was changed."); return 1; }
+            }
+            return RemoveExtras(fresh: false);
+        case "restore":
+            foreach (var note in ledger.Revert(Bloatware.Settings(UserSid()))) Console.WriteLine(note);
+            log.Info("Bloatware: settings restored");
+            Console.WriteLine("The settings are back as they were.");
+            foreach (var a in JsonStore.Load(Bloatware.ListFile, () => new List<WindowsExtra>()))
+            {
+                Console.WriteLine($"  {a.Title}: {a.StorePage}");
+                if (!quiet && a.StorePage is { } page) { Process.Start(new ProcessStartInfo(page) { UseShellExecute = true })?.Dispose(); Console.Write("    Its page is open in the Store. Press Enter for the next one."); Console.ReadLine(); }
+            }
+            return 0;
+        default: Console.WriteLine("Say list, remove or restore."); return 1;
+    }
+}
+
+int RemoveExtras(bool fresh)
+{
+    foreach (var c in Bloatware.Settings(UserSid())) ledger.Apply(c);
+    var removed = JsonStore.Load(Bloatware.ListFile, () => new List<WindowsExtra>());
+    var (gone, left) = (0, 0);
+    Console.WriteLine("Removing Windows' extra apps. This takes a few minutes.");
+    var script = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(Bloatware.Script(fresh ? Bloatware.Apps.Concat(Bloatware.Advertised) : Bloatware.Apps)));
+    var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", script]) { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+    start.Environment.Remove("PSModulePath"); // a newer PowerShell leaves its own here, and then the commands are not found
+    using var p = Process.Start(start)!;
+    while (p.StandardOutput.ReadLine() is { } line)
+    {
+        if (Bloatware.Read(line) is not { } r) { if (line.Trim().Length > 0) log.Info("PowerShell: " + line.Trim()); continue; }
+        if (!r.Gone) { left++; log.Info($"Kept {r.App.Name}: {r.Detail}"); Console.WriteLine($"  {r.App.Title} stays: {r.Detail}"); continue; }
+        gone++; log.Info($"Removed {r.App.Name}"); Console.WriteLine($"  {r.App.Title} removed");
+        removed.RemoveAll(a => a.Name == r.App.Name); removed.Add(r.App); JsonStore.Save(Bloatware.ListFile, removed);
+    }
+    p.WaitForExit();
+    log.Info($"Bloatware: {gone} removed, {left} left, code {p.ExitCode}");
+    Console.WriteLine($"{gone} apps removed{(left > 0 ? $", {left} could not be removed. The log says why: {log.FilePath}" : "")}.");
+    return p.ExitCode != 0 || left > 0 ? 4 : 0;
+}
+
+string UserSid()
+{
+    try { var (domain, name) = SignedInUser(); return ((SecurityIdentifier)new NTAccount(domain, name).Translate(typeof(SecurityIdentifier))).Value; }
+    catch (InvalidOperationException) { using var me = WindowsIdentity.GetCurrent(); return me.User!.Value; }
 }
 
 int Uninstall()
