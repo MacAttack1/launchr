@@ -2,6 +2,9 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.8.9
+- Fixed: after Media had shown its pictures, leaving it made the whole screen empty until LAUNCHR was started again.
+
 ## 0.8.8
 - Legion Go S: the sides are swapped. The upper left button (Legion L) opens the main menu, held it switches between Gaming and Desktop Mode. The upper right one (Legion R) opens the quick menu. Buttons that you gave another task keep it.
 - New main menu in the manner of handheld consoles: Home, Library, Store, Friends & Chat, Media, Storage, Downloads, Settings and Power in a column, with search, network, battery and time above. During a game, the game stands on top, with Resume game, Controller settings, View game details, Achievements, Guides and Exit game beside it. Power holds Desktop Mode, sleep, restart and shut down.
