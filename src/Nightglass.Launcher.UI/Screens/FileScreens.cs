@@ -126,7 +126,8 @@ public sealed class MediaScreen : Screen
             finally { Few.Release(); }
         };
         void Drop() { if (held is null) return; place.Child = new Icon("image", 40) { HorizontalAlignment = HorizontalAlignment.Center }; held.Dispose(); held = null; }
-        b.DetachedFromVisualTree += (_, _) => { wanted = false; Drop(); };
+        // The page is still being taken apart here, and a new icon in the middle of that breaks the whole window.
+        b.DetachedFromVisualTree += (_, _) => { wanted = false; Dispatcher.UIThread.Post(() => { if (!wanted) Drop(); }); };
         return b;
     }
     public static Control Turned(Bitmap picture, int turn, Stretch stretch)

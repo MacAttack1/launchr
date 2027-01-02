@@ -46,7 +46,7 @@ for i in {1..40}; do pgrep -f Nightglass.Launcher.Linux > /dev/null && break; sl
 sleep 14; shot 1-home
 pad a 12; shot 2-game; ps axo pid,args | grep kiln
 pad guide+a 6; xwininfo -root -tree > /out/tree.txt; shot 3-quick-menu-over-game
-pad rb 3; shot 3b-music; pad a 1; pad right 1; pad a 2
+pad rb 3; shot 3b-music; pad down 1; pad right 1; pad a 2
 pad b 4; shot 4-game-again
 xprop -root > /out/xprop.txt 2>&1
 # A launcher that crashes during a game starts again behind it, and comes back when the game ends.
