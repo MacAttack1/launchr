@@ -31,6 +31,35 @@ jobs:
           foreach ($c in ([xml](Get-Content deploy/autounattend.template.xml -Raw)).GetElementsByTagName('Path')) { Set-Content one.cmd "@$($c.InnerText)"; cmd /c one.cmd; if ($LASTEXITCODE) { exit 1 } }
           if ((Rule) -ne $want) { "answers: $(Rule)"; exit 1 }
           Remove-Item $rule -Recurse
+      - name: Extra apps of Windows
+        shell: pwsh
+        run: |
+          $setup = "artifacts\app\Nightglass.Setup.exe"; $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent'
+          # An app to lose: this Windows is a server and has few of its own.
+          $any = @(Get-AppxPackage -AllUsers | Where-Object { -not $_.NonRemovable -and -not $_.IsFramework }).Name; "before: $($any -join ', ')"
+          $value = { (Get-ItemProperty $key -ErrorAction SilentlyContinue).DisableWindowsConsumerFeatures }
+          $was = & $value
+          & $setup bloatware remove --quiet; if ($LASTEXITCODE) { "code $LASTEXITCODE"; Get-Content C:\ProgramData\Nightglass\logs\setup.log -Tail 30; exit 1 }
+          if ((& $value) -ne 1) { 'setting not made'; exit 1 }
+          Get-Content C:\ProgramData\Nightglass\removed-apps.json -ErrorAction SilentlyContinue
+          $gone = @(Get-AppxPackage -AllUsers | Where-Object { -not $_.NonRemovable -and -not $_.IsFramework }).Name; "after: $($gone -join ', ')"
+          if ($any -contains 'Microsoft.WindowsStore' -and $gone -notcontains 'Microsoft.WindowsStore') { 'the Store is gone'; exit 1 }
+          & $setup bloatware restore --quiet; if ((& $value) -ne $was) { 'setting not put back'; exit 1 }
+          exit 0
+      - name: Launcher starts, also out of sight, and a report is written
+        shell: pwsh
+        run: |
+          Add-Type 'using System; using System.Runtime.InteropServices; public static class W { delegate bool P(IntPtr h, IntPtr l); [DllImport("user32")] static extern bool EnumWindows(P f, IntPtr l); [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid); public static int Seen(int pid) { int n = 0; EnumWindows((h, l) => { int p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) n++; return true; }, IntPtr.Zero); return n; } }'
+          $ok = $true
+          foreach ($way in '--behind', '--software') {
+            $p = Start-Process artifacts\app\Nightglass.Launcher.exe $way -PassThru; Start-Sleep 20
+            $seen = if ($p.HasExited) { "ended with $($p.ExitCode)" } else { [W]::Seen($p.Id) }; "${way}: windows $seen"
+            if (($way -eq '--behind' -and $seen -ne 0) -or ($way -ne '--behind' -and -not ($seen -is [int] -and $seen -ge 1))) { $ok = $false }
+            if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
+          }
+          Get-Content "$env:LOCALAPPDATA\Nightglass\logs\launcher.log" | Select-Object -Last 30
+          & artifacts\check\Nightglass.Windows.Check.exe report "$PWD\report"; if ($LASTEXITCODE) { $ok = $false }
+          exit $(if ($ok) { 0 } else { 1 })
       - name: Sounds
         shell: pwsh
         run: |

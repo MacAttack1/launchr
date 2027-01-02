@@ -30,6 +30,10 @@ public interface IWindowPlatform
     void ShowGame() { }
     /// <summary>The window system shows one program at a time, decides about keys by itself and draws the pointer, as gamescope does.</summary>
     bool OneAtATime => false;
+    /// <summary>A program that is neither LAUNCHR nor a store covers the whole screen.</summary>
+    bool ScreenTaken => false;
+    /// <summary>LAUNCHR steps back for a game: what runs in it gets the processor first, and memory it does not need is given back.</summary>
+    void Rest(bool rest) { }
 }
 
 /// <summary>Another program's windows while they are shown inside the launcher: where they go, and input into them.</summary>
@@ -65,6 +69,10 @@ public interface IStoreInstaller
     Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> storeIds);
     /// <summary>Installs or removes the driver for the processor's temperature. Windows asks the user first.</summary>
     Task<StoreInstallResult> SensorDriverAsync(bool remove);
+    /// <summary>The apps of Windows that a gaming device does not need: which are there, and which were removed.</summary>
+    Task<Nightglass.Core.Setup.ExtrasFound> ExtrasAsync() => Task.FromResult(new Nightglass.Core.Setup.ExtrasFound([], [], false));
+    /// <summary>Removes them, or puts back the settings that were changed with them. Windows asks the user first.</summary>
+    Task<StoreInstallResult> ChangeExtrasAsync(bool restore) => Task.FromResult(StoreInstallResult.SomeFailed);
 }
 public enum StoreInstallResult { Done, SomeFailed, NotReady, Declined }
 

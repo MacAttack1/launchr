@@ -28,7 +28,7 @@ static class Program
         {
             var software = args.Contains("--software");
             log.Info($"{SystemControls.Model}. Drawing {(software ? "without" : "with")} the GPU");
-            return AppBuilder.Configure(() => new LauncherApp(paths, log, software)).UseX11().UseSkia()
+            return AppBuilder.Configure(() => new LauncherApp(paths, log, software, args.Contains("--behind"))).UseX11().UseSkia()
                 .With(new X11PlatformOptions { RenderingMode = software ? [X11RenderingMode.Software] : [X11RenderingMode.Egl, X11RenderingMode.Glx, X11RenderingMode.Software], WmClass = "launchr", EnableSessionManagement = false })
                 .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
         }
@@ -36,7 +36,8 @@ static class Program
     }
 }
 
-sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
+/// <param name="behind">A game is running, so nothing is shown until it ends.</param>
+sealed class LauncherApp(AppPaths paths, Log log, bool software, bool behind) : NightglassApp
 {
     public override void OnFrameworkInitializationCompleted()
     {
@@ -45,7 +46,7 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         // The other stores have no way to run their games on Linux without their own Windows program.
         IReadOnlyList<IStoreProvider> stores = [.. StoreRegistry.Load(Path.Combine(AppContext.BaseDirectory, "plugins"), log.Info).Providers.Where(s => s.Id is "steam" or "epic" or "gog")];
         var host = new LinuxStoreHost(log.Info);
-        var windows = new GameWindows(log.Info);
+        var windows = new GameWindows(log.Info, behind: behind);
         var programs = new Programs(log.Info);
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
         var tools = new ToolRunner(paths.Tools, http, programs.Tie, log.Info);
@@ -61,7 +62,8 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         Speaker.Connect(log);
         MenuMusic.Output = new MusicPlayer(log.Info).Play;
         _ = Drives.MountAsync(log.Info);
-        window = new MainWindow(services, thrifty: software);
+        window = new MainWindow(services, thrifty: software, behind: behind);
+        Ticker.Stage = window;
         window.State.Drives = () => [.. Drives.Games().Where(d => d.Total > 16L << 30).Select(d => new DriveSpace(d.Root, d.Label ?? L.T("Device"), d.Free, d.Total))];
         window.State.ShareFolders = () => ShareFolders();
         windows.UseMain(window.TryGetPlatformHandle()!.Handle);
@@ -69,7 +71,7 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
         windows.UseOverlay(window.Keyboard.TryGetPlatformHandle()!.Handle, keys: false);
         foreach (var over in new Window[] { window.Quick, window.Keyboard })
             over.PropertyChanged += (_, e) => { if (e.Property == Avalonia.Visual.IsVisibleProperty && over.TryGetPlatformHandle() is { } h) windows.ShowOverlay(h.Handle, over.IsVisible); };
-        window.Opened += async (_, _) =>
+        async Task BeginAsync()
         {
             await Task.Delay(300); // the first picture
             await link.ConnectAsync();
@@ -77,8 +79,15 @@ sealed class LauncherApp(AppPaths paths, Log log, bool software) : NightglassApp
             if (settings.Profile is { } profile) await Task.Run(() => services.System.ApplyProfile(profile));
             window.State.Raise();
             await begun;
-        };
-        ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).MainWindow = window;
+        }
+        if (behind) { log.Info("Started out of sight"); Dispatcher.UIThread.Post(() => _ = BeginAsync()); }
+        else
+        {
+            // Once: a window that is hidden and shown again "opens" again.
+            void First(object? sender, EventArgs e) { window.Opened -= First; _ = BeginAsync(); }
+            window.Opened += First;
+            ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).MainWindow = window;
+        }
         StartController(window);
         // One failing control must not take the whole interface down. Crash recovery is for what this cannot catch.
         Dispatcher.UIThread.UnhandledException += (_, e) => { log.Error("Interface error", e.Exception); e.Handled = true; window.State.Tell(L.T("Something went wrong. The details are in the log.")); };
@@ -213,4 +222,13 @@ sealed class WindowPlatform(GameWindows windows) : IWindowPlatform
     public int ForegroundProcess => windows.ForegroundProcess;
     public void ShowGame() => windows.ShowGame();
     public bool OneAtATime => windows.OneAtATime;
+    public bool ScreenTaken => windows.ScreenTaken;
+    [System.Runtime.InteropServices.DllImport("libc")] static extern int malloc_trim(nint keep);
+    /// <summary>Only memory is given back. Linux would not let LAUNCHR take its place at the processor back after it had stepped down.</summary>
+    public void Rest(bool rest)
+    {
+        if (!rest) return;
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+        malloc_trim(0);
+    }
 }

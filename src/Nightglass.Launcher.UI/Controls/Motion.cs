@@ -17,13 +17,13 @@ public static class Motion
     /// <summary>True on a battery when nobody has touched the device for a while.</summary>
     public static bool Resting => OnBattery && Environment.TickCount64 - Touched > 40_000;
 
-    public static void Run(double from, double to, int milliseconds, Action<double> apply, ref DispatcherTimer? running)
+    public static void Run(double from, double to, int milliseconds, Action<double> apply, ref Ticker? running)
     {
         running?.Stop();
         running = null;
         if (Still || Math.Abs(from - to) < .5) { apply(to); return; }
         var clock = Stopwatch.StartNew();
-        var timer = running = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(10) };
+        var timer = running = new Ticker(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Thrifty ? 15 : 8) };
         timer.Tick += (_, _) =>
         {
             var t = Math.Min(1, clock.Elapsed.TotalMilliseconds / milliseconds);
@@ -37,7 +37,7 @@ public static class Motion
 /// <summary>A scroll area that glides to its target.</summary>
 public sealed class Glide(bool horizontal)
 {
-    DispatcherTimer? _timer;
+    Ticker? _timer;
     double _target;
     public ScrollViewer View { get; } = new()
     {

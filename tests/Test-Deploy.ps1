@@ -32,6 +32,8 @@ try {
     Check 'pack folder without packs is refused' { Throws { Add-LaunchrToMedia "$temp/media" "$temp/app" '<x/>' '' "$packs" } 'No sound packs' }
     Set-Content "$packs/PS4 sounds.launchrsounds" x; Set-Content "$packs/notes.txt" x; Add-LaunchrToMedia "$temp/media" "$temp/app" '<x/>' '' "$packs"
     Check 'own sound packs land beside the setup files' { @(Get-ChildItem -LiteralPath "$temp/media/sources/`$OEM`$/`$1/LaunchrSetup/packs").Name -eq 'PS4 sounds.launchrsounds' }
+    $flag = "$temp/media/sources/`$OEM`$/`$1/LaunchrSetup/remove-bloatware.txt"
+    Check 'extra apps stay unless asked otherwise' { $before = Test-Path -LiteralPath $flag; Add-LaunchrToMedia "$temp/media" "$temp/app" '<x/>' -RemoveBloatware $true; -not $before -and (Test-Path -LiteralPath $flag) -and [IO.File]::ReadAllText((Join-Path $repo 'deploy/install.cmd')).Contains('remove-bloatware.txt') }
     Check 'files land where Setup and the fallback look' { (Test-Path -LiteralPath "$temp/media/sources/`$OEM`$/`$1/LaunchrSetup/sub/a.dll") -and (Test-Path -LiteralPath "$temp/media/`$WinPEDriver`$/ally/wifi.inf") }
     $answers = "$temp/media/sources/`$OEM`$/`$`$/Panther/unattend.xml"
     # In the root of the disc, Windows Setup drops an answer file that has no windowsPE pass (seen on build 26300).

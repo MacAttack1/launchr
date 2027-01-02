@@ -10,7 +10,9 @@ sealed class WindowsShell(ExplorerShell explorer, string launcherPath, Action<st
     Process? _launcher;
     bool _stopping;
     int _crashes;
-    bool _basicDrawing;
+    bool _basicDrawing, _again;
+    /// <summary>Whether someone plays, or uses the desktop, so that a launcher that starts again has to stay out of sight.</summary>
+    public Func<bool, bool> Behind { get; set; } = _ => false;
 
     /// <summary>Raised when the launcher ends without being told to.</summary>
     public event Action? LauncherExited;
@@ -29,13 +31,20 @@ sealed class WindowsShell(ExplorerShell explorer, string launcherPath, Action<st
             _stopping = false;
             // Two crashes in a row can mean a broken graphics driver, so the next try draws without the GPU.
             if (_basicDrawing || _crashes >= 2) log("Starting the launcher without GPU drawing");
-            var process = new Process { StartInfo = new(launcherPath, _basicDrawing || _crashes >= 2 ? "--software" : "") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(launcherPath) }, EnableRaisingEvents = true };
+            var behind = Behind(_again); _again = false;
+            if (behind) log("The launcher starts out of sight, because something else is in front");
+            var began = Stopwatch.GetTimestamp();
+            var process = new Process { StartInfo = new(launcherPath, (_basicDrawing || _crashes >= 2 ? "--software " : "") + (behind ? "--behind" : "")) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(launcherPath) }, EnableRaisingEvents = true };
             process.Exited += (_, _) =>
             {
                 bool expected;
                 lock (_gate) expected = _stopping || process != _launcher;
-                log($"Launcher ended with code {process.ExitCode}");
+                var ran = Stopwatch.GetElapsedTime(began);
+                log($"Launcher ended with code 0x{process.ExitCode:X} after {ran.TotalMinutes:0.0} min; {Report.Memory()}");
                 if (expected) return;
+                _again = true;
+                // One that worked for a while does not have a broken graphics driver. Drawing without the GPU is slow, so it is only for those that fail at once.
+                if (ran > TimeSpan.FromMinutes(2)) _crashes = 0;
                 if (process.ExitCode == BlankScreen.ExitCode && !_basicDrawing)
                 {
                     _basicDrawing = true;
@@ -54,7 +63,7 @@ sealed class WindowsShell(ExplorerShell explorer, string launcherPath, Action<st
         lock (_gate)
         {
             _stopping = true;
-            _crashes = 0;
+            _crashes = 0; _again = false;
             if (_launcher is { HasExited: false } p) try { p.Kill(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         }
     }

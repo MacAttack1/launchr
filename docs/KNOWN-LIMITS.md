@@ -105,3 +105,6 @@ profiles, real store clients in the frame, a real download from Epic Games or GO
 - Launch options work for Steam, manual entries, and every game that starts directly.
 - Artwork comes from Steam's and Xbox's local files, and from Epic and itch.io links. Other games show a painted night scene.
 - 64-bit x86 only. Windows' own hardware requirements stay in place.
+- Removing Windows' extra apps: data that is only in such an app is lost. Edge says "managed by your organisation" while its background work is
+  off. A large Windows update can bring an app back; run it again then. Windows Home and Pro ignore some of the settings against advertising.
+- "While a game runs" means a game that LAUNCHR started, or any program that fills the screen at the moment when LAUNCHR has to start again.

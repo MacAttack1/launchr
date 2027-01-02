@@ -15,6 +15,8 @@ public sealed class LinuxStoreHost(Action<string> log) : IStoreHost
     public IReadOnlyList<string> RegistrySubKeys(string key) => [];
     public string? RegistryValue(string key, string name)
     {
+        // Steam also notes this in a file, but the running game itself cannot be out of date.
+        if (key == @"HKCU\Software\Valve\Steam" && name == "RunningAppID") return Processes.SteamGame();
         if (key != @"HKCU\Software\Valve\Steam" || name != "SteamPath" || !File.Exists("/usr/bin/steam")) return null;
         Directory.CreateDirectory(SteamRoot);
         return SteamRoot;

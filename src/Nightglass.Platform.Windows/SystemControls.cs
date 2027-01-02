@@ -254,6 +254,7 @@ public sealed class SystemControls : ISystemControls
     }
 
     // ---- Capture and information ----
+    public Task<string> SaveReportAsync(string folder) => Task.Run(() => Report.Save(folder, _paths, Describe()));
     public Task<string> CaptureScreenAsync() => Task.Run(() =>
     {
         Directory.CreateDirectory(_paths.Captures);

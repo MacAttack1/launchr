@@ -42,7 +42,10 @@ pad a 12; shot 2-game; ps axo pid,args | grep kiln
 pad guide+a 4; xwininfo -root -tree > /out/tree.txt; shot 3-quick-menu-over-game
 pad b 4; shot 4-game-again
 xprop -root > /out/xprop.txt 2>&1
-pkill -x kiln; sleep 6; shot 5-home-again
+# A launcher that crashes during a game starts again behind it, and comes back when the game ends.
+pkill -KILL -f Nightglass.Launcher.Linux; sleep 14; shot 4b-game-after-crash
+pad guide+a 4; shot 4c-quick-menu-after-crash; pad b 3
+pkill -x kiln; sleep 8; shot 5-home-again
 pad guide 4; shot 6-main-menu
 pad b 3; for i in 1 2 3 4; do pad rb 1; done; sleep 2; shot 7-stores
 # The second store is Epic: its sign-in page is a program of its own.
@@ -51,6 +54,6 @@ pad b 4; shot 9-back
 ps axo pid,args > /out/ps.txt
 I
 chmod 755 /tmp/inside; chmod 777 /out
-runuser -u player -- env HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR dbus-run-session -- timeout 260 gamescope --backend headless -W 1280 -H 800 --xwayland-count 1 --steam -- /tmp/inside > /out/gamescope.txt 2>&1
+runuser -u player -- env HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR dbus-run-session -- timeout 320 gamescope --backend headless -W 1280 -H 800 --xwayland-count 1 --steam -- /tmp/inside > /out/gamescope.txt 2>&1
 cp $HOME/.local/share/Nightglass/logs/*.log /tmp/steam.log /out/ || true
 ls -la /out

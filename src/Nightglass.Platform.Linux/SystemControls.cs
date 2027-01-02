@@ -197,5 +197,16 @@ public sealed class SystemControls(AppPaths paths, Action<string> log) : ISystem
         return new(Model, Value(Tool.Read("/proc/cpuinfo") ?? "", "model name"), string.Join(", ", cards) is { Length: > 0 } g ? g : "?", $"{Math.Round(Sample().MemoryTotalGb)} GB",
             $"{system}, Linux {Environment.OSVersion.Version}", $"{home.AvailableFreeSpace >> 30} GB / {home.TotalSize >> 30} GB");
     }
+    public async Task<string> SaveReportAsync(string folder)
+    {
+        var d = await Task.Run(Describe);
+        var crashed = await Tool.RunAsync("coredumpctl", ["list", "--no-pager", "--since=-7days"], 30);
+        // Only the kernel: it notes a graphics driver that stopped and memory that ran out. Other parts may name networks and accounts.
+        var kernel = await Tool.RunAsync("journalctl", ["--no-pager", "--since=-7days", "--priority=err", "--lines=3000", "_TRANSPORT=kernel"], 30);
+        static string Told(Tool.Answer a) => a.Text.Length > 0 ? a.Text : a.Errors;
+        return await Task.Run(() => SupportReport.Write(folder, [paths.Logs],
+            [("device.txt", string.Join('\n', $"{Product.Name} {Product.Version}", d.Model, d.Processor, d.Graphics, d.Memory, d.Windows, d.Storage)), ("crashed programs.txt", Told(crashed)), ("system.txt", Told(kernel))],
+            [(Environment.UserName, "(user)"), (Environment.MachineName, "(device)")], DateTime.Now));
+    }
     public IReadOnlyList<StartupApp> StartupApps => [];
 }

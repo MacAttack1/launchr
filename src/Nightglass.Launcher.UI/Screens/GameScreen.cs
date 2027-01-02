@@ -67,7 +67,7 @@ public sealed class GameScreen : Screen
 
     readonly StackPanel? _slip;
     string? _kinds;
-    DispatcherTimer? _drop, _print;
+    Ticker? _drop, _print;
     /// <summary>In a video store: the case lies on the counter next to its receipt.</summary>
     ScrollViewer Counter(Game game, Button manage)
     {

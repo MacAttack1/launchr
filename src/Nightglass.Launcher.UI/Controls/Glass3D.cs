@@ -86,7 +86,7 @@ public sealed class Glass3D(DrawingContext c, Point middle, double unit)
 /// </summary>
 public sealed class BlockRing : Control
 {
-    readonly Avalonia.Threading.DispatcherTimer _timer = new(Avalonia.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+    readonly Ticker _timer = new(Avalonia.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
     Geometry[] _signs = [];
     double _at, _goal, _time;
     long _last, _woken;

@@ -13,10 +13,11 @@ namespace Nightglass.Core.Downloads;
 /// account does not own. Valve does not document this. An existing file is never changed, and the new one is removed again
 /// when Steam does not take it up.
 /// </summary>
-public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms programs, Func<bool> gameRuns) : IGameDownloader
+public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms programs, Func<bool> busy) : IGameDownloader
 {
     public string StoreId => "steam";
     public bool CaresForGames => true; // Steam has its own setting for this, and closing it would end the game
+    bool GameRuns() => busy() || SteamStore.Playing(host);
     public TimeSpan Beat { get; init; } = TimeSpan.FromSeconds(1);
     /// <summary>How long Steam may take to notice the file while it runs, and after it was started.</summary>
     public (TimeSpan Running, TimeSpan Started) Patience { get; init; } = (TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(150));
@@ -30,6 +31,7 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
     async Task<bool> CloseAsync(string root)
     {
         if (!programs.AnyRunning(root)) return true;
+        if (GameRuns()) return false; // whatever the reason, never under a game
         Launch(root, "-shutdown");
         for (var i = 0; i < 45 && programs.AnyRunning(root); i++) await Task.Delay(Beat);
         return !programs.AnyRunning(root);
@@ -47,7 +49,7 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
             item.Note = manifest;
             await FollowAsync(root, manifest, ran, item, report, stop);
         }
-        catch (OperationCanceledException) when (!gameRuns())
+        catch (OperationCanceledException) when (!GameRuns())
         {
             // Steam has no command to pause either. Closed, it downloads nothing, and it goes on when it is started again.
             if (!await CloseAsync(root)) host.Log("Steam did not close, so it may go on downloading");
@@ -97,7 +99,7 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
             if (running)
             {
                 // Steam reads these files for certain only when it starts.
-                while (gameRuns()) await Task.Delay(Beat * 5, stop);
+                while (GameRuns()) await Task.Delay(Beat * 5, stop);
                 host.Log("Steam is restarted in the background so that it sees the new download");
                 if (await CloseAsync(root))
                 {
@@ -151,8 +153,8 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
                 last = now;
                 // Once it was seen to move, only Steam's own mark counts: a large game is silent for long while files are checked.
                 var asleep = (flags & 512) != 0;
-                quiet = gameRuns() || alive && !asleep ? TimeSpan.Zero : quiet + Beat;
-                if (restarts < 2 && !gameRuns() && programs.AnyRunning(root) && (asleep && !alive || quiet >= patience))
+                quiet = GameRuns() || alive && !asleep ? TimeSpan.Zero : quiet + Beat;
+                if (restarts < 2 && !GameRuns() && programs.AnyRunning(root) && (asleep && !alive || quiet >= patience))
                 {
                     host.Log(asleep ? "The download is paused in Steam, so Steam is restarted without the pause" : "Steam does not go on with the download, so it is restarted");
                     restarts++;
@@ -232,7 +234,7 @@ public sealed class SteamDownloads(SteamStore store, IStoreHost host, IPrograms 
     {
         if (SteamStore.Root(host) is not { } root || item.Note is not { } manifest || !File.Exists(manifest)) return;
         if (int.TryParse(Read(manifest)?.Text("StateFlags"), out var flags) && (flags & 4) != 0) return; // it was finished meanwhile
-        if (gameRuns() || !await CloseAsync(root)) throw new InvalidOperationException("Steam is busy, so the unfinished download stays. It can be removed in Steam.");
+        if (GameRuns() || !await CloseAsync(root)) throw new InvalidOperationException("Steam is busy, so the unfinished download stays. It can be removed in Steam.");
         File.Delete(manifest);
         var part = Arriving(manifest, item.GameId);
         if (Directory.Exists(part)) Directory.Delete(part, true);

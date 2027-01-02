@@ -2,6 +2,16 @@
 
 Each release on GitHub shows its part of this file, and Settings, Updates shows it on the device.
 
+## 0.8.6
+- Fixed: the start animation no longer plays over a game. It came whenever LAUNCHR started again or came back from the desktop. It now plays once, when the device starts. If LAUNCHR has to start again during a game, it does so out of sight, without sound, and leaves the screen to the game.
+- Fixed: after such a restart LAUNCHR could stay on slow drawing by the processor, which made every animation choppy.
+- While a game runs, LAUNCHR hides its window, gives its memory back and lets the game have the processor first. The menus still work.
+- LAUNCHR never closes Steam while Steam runs a game, also when the game was not started from LAUNCHR.
+- A game whose first program only starts the real one keeps the screen.
+- Animations follow the pictures of the screen instead of a timer, so they are even, and the library no longer loads into the middle of the start animation.
+- New: remove Windows' extra apps, such as Copilot, Teams, News and Widgets, under Settings, System. Or run "Nightglass.Setup.exe bloatware remove" as administrator. "Build-LaunchrIso.ps1 -RemoveBloatware" makes an ISO that does it during the installation. Settings can be put back, and every removed app has a link to its page in the Microsoft Store.
+- New: Settings, System information, Save a report. It writes LAUNCHR's logs and what Windows noted about crashes into one file in Downloads. Nothing is sent.
+
 ## 0.8.5
 - Downloads go on by themselves after the device was switched off or lost its network. LAUNCHR waits for Wi-Fi first, and a lost connection no longer counts as a failure.
 - Fixed: Resume did nothing when Steam itself had the download paused. LAUNCHR now lifts that pause, and starts Steam once more in the background when it does not go on. What you pause yourself stays paused until you choose Resume.

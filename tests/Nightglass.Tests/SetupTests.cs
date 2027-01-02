@@ -87,4 +87,31 @@ public class SetupTests
         d.OnReport("Gyro", [1, 0], t);
         for (byte i = 1; i < 50; i++) Assert.Equal((null, null), d.OnReport("Gyro", [1, i], t.AddMilliseconds(i * 4)));
     }
+
+    /// <summary>What must stay on every device is on no list, and the script names every app that is.</summary>
+    [Fact] public void Bloatware_never_holds_what_games_or_people_need()
+    {
+        var all = Bloatware.Apps.Concat(Bloatware.Advertised).ToList();
+        foreach (var keep in new[] { "Store", "Xbox", "Gaming", "Edge", "WebView", "OneDrive", "Photos", "StickyNotes", "SecHealth", "VCLibs", "UI.Xaml", "Lenovo", "DesktopAppInstaller", "Calculator", "Notepad", "Codec", "VideoExtension", "ImageExtension", "AMD", "Nvidia", "Intel", "Realtek" })
+            Assert.DoesNotContain(all, a => a.Name.Contains(keep, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(all.Count, all.Select(a => a.Name.ToLowerInvariant()).Distinct().Count());
+        var script = Bloatware.Script(Bloatware.Apps); Assert.All(Bloatware.Apps, a => Assert.Contains($"'{a.Name}'", script)); Assert.DoesNotContain("SpotifyAB", script); Assert.DoesNotContain("NAMES", script);
+        Assert.Equal((true, new("MSTeams", "Microsoft Teams", "MSTeams_8wekyb3d8bbwe"), "MSTeams_8wekyb3d8bbwe"), Bloatware.Read("REMOVED|MSTeams|MSTeams_8wekyb3d8bbwe\r"));
+        Assert.Equal((false, "a|b"), Bloatware.Read("FAILED|MSTeams|a|b") is { } f ? (f.Gone, f.Detail) : default); Assert.Null(Bloatware.Read("WARNING: something"));
+        Assert.Equal("ms-windows-store://pdp/?PFN=MSTeams_8wekyb3d8bbwe", new WindowsExtra("MSTeams", "x", "MSTeams_8wekyb3d8bbwe").StorePage);
+    }
+    [Fact] public void Settings_against_bloatware_can_be_undone()
+    {
+        using var d = new TempDir(); var r = new MemoryRegistry(); var l = new ChangeLedger(d.File("l.json"), r); var all = Bloatware.Settings("S-1-5-21-1");
+        r.Write(all[0].Key, all[0].Name, new(ValueKind.Number, "0")); foreach (var c in all) l.Apply(c);
+        Assert.All(all, c => Assert.Equal(c.Value, r.Read(c.Key, c.Name)));
+        Assert.Empty(l.Revert(all)); Assert.Equal(new RegistryData(ValueKind.Number, "0"), r.Read(all[0].Key, all[0].Name)); Assert.All(all.Skip(1), c => Assert.Null(r.Read(c.Key, c.Name)));
+    }
+    [Fact] public void A_report_holds_the_logs_without_names()
+    {
+        using var d = new TempDir(); Directory.CreateDirectory(d.File("logs")); File.WriteAllText(Path.Combine(d.File("logs"), "launcher.log"), @"C:\Users\Dana\AppData dana@example.com on DANA-PC, Danaos stays, S-1-5-21-12-34-56-1001");
+        var zip = Nightglass.Core.Infrastructure.SupportReport.Write(d.File("out"), [d.File("logs"), d.File("none")], [("device.txt", "Dana's device")], [("Dana", "(user)"), ("DANA-PC", "(device)")], new(2027, 1, 1, 12, 0, 0));
+        using var z = System.IO.Compression.ZipFile.OpenRead(zip); string Text(string n) { using var s = new StreamReader(z.GetEntry(n)!.Open()); return s.ReadToEnd(); }
+        Assert.Equal(@"C:\Users\(user)\AppData (address) on (device), Danaos stays, (account)", Text("logs1/launcher.log")); Assert.Equal("(user)'s device", Text("device.txt"));
+    }
 }

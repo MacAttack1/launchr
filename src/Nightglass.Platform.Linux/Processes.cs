@@ -48,10 +48,12 @@ public static class Processes
         string? exe = null;
         try { exe = new FileInfo($"/proc/{pid}/exe").LinkTarget; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         if (exe is not null) yield return exe.EndsWith(" (deleted)", StringComparison.Ordinal) ? exe[..^10] : exe;
-        string line;
-        try { line = Encoding.UTF8.GetString(File.ReadAllBytes($"/proc/{pid}/cmdline")); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { yield break; }
-        foreach (var a in line.Split('\0')) if (AsPath(a) is { } path) yield return path;
+        foreach (var a in Arguments(pid)) if (AsPath(a) is { } path) yield return path;
     }
+    static string[] Arguments(int pid) { try { return Encoding.UTF8.GetString(File.ReadAllBytes($"/proc/{pid}/cmdline")).Split('\0'); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; } }
+    /// <summary>The number of the game that Steam runs now. A helper of Steam's stays as long as anything of the game does: "reaper SteamLaunch AppId=620 -- ...".</summary>
+    public static string? SteamGame() => All().Select(id => SteamGame(Arguments(id))).FirstOrDefault(n => n is not null);
+    static string? SteamGame(string[] arguments) => arguments is [var helper, "SteamLaunch", var app, ..] && Path.GetFileName(helper) == "reaper" && app.StartsWith("AppId=", StringComparison.Ordinal) && app[6..] is { Length: > 0 } number ? number : null;
     internal static string? AsPath(string argument)
     {
         if (argument.Length > 3 && argument[1] == ':' && argument[0] is 'Z' or 'z') argument = argument[2..].Replace('\\', '/');

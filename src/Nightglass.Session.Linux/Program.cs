@@ -64,6 +64,7 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
         var ready = _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Nightglass.Launcher.Linux")) { UseShellExecute = false };
         if (software) info.ArgumentList.Add("--software");
+        if (_game is not null) { info.ArgumentList.Add("--behind"); log.Info("The launcher starts out of sight, because a game is running"); }
         Process p;
         try { p = _process = Process.Start(info)!; }
         catch (System.ComponentModel.Win32Exception e) { log.Error("The launcher cannot start", e); Run(() => LeaveAsync(OperatingMode.Desktop)); return; }
@@ -194,8 +195,8 @@ sealed class SessionHost(AppPaths paths, Log log, bool software)
                     _ready.TrySetResult();
                     _guard.ConfirmHealthy();
                     log.Info("Launcher is ready");
+                    if (_game is { } g) await client.SendAsync(new GameStarted(g.Key, g.Title)); // first, or the launcher would come in front of it
                     await client.SendAsync(new ModeChanged(OperatingMode.Gaming));
-                    if (_game is { } g) await client.SendAsync(new GameStarted(g.Key, g.Title));
                     break;
                 case SwitchModeRequest s: await LeaveAsync(s.Mode); break;
                 case LaunchGameRequest l: await LaunchAsync(l); break;

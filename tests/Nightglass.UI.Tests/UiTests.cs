@@ -52,7 +52,7 @@ sealed class FakeSystem : ISystemControls
     public bool ApplyProfile(PerformanceProfile p) { ActiveProfile = p; return true; }
     public bool RestoreOriginalPower() { ActiveProfile = null; return true; }
     public PerformanceSample Sample() => new(23, 81, 7.4, 16) { CpuMhz = 4210, GpuCelsius = 64, GpuFanRpm = 1480, VramUsedGb = 5.2 };
-    public Task<string> CaptureScreenAsync() => Task.FromResult("/x/Capture.png");
+    public Task<string> CaptureScreenAsync() => Task.FromResult("/x/Capture.png"); public string? Report; public Task<string> SaveReportAsync(string folder) { Report = folder; return Task.FromResult(Path.Combine(folder, "LAUNCHR report.zip")); }
     public DeviceSummary Describe() => new("Test device", "CPU", "GPU", "16 GB", "Windows 11", "100 GB free of 500 GB");
     public IReadOnlyList<StartupApp> StartupApps => [new("Device button service", "x.exe")];
 }
@@ -63,7 +63,7 @@ sealed class FakeLink : ISessionLink
     public Task SendAsync(SessionMessage m) { Sent.Add(m); return Task.CompletedTask; }
     public void Push(SessionMessage m) { Received?.Invoke(m); Dispatcher.UIThread.RunJobs(); }
 }
-sealed class FakeWindows : IWindowPlatform { public void AllowNextForeground() { } public void Activate(nint w) { } public nint Foreground => 0; public void MakeClickThrough(nint w) { } public void Raise(nint w) { } public int Front; public int ForegroundProcess => Front; }
+sealed class FakeWindows : IWindowPlatform { public void AllowNextForeground() { } public void Activate(nint w) { } public nint Foreground => 0; public void MakeClickThrough(nint w) { } public void Raise(nint w) { } public int Front; public int ForegroundProcess => Front; public bool ScreenTaken { get; set; } public bool? Resting; public void Rest(bool rest) => Resting = rest; }
 sealed class FakeFeed : Nightglass.Core.Performance.IFrameFeed { public event Action<int, double[]>? Arrived; public event Action<Nightglass.Core.Performance.SensorReading>? Sensed; public Nightglass.Core.Performance.FeedState State { get; set; } = Nightglass.Core.Performance.FeedState.Ready; public void Sense(Nightglass.Core.Performance.SensorReading r) => Sensed?.Invoke(r); public int Watched; public bool Open; public void Watch(int pid) { Watched = pid; Open = true; } public void Stop() => Open = false; public void Send(int pid, params double[] times) => Arrived?.Invoke(pid, times); }
 sealed class FakeDesk : IStoreWindows
 {
@@ -99,6 +99,9 @@ sealed class OtherStore(string id, string name, bool present) : IStoreProvider
 }
 sealed class FakeInstaller : IStoreInstaller
 {
+    public Nightglass.Core.Setup.ExtrasFound Extras = new([new("MSTeams", "Microsoft Teams"), new("Microsoft.BingNews", "News"), new("Microsoft.Copilot", "Copilot")], [], false);
+    public Task<Nightglass.Core.Setup.ExtrasFound> ExtrasAsync() => Task.FromResult(Extras);
+    public Task<StoreInstallResult> ChangeExtrasAsync(bool restore) { Extras = restore ? Extras with { Tuned = false } : new([], [.. Extras.Installed.Select(a => a with { Family = a.Name + "_8wekyb3d8bbwe" })], true); return Task.FromResult(Result); }
     public string? Driver; public Task<StoreInstallResult> SensorDriverAsync(bool remove) { Driver = remove ? "removed" : "installed"; return Task.FromResult(Result); }
     public List<string> Asked = []; public StoreInstallResult Result = StoreInstallResult.Done;
     public Action? Then; public Task<StoreInstallResult> InstallAsync(IReadOnlyList<string> ids) { Asked.AddRange(ids); Then?.Invoke(); return Task.FromResult(Result); }
@@ -169,7 +172,7 @@ public class UiTests
     UpdateFiles Updates => new(Path.Combine(_dir, "shared"), Path.Combine(_dir, "protected"));
 
     readonly FakeWindows _windows = new(); readonly FakeFeed _feed = new();
-    async Task<MainWindow> OpenAsync(int w = 1280, int h = 800, bool empty = false, bool setupDone = true, string? language = "en", string sky = "Midwatch", bool moving = false, bool greet = false)
+    async Task<MainWindow> OpenAsync(int w = 1280, int h = 800, bool empty = false, bool setupDone = true, string? language = "en", string sky = "Midwatch", bool moving = false, bool greet = false, bool behind = false)
     {
         // Invented titles: these are layout samples, not a claim about any real game.
         string[] titles = ["Lanterns of Brine", "Kiln", "The Long Meridian: Definitive Edition", "Saltmarsh Rally", "Paper Leviathan", "Outpost Nine", "Tidewrack", "Gearhollow", "Moth & Marrow", "Quiet Orbit", "Umber Court", "Foxglove Station"];
@@ -180,12 +183,12 @@ public class UiTests
         }).ToArray();
         _store = new FakeStore(empty ? [] : games);
         var lib = new GameLibrary(Path.Combine(_dir, "lib.json"));
-        var window = new MainWindow(new(lib, [_store, _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, _windows, _desk, new AppPaths(_dir), new AppSettings { ReduceMotion = !moving, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), Queue(), _accounts ? [_account] : [], new(Path.Combine(_dir, "themes"), _ => { }), _ => { }) { Frames = _feed }, greet: greet);
+        var window = new MainWindow(new(lib, [_store, _epic, new OtherStore("gog", "GOG Galaxy", false), new OtherStore("xbox", "Xbox", false), new OtherStore("ubisoft", "Ubisoft Connect", false), new OtherStore("ea", "EA app", false), new OtherStore("battlenet", "Battle.net", false), new OtherStore("amazon", "Amazon Games", false), new OtherStore("itch", "itch.io", false), new OtherStore("rockstar", "Rockstar Games", false)], new NoHost(), _system, _link, _windows, _desk, new AppPaths(_dir), new AppSettings { ReduceMotion = !moving, SetupDone = setupDone, Language = language, Sky = sky }, Updates, _installer, new(Path.Combine(_dir, "info"), () => true, _steam, _ => { }), Queue(), _accounts ? [_account] : [], new(Path.Combine(_dir, "themes"), _ => { }), _ => { }) { Frames = _feed }, greet: greet || behind, behind: behind);
         window.State.ShareFolders = () => [("Downloads", Path.Combine(_dir, "down")), ("USB stick (E:)", Path.Combine(_dir, "usb"))];
         window.State.Drives = () => [new("C:\\", "Windows (C:)", 212L << 30, 931L << 30), new("D:\\", "SD card (D:)", 340L << 30, 477L << 30)];
         window.Width = w; window.Height = h;
         window.WindowState = WindowState.Normal;
-        window.Show();
+        if (!behind) window.Show();
         await window.State.RefreshAsync();
         Settle();
         return window;
@@ -774,6 +777,58 @@ public class UiTests
         Nav(w, Nightglass.Launcher.UI.Nav.Down, Nightglass.Launcher.UI.Nav.Accept); Shot(w, "keyboard");
         Nav(w, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Right, Nightglass.Launcher.UI.Nav.Accept, Nightglass.Launcher.UI.Nav.Menu);
         Assert.Equal("12", _system.Password);
+    }
+
+    /// <summary>LAUNCHR starts again while a game runs: no animation, no sound and no window until the game has ended.</summary>
+    [AvaloniaFact] public async Task Starting_again_behind_a_game_shows_nothing()
+    {
+        var played = new List<Nightglass.Core.Music.Cue>(); Sounds.Output = played.Add;
+        var w = await OpenAsync(behind: true); _desk.Other = true;
+        _link.Push(new GameStarted("steam:1", "Kiln")); _link.Push(new ModeChanged(OperatingMode.Gaming)); Settle();
+        for (var i = 0; i < 5; i++) { w.StepBack(); Settle(); }
+        Assert.False(w.IsVisible); Assert.Empty(played); Assert.False(w.Greeting);
+        w.Quick.Toggle(main: true); Settle(); Assert.True(Shows(w.Quick, "Kiln")); w.Quick.HideOnly(); // the menus work all the same
+        _desk.Other = false; _link.Push(new GameEnded("steam:1", 60)); Settle();
+        Assert.True(w.IsVisible); Assert.False(w.Greeting); Assert.DoesNotContain(Nightglass.Core.Music.Cue.Start, played); Assert.Equal(false, _windows.Resting);
+        Sounds.Output = null;
+    }
+    [AvaloniaFact] public async Task Launcher_steps_back_for_a_game_and_returns_without_a_greeting()
+    {
+        var w = await OpenAsync(greet: true); await Task.Delay(1500); await Until(() => !w.Greeting); var played = new List<Nightglass.Core.Music.Cue>(); Sounds.Output = played.Add;
+        _desk.Other = true; for (var i = 0; i < 4; i++) w.StepBack(); Assert.True(w.IsVisible); // a store's window is no reason
+        _link.Push(new GameStarted("steam:1", "Kiln")); Settle(); w.StepBack(); Assert.True(w.IsVisible); w.StepBack(); Assert.False(w.IsVisible); Assert.Equal(true, _windows.Resting);
+        // The first program of the game ends and the real one is on the screen: LAUNCHR keeps away.
+        _windows.ScreenTaken = true; _link.Push(new GameEnded("steam:1", 8)); Settle(); for (var i = 0; i < 5; i++) w.StepBack(); Assert.False(w.IsVisible);
+        _windows.ScreenTaken = _desk.Other = false; for (var i = 0; i < 3; i++) w.StepBack(); Settle();
+        Assert.True(w.IsVisible); Assert.False(w.Greeting); Assert.DoesNotContain(Nightglass.Core.Music.Cue.Start, played); Assert.Equal(false, _windows.Resting);
+        _link.Push(new ModeChanged(OperatingMode.Desktop)); Settle(); Assert.False(w.IsVisible); for (var i = 0; i < 5; i++) w.StepBack(); Assert.False(w.IsVisible);
+        _link.Push(new ModeChanged(OperatingMode.Gaming)); Settle(); Assert.True(w.IsVisible); Assert.False(w.Greeting);
+        Sounds.Output = null;
+    }
+    [AvaloniaFact] public async Task Extra_apps_of_Windows_go_and_come_back()
+    {
+        var w = await OpenAsync(); w.Host.Push(new ExtrasScreen(w.State)); Settle(); Shot(w, "extras"); Assert.True(Shows(w, "Microsoft Teams, News, Copilot"));
+        Nav(w, Nightglass.Launcher.UI.Nav.Accept); Shot(w, "extras-ask"); Assert.NotEmpty(_installer.Extras.Installed); Assert.IsType<ConfirmDialog>(w.Host.Top); Nav(w, Nightglass.Launcher.UI.Nav.Accept); Settle();
+        Assert.Empty(_installer.Extras.Installed); Shot(w, "extras-gone"); Assert.True(Shows(w, "Open the Store"));
+        w.GetVisualDescendants().OfType<ValueRow>().First(r => r.IsEffectivelyVisible && r.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "News")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle(); Assert.IsType<StoreScreen>(w.Host.Top);
+    }
+    [AvaloniaFact] public async Task A_report_is_saved_to_Downloads()
+    {
+        var w = await OpenAsync(); w.Host.Push(new SystemInfoScreen(w.State)); await Until(() => Shows(w, "Test device")); Shot(w, "system-info");
+        w.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Save a report")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
+        Assert.Equal(Path.Combine(_dir, "down"), _system.Report); Assert.True(Shows(w, "LAUNCHR report.zip"));
+    }
+    /// <summary>Movement goes in step with the window's pictures, and a timer takes over while that window is hidden.</summary>
+    [AvaloniaFact] public async Task Movement_follows_the_screen()
+    {
+        var w = new Window { Width = 200, Height = 100 }; w.Show(); Ticker.Stage = w; var n = 0; var t = new Ticker(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(5) }; t.Tick += (_, _) => n++;
+        try
+        {
+            t.Start(); for (var i = 0; i < 10; i++) { await Task.Delay(6); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); } Assert.InRange(n, 4, 24);
+            w.Hide(); n = 0; await Task.Delay(300); Assert.InRange(n, 5, 80);
+            t.Stop(); n = 0; w.Show(); await Task.Delay(40); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Assert.Equal(0, n);
+        }
+        finally { Ticker.Stage = null; t.Stop(); w.Close(); }
     }
 
     [AvaloniaFact] public async Task Desktop_pc_shows_no_dead_controls_and_fits_4k()

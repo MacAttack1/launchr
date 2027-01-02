@@ -241,7 +241,9 @@ public sealed class LauncherState
         if (o.Previous is { } p) services.System.ApplyProfile(p); else services.System.RestoreOriginalPower();
     }
 
-    public async Task RefreshAsync() { await Task.Run(() => services.Library.Refresh(services.Stores, services.StoreHost)); Raise(); }
+    /// <summary>Done when nothing moves over the whole screen, so that the pages may be drawn again.</summary>
+    public Task Calm { get; set; } = Task.CompletedTask;
+    public async Task RefreshAsync() { await Task.Run(() => services.Library.Refresh(services.Stores, services.StoreHost)); if (Calm.IsCompleted) Raise(); else _ = Later(); async Task Later() { await Calm; Raise(); } }
     /// <summary>For regular looks: the screens are only drawn again when something changed.</summary>
     public async Task RefreshQuietlyAsync() { if (await Task.Run(() => services.Library.Refresh(services.Stores, services.StoreHost))) Raise(); }
 

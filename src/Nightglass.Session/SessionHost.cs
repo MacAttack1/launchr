@@ -37,6 +37,7 @@ sealed class SessionHost
         (_paths, _log) = (paths, log);
         _volume = new(paths, log.Info);
         _shell = new(new ExplorerShell(log.Info), Path.Combine(AppContext.BaseDirectory, "Nightglass.Launcher.exe"), log.Info);
+        _shell.Behind = again => _game is not null || again && (_modes!.Mode == OperatingMode.Desktop || StoreWindows.ScreenTaken());
         _modes = new(_shell, new CrashPolicy(TimeProvider.System), log.Info);
         _guard = new(paths.BootState);
         var router = new InputRouter(BindingSet.Default());
@@ -156,8 +157,8 @@ sealed class SessionHost
                     _ready.TrySetResult();
                     _guard.ConfirmHealthy();
                     _log.Info("Launcher is ready");
+                    if (_game is { } g) await client.SendAsync(new GameStarted(g.Key, g.Title), _stop.Token); // first, or the launcher would come in front of it
                     await client.SendAsync(new ModeChanged(_modes.Mode), _stop.Token);
-                    if (_game is { } g) await client.SendAsync(new GameStarted(g.Key, g.Title), _stop.Token);
                     break;
                 case SwitchModeRequest s: await _modes.SwitchAsync(s.Mode, _stop.Token); break;
                 case LaunchGameRequest l: await LaunchAsync(l); break;

@@ -10,7 +10,7 @@ namespace Nightglass.Launcher.UI.Controls;
 /// <summary>What is seen while the launcher starts. It ends with the name of the product, or at the press of any button.</summary>
 public abstract class Curtain : Control
 {
-    readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Motion.Thrifty ? 40 : 15) };
+    readonly Ticker _timer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Motion.Thrifty ? 40 : 11) };
     readonly Stopwatch _clock = new();
     readonly TaskCompletionSource _done = new();
     RenderTargetBitmap? _small;
@@ -23,6 +23,9 @@ public abstract class Curtain : Control
     public double? At { get; set; }
     /// <summary>A button ended it before its time.</summary>
     public bool Skipped { get; private set; }
+    /// <summary>Done when the last picture stands still, shortly before it goes. What lies behind has that long to get ready.</summary>
+    public Task Still => _still.Task;
+    readonly TaskCompletionSource _still = new();
 
     /// <summary>The start of the arrangement that this theme has: console themes each have one of their own.</summary>
     public static Curtain For(Theme theme) => theme.Layout switch
@@ -36,10 +39,11 @@ public abstract class Curtain : Control
 
     public Task PlayAsync() { _clock.Start(); if (!Motion.Still) _timer.Start(); else DispatcherTimer.RunOnce(Finish, TimeSpan.FromSeconds(1.4)); return _done.Task; }
     /// <summary>Any button ends it early.</summary>
-    public void Skip() { if (double.IsNaN(_left) && Now > .3) { Skipped = true; if (Motion.Still) Finish(); else _left = Now; } }
-    void Finish() { _timer.Stop(); _small?.Dispose(); _small = null; _done.TrySetResult(); }
+    public void Skip() { if (double.IsNaN(_left) && Now > .3) { Skipped = true; _still.TrySetResult(); if (Motion.Still) Finish(); else _left = Now; } }
+    void Finish() { _still.TrySetResult(); _timer.Stop(); _small?.Dispose(); _small = null; _done.TrySetResult(); }
     void Tick()
     {
+        if (Now >= Seconds - .35) _still.TrySetResult();
         if (double.IsNaN(_left) && Now >= Seconds) _left = Now;
         if (!double.IsNaN(_left)) { var gone = (Now - _left) / Leave; Opacity = 1 - Math.Clamp(gone, 0, 1); if (gone >= 1) { Finish(); return; } }
         if (Motion.Thrifty && Soft) DrawSmall();

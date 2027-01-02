@@ -191,6 +191,12 @@ public sealed class SteamDownloadTests : IDisposable
         for (var i = 1; i < 60; i++) { _p.Set(File_, 1026, 1000, i); await Task.Delay(10); } Assert.Equal(2, _p.Log.Count);
         _p.Set(File_, 4, 0, 0); await run;
     }
+    [Fact] public async Task Steam_is_not_closed_under_a_game_that_it_started_itself()
+    {
+        _h.Registry[@"HKCU\Software\Valve\Steam"]["RunningAppID"] = "400"; File.WriteAllText(File_, Paused(1026 | 512)); _p.Running = true;
+        using var stop = new CancellationTokenSource(); var run = Run(stop.Token); await Task.Delay(300); stop.Cancel(); await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+        Assert.Empty(_p.Log); Assert.Null(new SteamStore().WriteList(_h));
+    }
     [Fact] public void Only_the_marks_in_steams_file_are_changed()
     {
         var before = Paused(1026 | 512 | 1048576, "\t\"ScheduledAutoUpdate\"\t\t\"1893456000\"\n");

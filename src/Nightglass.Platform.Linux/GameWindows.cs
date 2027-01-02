@@ -39,12 +39,13 @@ public sealed class GameWindows : IDisposable
     static readonly string SignIn = Path.Combine(AppContext.BaseDirectory, "Nightglass.SignIn.Linux");
 
     /// <param name="watchOnly">For a second program that only looks and closes, and leaves the choice of the front one alone.</param>
-    public GameWindows(Action<string> log, bool watchOnly = false)
+    /// <param name="behind">A game is running and keeps the screen.</param>
+    public GameWindows(Action<string> log, bool watchOnly = false, bool behind = false)
     {
         _log = log; _input = new(log); _x = new(quiet: watchOnly);
         _scope = Environment.GetEnvironmentVariable("GAMESCOPE_WAYLAND_DISPLAY") is { Length: > 0 } || _x.Numbers(_x.Root, "GAMESCOPE_FOCUSED_WINDOW").Length > 0;
         log("Window system: " + (_scope ? "gamescope" : "an ordinary window manager"));
-        if (_scope && !watchOnly) { Tell([Launcher]); _timer = new(_ => { try { Decide(); } catch (Exception e) { _log("Windows: " + e.Message); } }, null, 250, 250); }
+        if (_scope && !watchOnly) { if (behind) Turn(Front.New, before: [.. Look().Where(OfSteamClient).Select(w => w.Id)]); else Tell([Launcher]); _timer = new(_ => { try { Decide(); } catch (Exception e) { _log("Windows: " + e.Message); } }, null, 250, 250); }
     }
     public void Dispose() => _timer?.Dispose();
 
@@ -240,6 +241,17 @@ public sealed class GameWindows : IDisposable
     {
         var pid = ForegroundProcess;
         return pid > 0 && pid != Environment.ProcessId && !(except is not null && Processes.Is(pid, except, withoutGames: false));
+    }
+
+    /// <summary>A program that is neither ours nor Steam itself covers the screen, as a game does.</summary>
+    public bool ScreenTaken
+    {
+        get
+        {
+            var pid = ForegroundProcess;
+            if (pid <= 0 || pid == Environment.ProcessId || Belongs(pid, LinuxStoreHost.SteamRoot) || Belongs(pid, SignIn)) return false;
+            return _scope || _x.Look((nuint)Foreground) is { } w && _x.Look(_x.Root) is { } all && w.Bounds.Width >= all.Bounds.Width && w.Bounds.Height >= all.Bounds.Height;
+        }
     }
 
     public (int X, int Y) Pointer => _x.Pointer;

@@ -13,7 +13,7 @@ namespace Nightglass.Launcher.UI.Controls;
 public sealed class Scenery : Control
 {
     static readonly TimeSpan Awake = TimeSpan.FromSeconds(40), Settle = TimeSpan.FromSeconds(5);
-    readonly DispatcherTimer _timer = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly Ticker _timer = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(Motion.Thrifty ? 33 : 16) };
     readonly bool _onlyDust;
     RenderTargetBitmap? _small;
     double _time = 8;

@@ -159,6 +159,7 @@ public sealed class SettingsScreen : Screen
     [
         Ui.Button(Ui.IconText("gamepad-2", T("Buttons")), () => Host.Push(new ButtonsScreen(_state))),
         Machine.Linux ? null : Ui.Button(Ui.IconText("rocket", T("Programs that start in Gaming Mode")), () => Host.Push(new StartupScreen(_state))),
+        Machine.Linux ? null : Ui.Button(Ui.IconText("trash", T("Windows' extra apps")), () => Host.Push(new ExtrasScreen(_state))),
         Pick("refresh-cw", T("Updates"), () => UpdatesPanel.Short(_state), () => Host.Push(new UpdatesScreen(_state))),
         Ui.Button(Ui.IconText("info", T("System information")), () => Host.Push(new SystemInfoScreen(_state))),
         Ui.Button(Ui.IconText("rotate-ccw", T("Run setup again")), () => Host.Push(new SetupScreen(_state, 0))),
@@ -265,7 +266,8 @@ public sealed class SystemInfoScreen : Screen
     {
         var rows = Ui.Stack(14);
         rows.Children.Add(Ui.Paragraph(T("Reading device details")));
-        var p = Ui.Stack(20, Ui.Text(T("System information"), "heading"), _live, Ui.Glass(rows, 24), Ui.Button(T("Done"), () => Host.Pop(), "solid"));
+        var p = Ui.Stack(20, Ui.Text(T("System information"), "heading"), _live, Ui.Glass(rows, 24), Ui.Line(12, Ui.Button(T("Done"), () => Host.Pop(), "solid"), Ui.Button(Ui.IconText("download", T("Save a report")), () => Save(state), "solid")),
+            Ui.Paragraph(Words.Report, 760));
         p.Margin = new(56, 40); p.HorizontalAlignment = HorizontalAlignment.Left; p.MinWidth = 640; p.MaxWidth = 900;
         Content = p;
         _timer.Tick += (_, _) => _live.Text = PerformanceText(state);
@@ -283,6 +285,15 @@ public sealed class SystemInfoScreen : Screen
             }
         };
         DetachedFromVisualTree += (_, _) => _timer.Stop();
+    }
+    bool _saving;
+    async void Save(LauncherState state)
+    {
+        if (_saving) return;
+        _saving = true; state.Tell(T("Writing the report"));
+        try { var file = await state.S.System.SaveReportAsync(state.ShareFolders()[0].Path); Host.Push(new ConfirmDialog(T("The report is saved"), T("{0} is in Downloads.", Path.GetFileName(file)), (T("Done"), null, false))); }
+        catch (Exception e) { state.S.Log("Report: " + e); state.Tell(T("The report could not be saved.")); }
+        finally { _saving = false; }
     }
     public static string PerformanceText(LauncherState st)
     {
@@ -312,6 +323,57 @@ public sealed class StartupScreen : Screen
         var p = Ui.Stack(14, Ui.Text(T("Programs that start in Gaming Mode"), "heading"), Ui.Paragraph(T("Windows starts these with the desktop. Turn on the ones your device needs for its own buttons or fans, and leave the rest off to save memory. Changes apply at the next start.")), new ScrollViewer { Content = list, MaxHeight = 460 });
         p.Margin = new(56, 40); p.MaxWidth = 860; p.HorizontalAlignment = HorizontalAlignment.Left;
         Content = p;
+    }
+}
+
+/// <summary>Takes away what Windows brings along and a gaming device does not need, and shows the way back.</summary>
+public sealed class ExtrasScreen : Screen
+{
+    readonly LauncherState _state;
+    readonly StackPanel _rows = Ui.Stack(8);
+    bool _working;
+    public ExtrasScreen(LauncherState state)
+    {
+        _state = state;
+        var p = Ui.Stack(18, Ui.Text(T("Windows' extra apps"), "heading"), Ui.Paragraph(T("Windows 11 brings apps that a gaming device does not need. Some of them work in the background and use memory. The Microsoft Store, Xbox, Edge, OneDrive, Photos, drivers and your maker's programs always stay."), 800), _rows);
+        p.Margin = new(56, 40); p.MaxWidth = 860; p.HorizontalAlignment = HorizontalAlignment.Left;
+        Content = new ScrollViewer { Content = p };
+        AttachedToVisualTree += (_, _) => Load();
+    }
+    async void Load()
+    {
+        _rows.Children.Clear(); _rows.Children.Add(Ui.Paragraph(T("Looking for apps")));
+        var found = await _state.S.Installer.ExtrasAsync();
+        _rows.Children.Clear();
+        if (found.Installed.Count > 0) _rows.Children.Add(Ui.Glass(Ui.Paragraph(string.Join(", ", found.Installed.Select(a => a.Title)), 760), 20));
+        else _rows.Children.Add(Ui.Paragraph(T("None of these apps are on this device.")));
+        if (found.Installed.Count > 0 || !found.Tuned)
+            _rows.Children.Add(Ui.Button(Ui.IconText("trash", found.Installed.Count > 0 ? T("Remove these {0} apps", found.Installed.Count) : T("Keep them from coming back")), () => Host.Push(new ConfirmDialog(T("Remove Windows' extra apps?"),
+                T("Data that is only in these apps is lost, such as a mail account in Outlook. LAUNCHR also turns off widgets, Copilot, Recall, suggestions and Edge in the background. You can put the settings back here and get the apps from the Microsoft Store again. Windows asks for your permission, and it takes a few minutes."),
+                (T("Remove"), () => Change(false), true), (T("Cancel"), null, false))), "solid"));
+        if (found.Tuned) _rows.Children.Add(Ui.Button(Ui.IconText("rotate-ccw", T("Put the settings back")), () => Change(true), "solid"));
+        if (found.Removed.Count > 0)
+        {
+            _rows.Children.Add(Ui.Text(T("Removed. Choose one to get it from the Microsoft Store again."), "quiet"));
+            foreach (var a in found.Removed.Where(a => a.StorePage is not null)) { var row = new ValueRow(a.Title, T("Open the Store"), icon: "store"); row.Click += (_, _) => Fetch(a); _rows.Children.Add(row); }
+        }
+        _rows.Children.Add(Ui.Button(T("Done"), () => Host.Pop(), "solid"));
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Host?.Top == this) SpatialFocus.Targets(_rows).FirstOrDefault()?.Focus(Avalonia.Input.NavigationMethod.Directional); });
+    }
+    void Fetch(Core.Setup.WindowsExtra app)
+    {
+        var page = new LaunchSpec(LaunchKind.Uri, app.StorePage!);
+        if (_state.Store("xbox") is { } store) _state.Visit(store, page); else _state.S.StoreWindows.Start(page);
+    }
+    async void Change(bool back)
+    {
+        if (_working) return;
+        _working = true;
+        _rows.Children.Clear(); _rows.Children.Add(Ui.Paragraph(back ? T("Putting the settings back") : T("Removing the apps. This takes a few minutes, and you can go on using LAUNCHR.")));
+        var result = await _state.S.Installer.ChangeExtrasAsync(back);
+        _working = false;
+        _state.Tell(result switch { StoreInstallResult.Done => back ? T("The settings are back as they were.") : T("The extra apps are removed."), StoreInstallResult.Declined => T("Nothing was changed."), _ => T("Some apps could not be removed. The setup log says why.") });
+        if (Avalonia.VisualTree.VisualExtensions.IsAttachedToVisualTree(this)) Load();
     }
 }
 
