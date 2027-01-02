@@ -804,7 +804,7 @@ public class UiTests
     [AvaloniaFact] public async Task Starting_again_behind_a_game_shows_nothing()
     {
         var played = new List<Nightglass.Core.Music.Cue>(); Sounds.Output = played.Add;
-        var w = await OpenAsync(behind: true); _desk.Other = true;
+        var w = await OpenAsync(behind: true); w.KeepsWatch = false; _desk.Other = true;
         _link.Push(new GameStarted("steam:1", "Kiln")); _link.Push(new ModeChanged(OperatingMode.Gaming)); Settle();
         for (var i = 0; i < 5; i++) { w.StepBack(); Settle(); }
         Assert.False(w.IsVisible); Assert.Empty(played); Assert.False(w.Greeting);
@@ -815,7 +815,7 @@ public class UiTests
     }
     [AvaloniaFact] public async Task Launcher_steps_back_for_a_game_and_returns_without_a_greeting()
     {
-        var w = await OpenAsync(greet: true); await Task.Delay(1500); await Until(() => !w.Greeting); var played = new List<Nightglass.Core.Music.Cue>(); Sounds.Output = played.Add;
+        var w = await OpenAsync(greet: true); w.KeepsWatch = false; await Task.Delay(1500); await Until(() => !w.Greeting); var played = new List<Nightglass.Core.Music.Cue>(); Sounds.Output = played.Add;
         _desk.Other = true; for (var i = 0; i < 4; i++) w.StepBack(); Assert.True(w.IsVisible); // a store's window is no reason
         _link.Push(new GameStarted("steam:1", "Kiln")); Settle(); w.StepBack(); Assert.True(w.IsVisible); w.StepBack(); Assert.False(w.IsVisible); Assert.Equal(true, _windows.Resting);
         // The first program of the game ends and the real one is on the screen: LAUNCHR keeps away.

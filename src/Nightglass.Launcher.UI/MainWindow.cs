@@ -123,6 +123,8 @@ public sealed class MainWindow : Window
 
     readonly DispatcherTimer _rest = new() { Interval = TimeSpan.FromSeconds(2) };
     int _taken, _empty;
+    /// <summary>Whether <see cref="StepBack"/> is called every two seconds. A test calls it itself.</summary>
+    public bool KeepsWatch { set => _rest.IsEnabled = value; }
     /// <summary>
     /// While a game is in front, the launcher behind it draws nothing and holds no memory of the graphics card. It comes back as
     /// soon as nobody is in front, so that the screen is never left empty.
